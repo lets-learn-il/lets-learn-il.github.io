@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-26T23:17:22.728Z",
+ "fetchedAt": "2026-11-29T16:03:11.519Z",
  "year": 2027,
  "startYear": 2025,
  "program": 19,
@@ -657,7 +657,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "גב' מרינוב עדי",
-     "full": false,
+     "full": true,
      "semester": "ב",
      "linked": [
       "271001615/1"
@@ -759,7 +759,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' מרינוב עדי",
-     "full": false,
+     "full": true,
      "semester": "ב",
      "linked": [],
      "meetings": [
@@ -6365,16 +6365,16 @@
      "id": "279091706/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר ויינר בועז",
+     "lecturer": "מר בנגיאט עמית",
      "full": true,
      "semester": "ב",
      "linked": [],
      "meetings": [
       {
-       "day": 2,
-       "start": "19:00",
-       "end": "19:50",
-       "room": "202 פיקוס"
+       "day": 3,
+       "start": "17:00",
+       "end": "17:50",
+       "room": ""
       }
      ],
      "exams": []
@@ -7122,15 +7122,15 @@
      "id": "279092602/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר ויינר בועז",
+     "lecturer": "גב' קגן יעל",
      "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
       {
-       "day": 2,
-       "start": "15:00",
-       "end": "16:50",
+       "day": 1,
+       "start": "08:00",
+       "end": "09:50",
        "room": "055 פרונטלי בניין מעבדות"
       }
      ],
@@ -7146,7 +7146,7 @@
      "linked": [],
      "meetings": [
       {
-       "day": 2,
+       "day": 5,
        "start": "17:00",
        "end": "18:50",
        "room": "קריה ה'7"

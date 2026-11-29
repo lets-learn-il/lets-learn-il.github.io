@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-27T04:06:04.004Z",
+ "fetchedAt": "2026-11-29T16:03:11.519Z",
  "year": 2027,
  "startYear": 2027,
  "program": 19,
@@ -7925,7 +7925,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' יעקובוב רבקה",
-     "full": false,
+     "full": true,
      "semester": "א",
      "linked": [],
      "meetings": [

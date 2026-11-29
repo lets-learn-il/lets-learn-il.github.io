@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-27T04:06:04.004Z",
+ "fetchedAt": "2026-11-29T16:03:11.519Z",
  "year": 2027,
  "startYear": 2026,
  "program": 20,
@@ -3804,7 +3804,7 @@
      "type": "סופי-הרצאה+מעבדה",
      "primary": true,
      "lecturer": "פרופ' פלקסר אלעזר",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [
       "272021002/1"
@@ -3864,7 +3864,7 @@
      "type": "מעבדה",
      "primary": false,
      "lecturer": "פרופ' פלקסר אלעזר",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [],
      "meetings": [
@@ -4386,7 +4386,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "גב' ליבסטר אירנה",
-     "full": false,
+     "full": true,
      "semester": "א",
      "linked": [
       "272030402/1"
@@ -10794,7 +10794,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' יעקובוב רבקה",
-     "full": false,
+     "full": true,
      "semester": "א",
      "linked": [],
      "meetings": [

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-26T23:17:22.728Z",
+ "fetchedAt": "2026-11-29T16:03:11.519Z",
  "year": 2027,
  "startYear": 2025,
  "program": 32,
@@ -799,7 +799,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "גב' מרינוב עדי",
-     "full": false,
+     "full": true,
      "semester": "ב",
      "linked": [
       "271001615/1"
@@ -901,7 +901,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' מרינוב עדי",
-     "full": false,
+     "full": true,
      "semester": "ב",
      "linked": [],
      "meetings": [
@@ -11064,16 +11064,16 @@
      "id": "279091706/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר ויינר בועז",
+     "lecturer": "מר בנגיאט עמית",
      "full": true,
      "semester": "ב",
      "linked": [],
      "meetings": [
       {
-       "day": 2,
-       "start": "19:00",
-       "end": "19:50",
-       "room": "202 פיקוס"
+       "day": 3,
+       "start": "17:00",
+       "end": "17:50",
+       "room": ""
       }
      ],
      "exams": []
@@ -11973,8 +11973,8 @@
       },
       {
        "day": 3,
-       "start": "17:00",
-       "end": "18:50",
+       "start": "18:00",
+       "end": "19:50",
        "room": ""
       }
      ],
