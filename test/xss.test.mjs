@@ -8,7 +8,7 @@ import { real } from './fixtures/real.mjs';
 
 const P = '<xss-t></xss-t>" onxss=1 \'';
 const read = (n) => real(`2027-${n}/30-2026.json`);
-const TEXT_KEYS = new Set(['name', 'lecturer', 'room', 'label', 'title']);
+const TEXT_KEYS = new Set(['name', 'lecturer', 'room', 'label', 'title', 'type']);
 const hostile = (v, key = '') =>(
   Array.isArray(v)
     ? v.map((x) => hostile(x, key))
