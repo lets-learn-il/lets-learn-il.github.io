@@ -42,7 +42,7 @@ const FIELDS = {
     verified: ['bool']
   },
   list: { code: ['int', 1], name: ['str', 1], minCredits: ['num', 1], courses: ['arr', 1] },
-  course: { name: ['str', 1], credits: ['num', 1], offered: ['bool', 1], prereqs: ['arr', 1], groups: ['arr', 1] },
+  course: { name: ['str', 1], credits: ['num', 1], offered: ['bool', 1], noHours: ['bool'], prereqs: ['arr', 1], groups: ['arr', 1] },
   prereq: { kind: ['str', 1], anyOf: ['arr', 1] },
   option: { id: ['strOrNull', 1], name: ['str', 1] },
   group: {
