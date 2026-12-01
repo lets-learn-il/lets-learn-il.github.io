@@ -53,7 +53,7 @@ npm run readme:shots
 
 ```mermaid
 flowchart RL
-  Y["ידיעון ציבורי<br>yedionpub.afeka.ac.il"] --> S["scripts/scrape.mjs<br>GitLab CI, כל לילה"]
+  Y["ידיעון ציבורי<br>yedionpub.afeka.ac.il"] --> S["scripts/scrape.mjs<br>GitHub Actions, nightly.yml"]
   S --> D["web/data/afeka/<br>commit ל-main"]
   D --> P["GitHub Pages<br>deploy.yml"]
 ```
@@ -61,7 +61,7 @@ flowchart RL
 1. **הגדרות:** [scripts/programs.json](../scripts/programs.json) מגדיר כל תוכנית: מחלקה, מחזורים, רשימות הקורסים של כל מחזור, התמחויות, כלל בחירת התמחות, נקודות זכות לתואר וקורס עוגן לבדיקה.
 2. **משיכה ובנייה:** `scripts/scrape.mjs` עובר על הידיעון הציבורי (בלי התחברות), `parse.mjs` מפרסר את ה-HTML, `build.mjs` מאחד לפורמט אחד ומריץ `validate()`.
 3. **כתיבה בטוחה:** קבצים נכתבים רק אם כל הבדיקות עוברות, וקובץ שלא השתנה לא נכתב מחדש. `validate()` דורש מספר מינימלי של קורסים ואת קורס העוגן בכל מחזור ובכל סמסטר. `status.json` מתעדכן בכל ריצה מוצלחת, והאתר קורא ממנו את שורת "נבדק לפני..." שבכותרת, ו-`catalog.json` קובע אילו תוכניות ומחזורים מוצגים.
-4. **ריצה לילית:** [ci/gitlab-scrape.yml](../ci/gitlab-scrape.yml) רץ בתזמון של GitLab CI (השרתים של GitHub Actions לא מצליחים להתחבר לידיעון), מוסיף commit ודוחף ל-`main`. הודעת ה-commit היא שורת סיכום אחת, עם עד 6 קבצים ו-"ועוד N מתוך M קבצים".
+4. **ריצה לילית:** [.github/workflows/nightly.yml](../.github/workflows/nightly.yml) רץ ב-GitHub Actions, מוסיף commit ודוחף ל-`main`. המשיכה מלאה בחלון 01:30–04:30 וקלה בחלון 14:30–17:30, לפי שעון ישראל. GitLab שולח בדיקות `pull-check` בתוך החלונות; סריקת הגיבוי שלו כבויה כל עוד `ROLE=dispatch` מוגדר במשתני הפרויקט. פרטים ב-[OPERATIONS.md#הריצה-הלילית](OPERATIONS.md#הריצה-הלילית). הודעת ה-commit היא שורת סיכום אחת, עם עד 6 קבצים ו-"ועוד N מתוך M קבצים".
 5. **פריסה:** push ל-`main` שנוגע ב-`web/`, ב-`test/`, ב-`scripts/`, ב-`package.json`, ב-`package-lock.json` או ב-`.github/workflows/` מפעיל את [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): כל הבדיקות, ואז פרסום של `web/` ב-GitHub Pages.
 6. **בדיקות שלא עוצרות פריסה ושולחות מייל כשהן נכשלות:** [checks.yml](../.github/workflows/checks.yml) על הנתונים החיים, [browser.yml](../.github/workflows/browser.yml) ב-WebKit, ב-Chromium וב-Firefox, אחרי שינוי בקוד האתר, ו-[freshness.yml](../.github/workflows/freshness.yml) פעם ביום, כשהנתונים הפסיקו להתעדכן.
 

@@ -150,7 +150,7 @@
 
 ## למפתחים
 
-JavaScript נקי בלי build, אתר סטטי ב-GitHub Pages, וסריקה של הידיעון פעמיים ביום ב-GitHub Actions, עם GitLab כגיבוי.
+JavaScript נקי בלי build, אתר סטטי ב-GitHub Pages, וסריקה של הידיעון פעמיים ביום ב-GitHub Actions. GitLab שולח בדיקות ל-GitHub; גיבוי הסריקה שלו אינו פעיל כל עוד `ROLE=dispatch` מוגדר כמשתנה בפרויקט. פרטים ב-[תפעול](docs/OPERATIONS.md#הריצה-הלילית).
 
 ```mermaid
 flowchart RL

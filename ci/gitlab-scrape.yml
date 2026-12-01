@@ -1,11 +1,11 @@
-# GitLab starts GitHub's pull checks with ROLE=dispatch at 01:40, 02:40, 03:40, 14:40, 15:40 and 16:40 Israel time.
-# A separate standby schedule (no ROLE) checks at 07:07 and 13:07: `7 7,13 * * *`, timezone `Asia/Jerusalem`.
+# ROLE=dispatch is a project variable because this project blocks pipeline variables; GitHub pull checks run at 01:40, 02:40, 03:40, 14:40, 15:40 and 16:40 Israel time.
+# The standby schedule stays inactive; it can check at 07:07 and 13:07 (`7 7,13 * * *`, `Asia/Jerusalem`) only after ROLE moves to the dispatch schedule.
 # A standby check costs about half a minute. When GitHub is not busy and its data is 12 hours old (or missing), restore the public cache seed,
 # then publish the half split. A failed restore keeps GitLab's own cache, so a takeover may hold until its cache catches up.
 # The GitLab project holds no code: its .gitlab-ci.yml includes this file remotely, so this repo stays the single source.
-# Needs one masked GitLab CI variable, GH_PUSH_TOKEN: a GitHub fine-grained token whose resource owner is the lets-learn-il organization, this repo only, Contents read/write.
+# Also needs the masked GitLab CI variable GH_PUSH_TOKEN: a GitHub fine-grained token whose resource owner is the lets-learn-il organization, this repo only, Contents read/write.
 # A push with that token triggers .github/workflows/deploy.yml. GitLab emails the owner when a run fails.
-# GH_PUSH_TOKEN also authorizes repository_dispatch; dispatch checks its expiry in Israel hour 01, and standby keeps token-expiry.
+# GH_PUSH_TOKEN also authorizes repository_dispatch; dispatch checks its expiry in Israel hour 01; token-expiry runs only after ROLE moves off the project.
 # The site allows about 400 requests per clock hour; a cold full run is ~1650 base requests plus throttle waits and retries. GitHub reads all pages at night
 # (~4 h) and groups and exams on a fresh afternoon (~405 base requests, ~1 h), about 2000-2100 a day. A late night may still be busy at 07:07; standby then waits.
 # The scraper waits out the limit (--wait-throttle) and every answer is kept in
