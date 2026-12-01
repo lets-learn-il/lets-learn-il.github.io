@@ -74,6 +74,34 @@ test('buildDataset: no-hours status is semester-specific', () => {
   assert.equal(c.groups.length, 1);
 });
 
+// The live cases of 2026-11-27 (fixtures trimmed from the cached yedion pages of that night).
+const buildLive = (id, semester) => buildDataset({
+  ...dataset({}), department: 'מכנית', semester,
+  lists: [{ code: 1, name: 'חובה', courses: [{ id, name: id }] }],
+  raw: { [id]: { groups: fixture(id), details: { credits: 1, prereqs: [] } } }, exams: []
+}).courses[id];
+
+test('buildDataset: 10336 is noHours in semester A only; in B its scheduled group keeps it offered', () => {
+  const a = buildLive('10336', 'א');
+  assert.equal(a.noHours, true);
+  assert.equal(a.offered, false);
+  assert.deepEqual(a.groups, []);
+  const b = buildLive('10336', 'ב');
+  assert.equal(b.noHours, undefined);
+  assert.equal(b.offered, true);
+  assert.deepEqual(b.groups.map((g) => g.id), ['271033605']);
+  assert.ok(b.groups[0].meetings.length >= 1);
+});
+
+test('buildDataset: 8080 (online module) is noHours in A, B and summer', () => {
+  for (const sem of ['א', 'ב', 'קיץ']) {
+    const c = buildLive('8080', sem);
+    assert.equal(c.noHours, true, sem);
+    assert.equal(c.offered, false, sem);
+    assert.deepEqual(c.groups, [], sem);
+  }
+});
+
 test('classify: no-hours is taught but not plannable', () => {
   const data = dataset({ '40422': course({ noHours: true }), '6000': course({ noHours: true }) });
   const s = classify(data, record({ failed: { '40422': 1 } })).statuses['40422'];

@@ -81,6 +81,18 @@ test('a present seatsLeft must be a non-negative integer', () => {
   assert.match(errors.join(), /seatsLeft/);
 });
 
+test('a course\'s noHours is optional and must be a boolean', () => {
+  const noHours = (v) => check({
+    [FILE]: (d) => {
+      const c = Object.values(d.courses).find((x) => !x.groups.length);
+      Object.assign(c, { noHours: v, offered: false });
+      return d;
+    }
+  }).errors;
+  assert.deepEqual(noHours(true), []);
+  assert.match(noHours('yes').join(), /noHours/);
+});
+
 test('catalog years are optional integers from 2 through 5; bad values name their field', () => {
   for (const years of [undefined, 2, 3, 4, 5]) {
     const { errors } = check({ 'catalog.json': (c) => ({ ...c, programs: c.programs.map((p) => ({ ...p, years })) }) });
