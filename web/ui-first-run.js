@@ -118,7 +118,7 @@ export function renderFirstRun() {
   }
   measureFoot();
 }
-// the sticky foot's height: a focused control scrolls into view above it (design-a.css scroll-padding)
+// the sticky foot's height: a focused control scrolls into view above it (style.css scroll-padding)
 function measureFoot() {
   const foot = document.querySelector('.a-fr-foot');
   document.documentElement.style.setProperty('--fr-foot-h', `${foot ? foot.offsetHeight : 0}px`);

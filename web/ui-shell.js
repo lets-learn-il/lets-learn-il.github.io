@@ -46,7 +46,7 @@ function placeSemtabs() {
 // The heights the sticky layout is made of, as they are on this machine (fractions kept): a font with other metrics makes the bar, the strip or the tabs
 // taller than the CSS minimums, and a calc() built on constants then misses by those pixels (the page grew two pixels past the window on CI).
 //   --a-chrome: the bottom of the strip (a locked sheet starts under it), --a-top-h and --a-strip-h: what sticks under the bar from 1080px (--a-head),
-//   --a-rec-off: where the board's cell starts in the stage, which is where improve mode's record panel starts (design-a.css .record-open)
+//   --a-rec-off: where the board's cell starts in the stage, which is where improve mode's record panel starts (style.css .record-open)
 function measureChrome() {
   const bar = document.querySelector('.a-top'), strip = $('aStrip'), stage = document.querySelector('.a-stage'), board = $('aBoard');
   if (!bar || !strip || !stage || !board) return;

@@ -318,12 +318,12 @@ test('phone: Escape closes the sheet and focus returns to the dock button that o
 });
 
 test('phone: the close button leaves no tool in the address and keeps the query', async (t) => {
-  const page = await visit(t, 'phone', DONE, '?design=a#courses');
+  const page = await visit(t, 'phone', DONE, '?x=1#courses');
   await page.locator('#panel #courses').waitFor({ state: 'visible' });
   await page.locator('#panel [data-k="closeTool"]').click();
   await page.locator('#panel').waitFor({ state: 'hidden' });
   assert.equal(await hash(page), '');
-  assert.match(page.url(), /[?]design=a$/, 'the query stays, the fragment is gone');
+  assert.match(page.url(), /[?]x=1$/, 'the query stays, the fragment is gone');
 });
 
 test('phone: Back closes an open tool', async (t) => {

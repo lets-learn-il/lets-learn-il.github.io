@@ -1,4 +1,4 @@
-// Accessibility of design A's frame and tools (web/ui-shell.js, web/design-a.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
+// Accessibility of design A's frame and tools (web/ui-shell.js, web/style.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
 // 320px (the page and the panel's own scroller), touch targets of at least 44px, a visible focus ring, and a landscape phone.
 // No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';

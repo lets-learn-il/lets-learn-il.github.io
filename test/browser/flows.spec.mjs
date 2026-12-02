@@ -959,7 +959,7 @@ test('the same content builds once; another alternative builds again and an olde
   const count = fonts.length;
   await page.evaluate(async () => {
     const m = await import('./ui-drawer.js');
-    document.documentElement.dataset.design === 'a' ? m.renderOut() : m.renderDrawer();
+    m.renderOut();
   });
   await pdfReady(page);
   assert.equal(fonts.length, count, 'a repaint with the same content builds nothing');

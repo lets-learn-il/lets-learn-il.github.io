@@ -126,7 +126,7 @@ test('map focus defaults on, persists in its own key, and holds the choice when 
   assert.equal(getMapFocus(), true);
 });
 
-test('all Phase 5 map overrides are scoped to A', () => {
+test('all Phase 5 map overrides keep the :root:root prefix: the specificity of the old scope', () => {
   const css = readFileSync(new URL('../web/map.css', import.meta.url), 'utf8');
   const added = css.slice(css.indexOf('/* Design A: the shown plan'));
   assert.ok(added.length > 100);
@@ -136,6 +136,6 @@ test('all Phase 5 map overrides are scoped to A', () => {
     if (selector.trim().startsWith('@media')) continue;
     // Commas inside :is() belong to one selector.
     for (const s of selector.replace(/:is\([^)]*\)/g, ':is(*)').split(','))
-      assert.ok(s.trim().startsWith(':root[data-design="a"]'), s);
+      assert.ok(s.trim().startsWith(':root:root '), s);
   }
 });

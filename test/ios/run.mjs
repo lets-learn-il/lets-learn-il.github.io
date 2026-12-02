@@ -10,7 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startSite } from '../browser/site.mjs';
-import { DONE, TOUR_SEEN, MODE_BUILD, DESIGN_KEY } from '../browser/helpers.mjs';
+import { DONE, TOUR_SEEN, MODE_BUILD } from '../browser/helpers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)),
   OUT = path.join(HERE, 'out'),
@@ -290,7 +290,7 @@ async function walk(d, site, dir, report) {
     report.push(rec);
     console.log(`  ${rec.error || rec.problems.length ? 'FAIL' : rec.skipped ? 'skip' : 'ok  '} ${name}${rec.note ? ` (${rec.note})` : ''}${rec.error ? `: ${rec.error}` : ''}${rec.problems.map((p) => `\n       ${p}`).join('')}`);
   }
-  const fresh = async (items, query = '?design=a') => {
+  const fresh = async (items, query = '') => {
     await d.go(`${site}legal.html`);
     await d.js((items) => {
       localStorage.clear();
@@ -299,7 +299,7 @@ async function walk(d, site, dir, report) {
     }, items);
     await d.go(site + query);
   };
-  const student = { ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a', ...DONE };
+  const student = { ...TOUR_SEEN, ...MODE_BUILD, ...DONE };
   const board = () => d.until(() => document.querySelector('#week .blk')?.getClientRects().length, 'the week', 60000);
   const dockOk = (want) => (m) => [m.dock !== want && `${m.dock} dock buttons, not ${want}`, !m.dockInside && 'a dock button is outside the visible screen', m.wide && 'the page scrolls sideways'];
   const fieldOk = (m) => [!m.keyboard && 'the keyboard did not open', m.focused && !m.focusFrame && `the field ${m.focused} is under the keyboard or outside the screen`];
@@ -424,7 +424,7 @@ async function walk(d, site, dir, report) {
   await step('a11a-changes-sheet', async () => d.tap('.dock [data-tool="changes"]'));
   await step('a11a-changes-closed', async () => d.tap('.edit-sheet-x'));
   // a first visit: the card, step by step, with one "חזרה" on the way
-  await fresh({ ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  await fresh({ ...TOUR_SEEN, ...MODE_BUILD });
   await step('a13-first-card', async () => d.until(() => document.querySelector('[data-k="frTerms"]')?.getClientRects().length, 'the first card', 60000));
   await step('a13-step-2', async () => {
     await d.tap('[data-k="frTerms"]');

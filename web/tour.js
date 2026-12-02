@@ -61,12 +61,10 @@ export async function startTour(part, home, still) {
   if (running || document.querySelector('dialog[open]') || document.documentElement.classList.contains('print-summary'))
     return false;
   running = true;
-  document.body.classList.add('touring'); // style.css: the plan buttons show on every step while a stop points at them
   const origin = document.activeElement;
   let keys;
   const end = () => {
     running = false;
-    document.body.classList.remove('touring');
     removeEventListener('keydown', keys, true);
   };
   try {

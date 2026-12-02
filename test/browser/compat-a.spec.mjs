@@ -50,11 +50,11 @@ const ready = async (page, hash) => {
   }
   await page.waitForTimeout(300);
 };
-// what the visit shows and keeps: storage (without the design key), the friends, the record, the shown plan
+// what the visit shows and keeps: storage, the friends, the record, the shown plan
 const snapshot = (page) =>
   page.evaluate(async () => {
     const { app } = await import('./app.js'), { current } = await import('./ui-common.js'), { registrationText } = await import('./ui-drawer.js');
-    const stored = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('afeka-sched-v1') && k !== 'afeka-sched-v1-design').sort());
+    const stored = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('afeka-sched-v1')).sort());
     const c = current();
     // the edit routes run no build search: there the shown lessons of the edit page stand for the plan
     const lessons = [...document.querySelectorAll('#editWeek .blk')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
@@ -87,6 +87,15 @@ for (const hash of ['', '#me', '#courses', '#prefs', '#edit', '#edit/changes'])
     assert.equal(shot.a.friends.length, 1);
     if (!hash.startsWith('#edit')) assert.ok(shot.a.plan?.length > 20, 'there is a plan to compare');
   });
+
+// the classic switch is gone: a visitor who stored classic, or follows an old ?design=classic link, gets A with no script error (visit() fails on one)
+test('an old classic choice, stored and in the address, opens design A', async (t) => {
+  const page = await visitIn(browser, t, 'desktop', { ...(await oldVisit()), 'afeka-sched-v1-design': 'classic' }, '?design=classic#me', 'light');
+  await page.locator('.a-shell').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('#panel #me').waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.locator('header.top').isVisible(), false, 'no classic header');
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-design')), false);
+});
 
 test('the stash of a cohort still restores after a cohort switch, in design A', async (t) => {
   const page = await visitIn(browser, t, 'desktop', await oldVisit(), '', 'light');
