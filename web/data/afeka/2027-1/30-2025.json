@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T18:03:10.915Z",
+ "fetchedAt": "2026-12-02T00:06:16.573Z",
  "year": 2027,
  "startYear": 2025,
  "program": 30,
@@ -5511,7 +5511,7 @@
      "type": "סופי-הרצאה+מעבדה",
      "primary": true,
      "lecturer": "ד\"ר אלון טל",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [
       "273032104/1"
@@ -5569,7 +5569,7 @@
      "type": "מעבדה",
      "primary": false,
      "lecturer": "ד\"ר אלון טל",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [],
      "meetings": [

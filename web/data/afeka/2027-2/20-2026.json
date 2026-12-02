@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T18:03:10.915Z",
+ "fetchedAt": "2026-12-02T00:06:16.573Z",
  "year": 2027,
  "startYear": 2026,
  "program": 20,
@@ -8177,7 +8177,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "ד\"ר שמעון מאיר",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "279090309/1",
