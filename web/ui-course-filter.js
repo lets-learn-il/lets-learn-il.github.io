@@ -1,11 +1,10 @@
-// Design A's build-tool filter: reuse the improve predicate, keep the field and row nodes while typing.
+// The build tool's filter: reuse the improve predicate, keep the field and row nodes while typing.
 import { app, esc } from './app.js';
 import { matches } from './course-search.js';
 import { courseCount } from './ui-text.js';
-import { $, ui, openDetails, designOn } from './ui-common.js';
+import { $, ui, openDetails } from './ui-common.js';
 
 export function renderCourseFilter() {
-  if (!designOn()) return;
   if (!$('courseQuery')) $('courses').insertAdjacentHTML('afterbegin', `<div class="a-course-search">
     <label class="field" for="courseQuery">חיפוש קורס: קוד, שם או מרצה</label>
     <input id="courseQuery" type="search" data-k="courseQuery" aria-controls="side" value="${esc(ui.courseQuery)}">
@@ -14,7 +13,7 @@ export function renderCourseFilter() {
 }
 
 export function filterCourseRows() {
-  if (!designOn() || !$('courseQuery')) return;
+  if (!$('courseQuery')) return;
   const side = $('side'), active = !!ui.courseQuery.trim();
   const groups = [...side.querySelectorAll('details[data-key]')];
   if (active && !ui.courseGroups) ui.courseGroups = new Map(groups.map((g) => [g.dataset.key, g.open]));
@@ -45,13 +44,13 @@ export function filterCourseRows() {
 }
 
 export function onCourseQueryInput(e) {
-  if (!designOn() || e.target.id !== 'courseQuery') return;
+  if (e.target.id !== 'courseQuery') return;
   ui.courseQuery = e.target.value;
   filterCourseRows();
 }
 
 export function onCourseQueryKey(e) {
-  if (!designOn() || e.key !== 'Escape' || e.target.id !== 'courseQuery' || e.defaultPrevented) return;
+  if (e.key !== 'Escape' || e.target.id !== 'courseQuery' || e.defaultPrevented) return;
   e.preventDefault();
   e.stopPropagation();
   e.target.value = ui.courseQuery = '';

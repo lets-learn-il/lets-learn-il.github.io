@@ -1,7 +1,7 @@
 // Design A's frame (docs/superpowers/plans/2026-11-21-design-a-adoption.md, Task 2): the week board always on screen, one tool open as a panel over it
 // (a bottom sheet on a phone, a side column from 1080px), a dock of tools, build / improve as two tabs. Built once around the live containers: they are
 // MOVED into the frame, never copied, so the renderers keep writing to their ids (#title, #meta, #switcher, #layout, #me, #courses, #prefs, #edit...).
-// The route model is pure (shell-routes.js); this module is the DOM half. Everything here returns at once when design A is off.
+// The route model is pure (shell-routes.js); this module is the DOM half.
 import { app } from './app.js';
 import { icon } from './ui-grid.js';
 import { go } from './ui-view.js';
@@ -9,12 +9,12 @@ import { renderOut } from './ui-drawer.js';
 import { goChanges } from './ui-edit.js';
 import { renderMe } from './ui-me.js';
 import { dropAdvisorPdf } from './ui-advisor-pdf.js';
-import { $, ui, gated, termsOk, needsProgram, designOn, firstRunOn } from './ui-common.js';
+import { $, ui, gated, termsOk, needsProgram, firstRunOn } from './ui-common.js';
 import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from './shell-routes.js';
 import { LEGAL_SHORT } from './ui-text.js';
 import { sheetExpandHtml, sheetScrollY } from './phone-sheet.js';
 
-export { designOn, viewOf, routeA, stageOf, panelOf, TOOLS };
+export { viewOf, routeA, stageOf, panelOf, TOOLS };
 
 const TOOL_PAGE = { me: 'me', courses: 'courses', wishes: 'prefs', friends: 'friends', out: 'out' };
 const TITLE_ID = { me: 'meTitle', courses: 'coursesTitle', wishes: 'prefsTitle', friends: 'friendsPageTitle', out: 'outTitle' };
@@ -59,7 +59,7 @@ function measureChrome() {
 
 let built = false;
 export function shellInit() {
-  if (built || !designOn()) return;
+  if (built) return;
   built = true;
   const shell = document.createElement('div');
   shell.id = 'ashell';
@@ -228,7 +228,7 @@ function syncPhoneSheet(improve, panel, lock, y) {
 }
 
 export function expandPhoneSheet(button) {
-  if (!designOn() || !matchMedia('(max-width: 599px)').matches || !phoneSheetKey) return;
+  if (!matchMedia('(max-width: 599px)').matches || !phoneSheetKey) return;
   const kind = button.dataset.sheet === 'edit' ? 'edit' : 'panel';
   ui.sheetExpanded[kind] = !ui.sheetExpanded[kind];
   applyShell();

@@ -11,7 +11,13 @@ const el = () => ({
   addEventListener() {},
   hidden: false,
   querySelector: () => null,
-  querySelectorAll: () => []
+  querySelectorAll: () => [],
+  insertAdjacentHTML() {},
+  contains: () => false,
+  closest: () => null,
+  get parentElement() {
+    return el();
+  }
 });
 globalThis.document = {
   getElementById: () => el(),
@@ -39,8 +45,10 @@ Object.assign(globalThis, {
   scrollTo() {},
   addEventListener() {}
 });
+globalThis.location = { hash: '' };
+// a returning student: the terms accepted and the first-run pass over, so the search is not held back
 globalThis.localStorage = {
-  getItem: (k) => (k === 'afeka-sched-v1-terms' ? '2' : null),
+  getItem: (k) => ({ 'afeka-sched-v1-terms': '2', 'afeka-sched-v1-firstrun': 'done' })[k] ?? null,
   setItem() {},
   removeItem() {}
 };

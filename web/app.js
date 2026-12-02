@@ -546,12 +546,10 @@ export function keepFocus(fn) {
   if (k && document.activeElement?.dataset?.k !== k) {
     const sel = `[data-k="${CSS.escape(k)}"]`;
     const el = (card && document.querySelector(`#firstRun ${sel}`)) || document.querySelector(sel);
-    // design A: a control inside the board's closed "פרטים" (a re-render kept it shut) opens it first, or the focus would have nowhere to go
+    // a control inside the board's closed "פרטים" (a re-render kept it shut) opens it first, or the focus would have nowhere to go
     // (a summary is not inside its own disclosure's hidden part: a closed one stays closed)
-    if (document.documentElement.dataset.design === 'a') {
-      const shut = (n) => n?.closest('details:not([open])');
-      for (let d = shut(el?.matches('summary') ? el.parentElement.parentElement : el); d; d = shut(d.parentElement)) d.open = true;
-    }
+    const shut = (n) => n?.closest('details:not([open])');
+    for (let d = shut(el?.matches('summary') ? el.parentElement.parentElement : el); d; d = shut(d.parentElement)) d.open = true;
     el?.focus({ preventScroll: true });
   }
 }
@@ -739,14 +737,12 @@ async function init() {
   const failed = () => {
     app.cls = null; // a failure after the data was classified: ui-plan.js onHash must not route as if all were well
     app.loadFailed = true; // the step bar still switches pages (ui-plan.js onHash), each showing this message
-    // design A also has the friends and the take-out tools, which would otherwise open as empty sheets
-    const A = document.documentElement.dataset.design === 'a';
-    // A focuses and names a tool by its heading, so the failure keeps one
+    // the shell focuses and names a tool by its heading, so the failure keeps one (the friends and take-out tools would otherwise open empty)
     const HEAD = { me: 'meTitle', prefs: 'prefsTitle', edit: 'editTitle', friends: 'friendsPageTitle', out: 'outTitle' };
-    for (const id of A ? ['week', 'me', 'side', 'prefs', 'edit', 'friends', 'out'] : ['week', 'me', 'side', 'prefs', 'edit']) {
+    for (const id of ['week', 'me', 'side', 'prefs', 'edit', 'friends', 'out']) {
       const el = document.getElementById(id);
       el.innerHTML =
-        (A && HEAD[id] ? `<h2 id="${HEAD[id]}" tabindex="-1" class="sr">טעינת הנתונים נכשלה</h2>` : '') +
+        (HEAD[id] ? `<h2 id="${HEAD[id]}" tabindex="-1" class="sr">טעינת הנתונים נכשלה</h2>` : '') +
         '<div class="msg bad" role="alert"><div><b>טעינת הנתונים נכשלה</b>' +
         '<p>בדקו את החיבור לאינטרנט ונסו שוב.</p><p class="msg-actions"><button class="btn" data-retry>נסה שוב</button></p></div></div>';
       el.querySelector('[data-retry]').onclick = init;

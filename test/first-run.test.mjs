@@ -87,28 +87,15 @@ test('setFirstRun stores the step and done', async () => {
   });
 });
 
-test('the first-load hook writes 1 for a new visitor under design A only, and never over a mark or an old save', async () => {
-  const withDesign = (design, fn) => {
-    const was = Object.getOwnPropertyDescriptor(globalThis, 'document');
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: { dataset: design ? { design } : {} } } });
-    try {
-      return fn();
-    } finally {
-      if (was) Object.defineProperty(globalThis, 'document', was);
-      else delete globalThis.document;
-    }
-  };
-  const classic = store();
-  await withStorage(ok(classic), 'hook-classic', (c) => withDesign('', () => app.firstLoad()));
-  assert.equal(classic.m[KEY], undefined, 'classic writes nothing');
+test('the first-load hook writes 1 for a new visitor, and never over a mark or an old save', async () => {
   const fresh = store();
-  await withStorage(ok(fresh), 'hook-new', (c) => withDesign('a', () => (app.firstLoad(), assert.equal(c.firstRun(), 1))));
+  await withStorage(ok(fresh), 'hook-new', (c) => (app.firstLoad(), assert.equal(c.firstRun(), 1)));
   assert.equal(fresh.m[KEY], '1');
   const marked = store({ [KEY]: '3' });
-  await withStorage(ok(marked), 'hook-marked', (c) => withDesign('a', () => (app.firstLoad(), assert.equal(c.firstRun(), 3))));
+  await withStorage(ok(marked), 'hook-marked', (c) => (app.firstLoad(), assert.equal(c.firstRun(), 3)));
   assert.equal(marked.m[KEY], '3');
   const old = store({ 'afeka-sched-v1': '{"v":1}' });
-  await withStorage(ok(old), 'hook-old', (c) => withDesign('a', () => (app.firstLoad(), assert.equal(c.firstRun(), 'done'))));
+  await withStorage(ok(old), 'hook-old', (c) => (app.firstLoad(), assert.equal(c.firstRun(), 'done')));
   assert.equal(old.m[KEY], undefined, 'an old save is never marked');
 });
 

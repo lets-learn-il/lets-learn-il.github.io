@@ -3,7 +3,7 @@
 // (app.cls.statuses, from rules.js). Layout and geometry are pure functions so they can be unit-tested.
 import { app, esc, keepFocus, summerScope } from './app.js';
 import { icon, resCourses } from './ui-grid.js';
-import { ui, current, colors, designOn } from './ui-common.js';
+import { ui, current, colors } from './ui-common.js';
 import { showAlt } from './ui-view.js';
 import { courseCount } from './ui-text.js';
 import { unlockCounts } from './solver-core.js';
@@ -179,7 +179,7 @@ function select(key) {
 }
 
 function render(ctx = ctxOf(M.mode)) {
-  if (designOn()) dlg.classList.toggle('focus', getMapFocus());
+  dlg.classList.toggle('focus', getMapFocus());
   const c = M.c = ctx,
     map = M.view === 'map',
     empty = !c.L.nodes.length;
@@ -223,22 +223,7 @@ function render(ctx = ctxOf(M.mode)) {
       }</div></div>
     ${
       map
-        ? designOn() ? legendA(getMapFocus())
-        : `<details class="pm-legend"${matchMedia('(max-width: 700px), (max-height: 1000px)').matches ? '' : ' open'}><summary>מקרא</summary><div
-      class="lg">${LEGEND.map(([k, t]) => `<span class="lg-i">${legendSw(k)}${t}</span>`).join('')}
-      <span class="lg-i"><svg class="lg-sw" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g class="sw st-available"><circle class="mine-halo"
-        cx="13" cy="13" r="12"/><circle class="ring" cx="13" cy="13" r="8"/></g></svg>השנה שלך</span><span class="lg-i">${legendEdge('k')}קדם</span><span
-        class="lg-i">${legendEdge('p')}מקביל (יחד עם)</span>
-      <span class="lg-i"><svg class="lg-sw" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g class="or"><circle cx="13" cy="13" r="10"/><text
-        x="13" y="13" text-anchor="middle" dominant-baseline="central">או</text></g></svg>אחד מהם מספיק</span>
-      <span class="lg-i"><svg class="lg-sw" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g class="sw st-available"><circle class="plan-ring"
-        cx="13" cy="13" r="12"/><circle class="ring" cx="13" cy="13" r="8"/></g></svg>בתכנון (במערכת שנבחרה)</span><span
-        class="lg-i">${legendEdge('plan')}קורס שהמערכת פותחת</span>
-      <span class="lg-i"><svg width="44" height="22" viewBox="0 0 44 22" aria-hidden="true"><g class="ext"><rect x="1" y="2" width="42" height="18"
-        rx="9"/></g></svg>לא בתוכנית שלך</span><span class="lg-i"><svg width="44" height="22" viewBox="0 0 44 22" aria-hidden="true"><g class="ext pre"><rect
-        x="1" y="2" width="42" height="18" rx="9"/></g></svg>לפני התואר (מכינה), רק למי שנדרש/ה</span>
-      <span class="lg-i"><svg width="52" height="20" viewBox="0 0 52 20" aria-hidden="true"><g class="opens"><rect x="2" y="2" width="48" height="16"
-        rx="8"/><text x="26" y="10" text-anchor="middle" dominant-baseline="central">פותח 3</text></g></svg>כמה קורסים הוא פותח</span></div></details>`
+        ? legendA(getMapFocus())
         : ''
     }
     <div class="pm-body">${
@@ -334,7 +319,7 @@ async function mount(keep = null) {
     } else M.fit();
     // after Panzoom applied the fit; a card left open across a filter change must not cover its node
     if (M.sel) requestAnimationFrame(() => tok === M.tok && ensureVisible(M.els.nodes.get(M.sel)));
-    else if (designOn() && !keep) requestAnimationFrame(() => {
+    else if (!keep) requestAnimationFrame(() => {
       if (tok !== M.tok || M.sel) return;
       const r = root.getBoundingClientRect(), s = pz.getScale(),
         nodes = [...root.querySelectorAll('.nd.plan')].map((el) => el.getBoundingClientRect());
@@ -526,7 +511,7 @@ function onClick(e) {
     const r = q('.pm-svg').getBoundingClientRect();
     M.pz?.zoomToPoint(M.pz.getScale() * f, { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
   };
-  if (act === 'focus' && designOn()) {
+  if (act === 'focus') {
     const on = !getMapFocus();
     setMapFocus(on);
     dlg.classList.toggle('focus', on);

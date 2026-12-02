@@ -57,16 +57,6 @@ test('A questions page: ten closed questions with a back button, the support add
   assert.ok(!drawer.innerHTML.includes('mailto:') && drawer.innerHTML.includes('בקשת הסרה'));
 });
 
-test('classic menu keeps its original markup', (t) => {
-  withDesign(t, undefined);
-  const old = globalThis.location;
-  globalThis.location = { hash: '' };
-  t.after(() => old ? globalThis.location = old : delete globalThis.location);
-  assert.deepEqual(menuPanel(), ['תפריט', '<nav class="mode-menu" aria-label="מצבי עבודה">' +
-    '<a class="mode-link" href="#" data-act="mode" data-mode="build" data-k="menu-build" aria-current="page">בניית מערכת</a>' +
-    '<a class="mode-link" href="#edit" data-act="mode" data-mode="edit" data-k="menu-edit">עריכת מערכת קיימת</a></nav>']);
-});
-
 test('A info: header back arrow, one legal sentence, source sentence and accessible new-tab link rows', (t) => {
   const drawer = withDesign(t, 'a');
   const old = { panel: ui.panel, data: app.data, state: app.state, settings: app.settings };

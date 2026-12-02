@@ -5,7 +5,7 @@ import { app, esc, refresh } from './app.js';
 import { yearsOf } from './rules.js';
 import { icon } from './ui-grid.js';
 import {
-  $, ui, seg, YEARS, designOn, firstRun, setFirstRun, firstRunOn, passOpen, termsOk, firstDraft, clearFirstDraft, keepLanding, markOnboarded, markEntered,
+  $, ui, seg, YEARS, firstRun, setFirstRun, firstRunOn, passOpen, termsOk, firstDraft, clearFirstDraft, keepLanding, markOnboarded, markEntered,
   shownTitle, openDetails
 } from './ui-common.js';
 import { stepOf, markOf, nextStep, prevStep, stepLine, yearsFor, startReady } from './first-run.js';
@@ -99,7 +99,7 @@ function cardHtml() {
 let drawn = '';
 export function renderFirstRun() {
   const host = $('firstRun');
-  if (!host || !designOn()) return;
+  if (!host) return;
   const on = firstRunOn();
   if (passOpen()) keepLanding(app.friendLanding); // a friend's link waits in step 5, and survives a reload with the mark
   document.body.classList.toggle('first-run', on);
