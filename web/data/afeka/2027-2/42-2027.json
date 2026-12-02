@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T18:03:10.915Z",
+ "fetchedAt": "2026-12-02T04:05:25.952Z",
  "year": 2027,
  "startYear": 2027,
  "program": 42,
@@ -802,6 +802,7 @@
    "name": "לומדה למניעת הטרדה מינית-און ליין",
    "credits": 0,
    "offered": false,
+   "noHours": true,
    "prereqs": [],
    "groups": []
   },
@@ -6611,6 +6612,7 @@
    "name": "פרויקט גמר חלק ג'",
    "credits": 6,
    "offered": false,
+   "noHours": true,
    "prereqs": [
     {
      "kind": "מקביל",

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T00:06:16.573Z",
+ "fetchedAt": "2026-12-02T04:05:25.952Z",
  "year": 2027,
  "startYear": 2026,
  "program": 30,
@@ -835,6 +835,7 @@
    "name": "לומדה למניעת הטרדה מינית-און ליין",
    "credits": 0,
    "offered": false,
+   "noHours": true,
    "prereqs": [],
    "groups": []
   },
@@ -1360,6 +1361,7 @@
    "name": "יישומי מחשב בהנדסה MATLAB",
    "credits": 0.5,
    "offered": false,
+   "noHours": true,
    "prereqs": [
     {
      "kind": "קדם",
@@ -6893,6 +6895,7 @@
    "name": "פרויקט גמר חלק ב'",
    "credits": 1,
    "offered": false,
+   "noHours": true,
    "prereqs": [
     {
      "kind": "מקביל",
