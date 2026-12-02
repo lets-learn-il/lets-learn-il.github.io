@@ -53,6 +53,7 @@ import { advisorPdfAct } from './ui-advisor-pdf.js';
 import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-first-run.js';
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
+import { setMode } from './ui-mode.js';
 import { openLessonMenu } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
 
@@ -299,6 +300,7 @@ export const ACT = {
     $(el.dataset.to)?.focus();
   },
   menu: (el) => openPanel('menu', el), // the ☰ button
+  mode: (el) => setMode(el.dataset.mode), // the build / improve tabs of the top bar: the link itself navigates
   closeDrawer: () => $('drawer').close(),
   prev: () => go(-1),
   next: () => go(1),
