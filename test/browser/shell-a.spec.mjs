@@ -1,10 +1,10 @@
 // Design A's frame (web/ui-shell.js): the week board always on screen, one tool open as a panel over it (a bottom sheet on a phone, a side column
-// from 1080px), a dock of tools, build / improve as two tabs. Every visit passes { design: 'a' }, so CI tests A even though it runs the specs
-// with only BROWSER set. No top-level await in a spec: node:test then hangs after the run.
+// from 1080px), a dock of tools, build / improve as two tabs.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { SITE, SIZES, STUDENT, DONE, DESIGN_KEY, TOUR_SEEN, MODE_BUILD, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, SIZES, STUDENT, DONE, TOUR_SEEN, MODE_BUILD, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -14,7 +14,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
 const hash = (page) => page.evaluate(() => location.hash);
 const activeId = (page) => page.evaluate(() => document.activeElement?.id ?? '');
@@ -85,17 +85,6 @@ test('delete-all remains in the menu with its confirmation; cancelling preserves
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.dataset?.k === 'menu', null, { timeout: 5000 }); // a closed dialog gives the focus back in its close event, a task later
   assert.equal(await page.locator('.menu-btn').evaluate((e) => e === document.activeElement), true);
-});
-
-test('classic keeps its record delete-all, preferences backup, course cards and English advice', async (t) => {
-  const page = await visitIn(browser, t, 'desktop', DONE, '#me', 'light', false, false, { design: 'classic' });
-  await page.locator('#me [data-act="eraseAll"]').waitFor();
-  assert.ok((await page.locator('#me .me-card').first().evaluate((e) => getComputedStyle(e).borderRadius)) !== '0px');
-  assert.equal(await page.locator('#me .a-help').count(), 0);
-  await page.evaluate(() => (location.hash = '#prefs'));
-  await page.locator('#prefs [data-k="backup"]').waitFor();
-  assert.equal(await page.locator('#prefs .a-tool-key').count(), 0);
-  assert.equal(await page.locator('#prefs [data-k="copyMine"]').isVisible(), true, 'classic sharing stays unfolded');
 });
 
 for (const size of ['phone', { width: 1920, height: 900 }])
@@ -285,10 +274,10 @@ test('behind the gate the board is inert, and the skip link goes to the gate', a
   assert.equal(await activeId(page), 'frTitle');
 });
 
-test('opening a tool from the plain board closes a drawer that was open (#friends is the plans to the classic router)', async (t) => {
+test('opening a tool from the plain board closes a drawer that was open', async (t) => {
   const page = await visit(t, 'phone', DONE);
   await weekReady(page);
-  await page.evaluate(() => document.querySelector('[data-act="panel"][data-panel="reg"]').click());
+  await page.locator('.menu-btn').click();
   await page.locator('#drawer[open]').waitFor();
   await page.evaluate(() => (location.hash = '#friends'));
   await page.locator('#drawer[open]').waitFor({ state: 'detached' });
@@ -478,7 +467,7 @@ test('320 px wide: nothing scrolls sideways, on the board and with a tool open',
   }
 });
 
-test('the alternatives switcher is visible on the board and on every build tool (classic hides it off the plans)', async (t) => {
+test('the alternatives switcher is visible on the board and on every build tool', async (t) => {
   const page = await visit(t, 'phone', DONE);
   await weekReady(page);
   for (const h of ['', '#me', '#courses', '#prefs', '#friends', '#out']) {
@@ -552,7 +541,7 @@ test('a failed data load locks the dock, and a tool shows the board\'s retry, ne
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
   await page.route('**/data/afeka/2027-*/30-2026.json', (r) => r.abort());
   t.after(() => context.close());
   await page.goto(SITE + '#friends');
@@ -567,7 +556,7 @@ test('a failed data load at 1280: every retry button on screen can be pressed (t
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
   await page.route('**/data/afeka/2027-*/30-2026.json', (r) => r.abort());
   t.after(() => context.close());
   await page.goto(SITE);
@@ -586,7 +575,7 @@ test('a failed data load at 1280: every retry button on screen can be pressed (t
 // The first run (phase 3): the header keeps the site's name and dark mode only, until the pass ends; ☰, the mode tabs and the strip come back with the board.
 for (const size of ['phone', { width: 320, height: 640 }, { width: 1280, height: 800 }])
   test(`${size.width ?? 'phone'}: the header at the first run is the site's name and dark mode; ☰, the mode tabs and the strip return with the board`, async (t) => {
-    const page = await visitIn(browser, t, size, null, '', 'light', false, false, { design: 'a' });
+    const page = await visitIn(browser, t, size, null, '', 'light');
     await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
     const shown = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0).length);
     assert.equal(await shown('#title'), 1, 'the site name');
@@ -619,7 +608,7 @@ test('landscape phone at the first run: the card is on screen, centred, with no 
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...TOUR_SEEN, ...MODE_BUILD });
   t.after(() => context.close());
   await page.goto(SITE);
   await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
@@ -636,7 +625,7 @@ test('landscape phone at the first run: the card is on screen, centred, with no 
 
 // ---- Q14: the legal page's top bar and the way back ----
 for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
-  test(`${size.width}px: legal.html has design A's top bar with the way back, nothing scrolls sideways; classic has neither`, async (t) => {
+  test(`${size.width}px: legal.html has the top bar with the way back, nothing scrolls sideways`, async (t) => {
     const page = await visit(t, size, DONE);
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
     await page.waitForLoadState('networkidle'); // every fetch of the app is done: none is cut off by the page change
@@ -646,7 +635,6 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
     assert.equal(await bar.locator('a[href="./"]').count(), 1, 'the way back');
     const box = await bar.locator('a[href="./"]').boundingBox();
     assert.ok(box.height >= 43.5 && box.width >= 43.5, `a target: ${Math.round(box.width)}x${Math.round(box.height)}`);
-    assert.equal(await page.locator('.legal .back').isVisible(), false, 'its own link is the bar now');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
     // an anchor is not left under the sticky bar
     const measure = () =>
@@ -654,7 +642,7 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
         const bar = document.querySelector('.a-legal-top'), sticky = getComputedStyle(bar).position === 'sticky';
         return { top: document.getElementById('privacy').getBoundingClientRect().top, under: sticky ? bar.getBoundingClientRect().bottom : 0 };
       });
-    // the fonts arrive after the first scroll to the anchor and move the text (in classic too): go to the anchor again once they are there
+    // the fonts arrive after the first scroll to the anchor and move the text: go to the anchor again once they are there
     await page.evaluate(async () => {
       await document.fonts.ready;
       location.hash = '#terms';
@@ -667,32 +655,7 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
     await page.locator('.a-shell').waitFor({ timeout: 30000 });
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // the app has loaded: nothing is cut off at the end
     await page.waitForLoadState('networkidle');
-    // classic: the old page, no bar
-    const old = await visitIn(browser, t, size, DONE, '', 'light', false, false, { design: 'classic' });
-    await old.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
-    await old.waitForLoadState('networkidle');
-    await old.goto(SITE + 'legal.html');
-    assert.equal(await old.locator('.a-legal-top').isVisible(), false);
-    assert.equal(await old.locator('.legal .back').isVisible(), true);
   });
-
-test('legal.html with blocked storage: the way back keeps ?design=a', async (t) => {
-  const context = await browser.newContext({ viewport: SIZES.desktop, locale: 'he-IL' });
-  t.after(() => context.close());
-  await context.addInitScript(() => {
-    const boom = () => {
-      throw new Error('blocked');
-    };
-    Object.defineProperty(window, 'localStorage', { get: boom });
-  });
-  const page = await context.newPage();
-  await page.goto(SITE + 'legal.html?design=a');
-  await page.locator('.a-legal-top').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('.a-legal-top a[data-keep-design]').getAttribute('href'), './?design=a');
-  await page.locator('.a-legal-top a[data-keep-design]').click();
-  await page.locator('.a-shell').waitFor({ timeout: 30000 });
-  await page.waitForLoadState('networkidle');
-});
 
 // ---- phase 1 task 3: the dock, one-line tabs on a wide screen, centred on a tablet ----
 const LABELS = ['המצב שלי', 'קורסים', 'מה חשוב לי', 'חברים', 'להוציא'];

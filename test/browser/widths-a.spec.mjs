@@ -1,6 +1,6 @@
 // Design A at the widths where the layout changes (600, 759/760, 1079/1080) and when the window is resized with a tool open: no sideways scroll, the dock at
 // the bottom below 1080px and on top from there, the tool a sheet below and a column from there, the alternatives column only from 1080px.
-// Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DONE, launch, visit as visitIn } from './helpers.mjs';
@@ -13,7 +13,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
 const settle = async (page) => {
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 30000 });

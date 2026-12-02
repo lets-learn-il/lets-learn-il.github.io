@@ -21,7 +21,7 @@ const FIXED_ONLY = [L('x1', 'קורס שהוזן ידנית', 'הרצאה', null
 const DS = { year: 2027, sem: 'א', program: 30, startYear: 2026 };
 const state = (over = {}) => ({ v: 1, dataset: DS, registered: false, owned: [], original: BASE, baseline: BASE, movable: ['30003'], goal: { dayOff: 4 }, ...over });
 const seed = (over) => ({ ...DONE, 'afeka-sched-v1-edit': JSON.stringify(state(over)) });
-const visit = (t, size, s, hash = '#edit/changes', opts = {}) => visitIn(browser, t, size, s, hash, 'light', false, false, opts);
+const visit = (t, size, s, hash = '#edit/changes') => visitIn(browser, t, size, s, hash);
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('afeka-sched-v1-edit')));
 const search = async (page) => {
   await page.locator('[data-ed="search"]').click();
@@ -91,12 +91,9 @@ test('phone: after saving, the button sits by the search and sends the current w
   assert.deepEqual((await linkGroups(page, s.text)).sort(), realGroups((await saved(page)).baseline));
 });
 
-test('no button on step 1, and none in the classic design', async (t) => {
+test('no button on step 1', async (t) => {
   const one = await visit(t, 'phone', seed(), '#edit');
   assert.equal(await one.locator('[data-ed="shareImage"]').count(), 0);
-  const classic = await visit(t, 'desktop', seed(), '#edit/changes', { design: 'classic' });
-  await search(classic);
-  assert.equal(await classic.locator('[data-ed="shareImage"]').count(), 0);
 });
 
 test('phone: a lost tap (NotAllowedError) asks for a second tap, and the second one shares', async (t) => {

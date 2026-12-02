@@ -8,7 +8,7 @@ after(async () => { await browser?.close(); });
 
 test('design A: no-hours course is searchable with no planning control or board block', async (t) => {
   const seed = { ...DONE, 'afeka-sched-v1': JSON.stringify({ ...STUDENT, scope: 'א' }) };
-  const page = await visit(browser, t, 'desktop', seed, '#courses', 'light', false, false, { design: 'a' });
+  const page = await visit(browser, t, 'desktop', seed, '#courses', 'light');
   await page.locator('#courseQuery').waitFor();
   await page.waitForFunction(async () => !(await import('./ui-common.js')).ui.running, null, { timeout: 60000 });
   // Synthetic build output: independent of the next pull's changing project catalogue.
@@ -61,7 +61,7 @@ test('design A: another semester keeps the no-hours label in a read-only search 
     v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 },
     registered: false, owned: [], original: baseline, baseline
   }) };
-  const page = await visit(browser, t, 'desktop', seed, '#edit/changes', 'light', false, false, { design: 'a' });
+  const page = await visit(browser, t, 'desktop', seed, '#edit/changes', 'light');
   await page.locator('[data-ed="openSearch"]').waitFor();
   await page.evaluate(async () => {
     const { app } = await import('./app.js');

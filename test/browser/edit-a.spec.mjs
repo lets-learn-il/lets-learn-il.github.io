@@ -1,5 +1,5 @@
 // Improve mode, stage 2 (design A): the week is the board and the edit page's two screens are tools in a column (a sheet on a phone), with a dock of
-// two steps and the record, which opens over the edit page as an overlay. Every visit sets { design: 'a' }. The seeded state and the held search worker
+// two steps and the record, which opens over the edit page as an overlay. The seeded state and the held search worker
 // are the ones of edit-focus.spec.mjs. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const BASE = [
 ];
 const state = (over) => ({ v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 }, registered: false, owned: [], original: BASE, baseline: BASE, movable: ['30003'], goal: { dayOff: 4 }, ...over });
 const seed = (over) => ({ ...DONE, 'afeka-sched-v1-edit': JSON.stringify(state(over)) });
-const visit = (t, size, s, hash = '#edit/changes') => visitIn(browser, t, size, s, hash, 'light', false, false, { design: 'a' });
+const visit = (t, size, s, hash = '#edit/changes') => visitIn(browser, t, size, s, hash, 'light');
 const holdWorker = (page) => {
   let release, reached, first = true;
   const gate = new Promise((r) => (release = r)), arrived = new Promise((r) => (reached = r));

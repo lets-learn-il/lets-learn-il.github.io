@@ -1,5 +1,5 @@
 // Design A's board (web/ui-shell.js, web/ui-view.js renderAltColumn): the alternatives column on a wide screen, the board bar with the switcher and the
-// share button, the swipe on a phone. Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
+// share button, the swipe on a phone. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { STUDENT, DONE, launch, visit as visitIn } from './helpers.mjs';
@@ -12,7 +12,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
 const OPEN = { 'afeka-sched-v1-alts': 'open' }; // the alternatives column starts folded to a rail: the tests that read its cards ask for it open
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
 const label = (page) => page.locator('#altLabel').textContent();

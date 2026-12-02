@@ -1,6 +1,6 @@
 // Design A's first run (web/ui-plan.js, web/ui-me.js, web/tour.js, web/ui-view.js): the terms card over an empty board, one question at a time, the
 // links a first visit can arrive with, the tour (A's stops, the replay from ☰), the "what first" card, and copy that no longer names numbered steps.
-// Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '', withTour = false) => visitIn(browser, t, size, seed, hash, 'light', withTour, false, { design: 'a' });
+const visit = (t, size, seed, hash = '', withTour = false) => visitIn(browser, t, size, seed, hash, 'light', withTour, false);
 const settled = (page) => page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 30000 });
 const popover = (page) => page.locator('.driver-popover');
 const courseIds = async () => Object.keys(JSON.parse(await readFile(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8')).courses);
@@ -501,23 +501,18 @@ test('no visible string under A says "שלב N", "צעד N" or "הבא:", on eve
   assert.deepEqual(bad, []);
 });
 
-test('a sentence that pointed at a numbered step names the tool under A, and classic keeps its number', async (t) => {
+test('a sentence that pointed at a numbered step names the tool, not a number', async (t) => {
   const seed = { ...DONE, 'afeka-sched-v1-alts': 'open', 'afeka-sched-v1': JSON.stringify({ ...STUDENT, sortBy: 'friends' }) }; // sorting by friends with none: the hint under the sort
   const a = await visit(t, { width: 1440, height: 900 }, seed, '');
   const link = a.locator('#alts .a-sort .hint a'); // 1440px (the remembered open column): the sort is in the alternatives column
   await link.waitFor({ timeout: 30000 });
-  assert.equal(await link.getAttribute('href'), '#friends', 'A: the friends tool');
+  assert.equal(await link.getAttribute('href'), '#friends', 'the friends tool');
   assert.equal(await link.textContent(), 'ב״חברים״');
-  const classic = await visitIn(browser, t, 'desktop', seed, '', 'light', false, false, { design: 'classic' });
-  const old = classic.locator('#showby .hint a');
-  await old.waitFor({ timeout: 30000 });
-  assert.equal(await old.getAttribute('href'), '#prefs');
-  assert.equal(await old.textContent(), 'בשלב 3');
 });
 
 // ---- Q7: "what's new", once, for someone who knew the old design ----
 for (const size of ['phone', 'desktop'])
-  test(`${size}: a visitor who finished the classic tour gets the three-stop "what's new" once, not the old intro`, async (t) => {
+  test(`${size}: a visitor who finished the old tour gets the three-stop "what's new" once, not the old intro`, async (t) => {
     const page = await visit(t, size, { ...DONE, 'afeka-sched-v1-tour': 'intro,plans' }, '', true);
     await popover(page).waitFor({ timeout: 30000 });
     assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_NEW_A.length}`);
@@ -734,12 +729,6 @@ test('the improve mode is not held by the pass: its terms, then its own loader, 
   await page.locator('#edit .edit-card, #edit .edit-stage').first().waitFor({ state: 'visible', timeout: 15000 });
   assert.equal(await markOf(page), '1', 'improve mode leaves the pass where it was');
   assert.equal(await page.evaluate(async () => (await import('./ui-common.js')).passOpen()), false, 'the pass is build mode only');
-});
-
-test('classic writes no first-run mark at all', async (t) => {
-  const page = await visitIn(browser, t, 'phone', null, '', 'light', false, false, { design: 'classic' });
-  await page.locator('#me .gate').waitFor({ state: 'visible' });
-  assert.equal(await markOf(page), null);
 });
 
 // ---------- the card (phase 3, Task B) ----------
