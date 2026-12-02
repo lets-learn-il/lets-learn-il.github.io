@@ -37,9 +37,9 @@ function iphones() {
 }
 
 // node:http, not fetch: fetch gives up after 300s without an answer, and the first session (WebDriverAgent's build, the simulator's boot) can take longer
-function call(method, url, body) {
+function call(method, url, body, signal) {
   return new Promise((resolve, reject) => {
-    const req = http.request(APPIUM + url, { method, headers: { 'content-type': 'application/json' } }, (res) => {
+    const req = http.request(APPIUM + url, { method, headers: { 'content-type': 'application/json' }, signal }, (res) => {
       let text = '';
       res.setEncoding('utf8');
       res.on('error', reject); // Appium dropping the line mid-answer is a failed call, not a crash of the run
@@ -98,7 +98,7 @@ async function openSafari(phone, site, wdaPort) {
   };
   const d = {
     native: (fn) => native(() => fn(s)),
-    end: () => call('DELETE', `/session/${sessionId}`),
+    end: () => call('DELETE', `/session/${sessionId}`, undefined, AbortSignal.timeout(60000)),
     go: (url) => s('POST', '/url', { url }),
     js: (fn, ...args) => s('POST', '/execute/sync', { script: `return (${fn})(...arguments)`, args }),
     mobile: (cmd, arg = {}) => s('POST', '/execute/sync', { script: `mobile: ${cmd}`, args: [arg] }),
@@ -458,6 +458,28 @@ async function walk(d, site, dir, report) {
   await pdfSteps({ d, step, fresh, board, student, dir });
 }
 
+// A failed shutdown command can mean it was already off; only the device's state permits a fresh session.
+async function shutdownForRestart(udid) {
+  try {
+    execFileSync('xcrun', ['simctl', 'shutdown', udid], { timeout: 120000 });
+  } catch {}
+  const end = Date.now() + 60000;
+  let state = 'device not found';
+  while (Date.now() < end) {
+    try {
+      const { devices } = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', '-j'], {
+        encoding: 'utf8', timeout: Math.min(10000, Math.max(1, end - Date.now()))
+      }));
+      state = Object.values(devices).flat().find((d) => d.udid === udid)?.state ?? 'device not found';
+      if (state === 'Shutdown') return;
+    } catch (e) {
+      state = e.message;
+    }
+    await sleep(Math.min(1000, Math.max(0, end - Date.now())));
+  }
+  throw new Error(state);
+}
+
 const site = await startSite({ web: path.join(HERE, '..', '..', 'web'), frozen: path.join(HERE, '..', 'fixtures', 'real') });
 const SITE = `http://127.0.0.1:${site.port}/`;
 const report = [];
@@ -467,28 +489,54 @@ for (const [i, phone] of iphones().entries()) {
   console.log(`${phone.name} (iOS ${phone.version})`);
   const rec = { phone, steps: [] };
   report.push(rec);
-  let d;
-  try {
-    d = await openSafari(phone, SITE, 8100 + i);
+  for (let attempt = 1; ; attempt++) {
+    let d, again = false;
     try {
-      await walk(d, SITE, dir, rec.steps);
+      d = await openSafari(phone, SITE, 8100 + i);
+      try {
+        await walk(d, SITE, dir, rec.steps);
+      } catch (e) {
+        if (rec.steps.length) throw e;
+        // stuck before the first step (run 3: Safari's page took no script for 120s on a fresh Pro Max): what the screen showed, then once more
+        const stuck = attempt === 1 ? 'stuck' : `stuck-${attempt}`;
+        console.log(`  stuck at the start (${e.message.slice(0, 120)}), once more`);
+        await d.snapshot(path.join(dir, stuck));
+        await d.dismissTip(path.join(dir, `${stuck}-tree.xml`), true);
+        await d.snapshot(path.join(dir, `${stuck}-after`)); // what the clicks left
+        await walk(d, SITE, dir, rec.steps);
+      }
     } catch (e) {
-      if (rec.steps.length) throw e;
-      // stuck before the first step (run 3: Safari's page took no script for 120s on a fresh Pro Max): what the screen showed, then once more
-      console.log(`  stuck at the start (${e.message.slice(0, 120)}), once more`);
-      await d.snapshot(path.join(dir, 'stuck'));
-      await d.dismissTip(path.join(dir, 'stuck-tree.xml'), true);
-      await d.snapshot(path.join(dir, 'stuck-after')); // what the clicks left
-      await walk(d, SITE, dir, rec.steps);
+      if (attempt === 1 && !rec.steps.length) {
+        rec.restart = e.message;
+        console.log(`  could not start (${e.message.slice(0, 120)}), a fresh session once more`);
+        again = true;
+      } else {
+        rec.error = e.message;
+        console.log(`  FAIL ${e.message}`);
+      }
+    } finally {
+      // A stalled DELETE must not hold up shutdown, the restart, or the report.
+      await d?.end().catch(() => {});
+      if (again) {
+        try {
+          await shutdownForRestart(phone.udid);
+          try {
+            execFileSync('killall', ['Simulator'], { timeout: 30000 });
+          } catch {}
+        } catch (e) {
+          rec.error = `could not shut the simulator down for a restart: ${e.message}`;
+          console.log(`  FAIL ${rec.error}`);
+          again = false;
+        }
+      } else {
+        try {
+          // Shut down its WebDriverAgent and free its memory before the next phone builds its own.
+          // A stalled shutdown must not hold up the next phone or the report.
+          execFileSync('xcrun', ['simctl', 'shutdown', phone.udid], { timeout: 120000 });
+        } catch {}
+      }
     }
-  } catch (e) {
-    rec.error = e.message;
-    console.log(`  FAIL ${e.message}`);
-  } finally {
-    await d?.end().catch(() => {});
-    try {
-      execFileSync('xcrun', ['simctl', 'shutdown', phone.udid]); // its WebDriverAgent and its memory go before the next phone builds its own
-    } catch {}
+    if (!again) break;
   }
 }
 await site.close();
