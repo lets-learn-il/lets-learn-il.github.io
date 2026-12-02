@@ -2335,3 +2335,13 @@ body.touring .actions { display:flex; }
 @media (prefers-reduced-motion: no-preference) {
   .edit-step.fx, .edit-week.fx, .prop-panel.fx { animation:edit-in 200ms var(--ease-out); }
 }
+/* ---------- legal.html ---------- */
+.legal { max-width:72ch; margin:0 auto; padding:20px 16px 40px; line-height:1.7; }
+.legal h1 { font-size:22px; margin:8px 0 4px; }
+.legal h2 { font-size:18px; margin:32px 0 6px; scroll-margin-top:16px; }
+.legal h3 { font-size:15px; margin:18px 0 4px; }
+.legal ul { padding-inline-start:20px; }
+.legal li { margin:2px 0; }
+.legal nav { display:flex; flex-wrap:wrap; gap:4px 12px; margin:12px 0 0; padding:0; }
+.legal nav a { display:inline-block; padding:10px 4px; font-weight:500; }
+.legal .upd { color:var(--text-2); font-size:var(--fs-sm); margin:0; }

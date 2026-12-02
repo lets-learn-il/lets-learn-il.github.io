@@ -1,6 +1,6 @@
 // Design A's frame (docs/superpowers/plans/2026-11-21-design-a-adoption.md, Task 2): the week board always on screen, one tool open as a panel over it
 // (a bottom sheet on a phone, a side column from 1080px), a dock of tools, build / improve as two tabs. Built once around the live containers: they are
-// MOVED into the frame, never copied, so the renderers keep writing to their ids (#title, #meta, #switcher, #layout, #me, #courses, #prefs, #edit...).
+// MOVED into the frame, never copied, so the renderers keep writing to their ids (#title, #switcher, #layout, #me, #courses, #prefs, #edit...).
 // The route model is pure (shell-routes.js); this module is the DOM half.
 import { app } from './app.js';
 import { icon } from './ui-grid.js';
@@ -90,8 +90,8 @@ export function shellInit() {
       </section>
     </div>`;
   document.querySelector('.skip').after(shell);
-  // the live nodes move in: the title, the notices, the alternatives switcher, the board and the edit page, the two header buttons (the data line #meta
-  // stays in the classic header: the strip's #aStale says the one thing about it that matters)
+  // the live nodes move in: the title, the notices, the alternatives switcher, the board and the edit page, the two header buttons (how fresh the
+  // data is: the strip's #aStale, the whole sentence in ☰ "מידע")
   shell.querySelector('.a-brand').append($('title'));
   $('aStrip').append($('notice'));
   $('aBar').prepend($('switcher'));

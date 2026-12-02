@@ -158,7 +158,6 @@ export function renderSide(res) {
     ? `${ui.last.partial ? 'החיפוש לא הספיק' : 'לא נמצאה מערכת'}. הפרטים <a href="#">בלוח</a>.`
     : '';
   const top = $('coursesTop'), credits = plan.reduce((n, id) => n + app.data.courses[id].credits, 0);
-  top.classList.remove('me-step');
   top.classList.add('a-tool-summary');
   top.innerHTML = `<span class="a-tool-key">${courseCount(plan.length)} · ${credits} נ״ז בתכנון</span>${
     noPlanText ? `<span class="hint">${noPlanText}</span>` : ''}`;

@@ -13,7 +13,7 @@ import {
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
 import { getMode, setMode } from './ui-mode.js';
-import { renderTop, renderReport, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
+import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
 import { renderMe } from './ui-me.js';
 import { onCourseQueryInput, onCourseQueryKey } from './ui-course-filter.js';
 import { renderFirstRun } from './ui-first-run.js';
@@ -40,15 +40,12 @@ function renderRoute() {
   document.body.dataset.view = view;
   document.title = `${gate ? 'התחלה' : PAGE_NAME[view]} · המערכת שלי · אפקה`; // a tab title per step (a11y)
   document.body.classList.toggle('gated', gate);
-  // leaving step 1 any way (step bar, link, "הבא") ends the first-visit redirect
+  // leaving step 1 any way (the dock, a link) ends the first-visit redirect
   if (view !== 'me' && view !== 'edit' && app.cls && !gate) {
     markOnboarded();
     retakeNote();
   }
-  if (app.cls) {
-    renderMe();
-    renderReport();
-  }
+  if (app.cls) renderMe();
   renderFirstRun(); // the first-run card: the terms and the pass cover the screen (after applyShell: it sets the focus target)
 }
 // Building the plan after marking a failure: one note per failed course, ever (until it is passed and failed again).

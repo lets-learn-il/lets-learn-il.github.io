@@ -368,8 +368,8 @@ export function renderOut() {
 }
 
 const LEGAL = [['terms', 'תנאי שימוש'], ['privacy', 'פרטיות ועוגיות'], ['accessibility', 'הצהרת נגישות'], ['contact', 'בקשת הסרה']];
-// What the classic page keeps in its footer and its header line, in one place: the notice, how fresh the data is and who approved the rules, the
-// legal pages, the report address and the counselling page (both only when settings.json gives them).
+// The notice, how fresh the data is and who approved the rules, the legal pages, the report address and the counselling page (both only when
+// settings.json gives them).
 function infoPanel() {
   const { data, state, settings } = app,
     report = data && state ? reportHref() : '',

@@ -347,15 +347,9 @@ test('both pages carry a CSP: self by default, no plugins or base override, no s
     /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/
   )[1];
   assert.doesNotMatch(legal, /wasm|blob:/, 'legal.html runs no OCR');
-});
-
-test('the unofficial-tool line lives once, inside the page footer', () => {
-  const html = readFileSync('web/index.html', 'utf8');
-  const foot = html.match(/<footer class="site-foot"[\s\S]*?<\/footer>/)?.[0] ?? '';
-  assert.match(foot, /כלי עזר לא רשמי/);
-  assert.match(foot, /legal\.html#terms/);
-  assert.match(foot, /legal\.html#accessibility/);
-  assert.equal(html.slice(html.indexOf('<body')).split('כלי עזר לא רשמי').length, 2); // the visible page; the meta description repeats it for link previews
+  // its look is in style.css: no <style> block, so no inline style is allowed either
+  assert.doesNotMatch(legal, /unsafe-inline/, 'legal.html allows no inline style');
+  assert.doesNotMatch(readFileSync('web/legal.html', 'utf8'), /<style/, 'legal.html has no <style> block');
 });
 
 import { routeOf, hashOf, STEPS } from '../web/app.js';
@@ -377,15 +371,6 @@ test('normalize keeps the exempt list as short strings, empty by default', () =>
 test('status page CSS is scoped to #me: the map lane div.ml.me must not inherit it', () => {
   const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
   assert.deepEqual(css.match(/(^|[\s,}])\.me(?![\w-])/gm), null);
-});
-
-test('index.html: one step link per step, in order, with hashOf hrefs', () => {
-  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  const links = [...html.matchAll(/<a href="([^"]*)" data-view="([a-z]+)"/g)].map((m) => [m[2], m[1]]);
-  assert.deepEqual(
-    links,
-    STEPS.map((v) => [v, hashOf(v) || '#'])
-  );
 });
 
 test('hashOf is routeOf inverse for every step', () => {

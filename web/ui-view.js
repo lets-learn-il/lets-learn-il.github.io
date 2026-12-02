@@ -35,8 +35,7 @@ import {
   semResult,
   resCourses,
   resGroups,
-  yearTotals,
-  reportHref
+  yearTotals
 } from './ui-grid.js';
 import {
   freshnessA,
@@ -86,12 +85,6 @@ import { renderSide } from './ui-side.js';
 import { renderDrawer, renderOut } from './ui-drawer.js';
 
 // ---------- top bar and banners ----------
-// The footer link "דיווח על טעות": only when settings.json gives an address; its mailto names the page, so a step change refreshes it too.
-export function renderReport() {
-  const report = reportHref();
-  $('report').hidden = !report;
-  if (report) $('reportLink').href = report;
-}
 export function renderTop() {
   const progs = app.catalog.programs,
     // named only when there is a choice and it was made
@@ -100,10 +93,6 @@ export function renderTop() {
     `המערכת שלי <small>${app.data.semester === 'שנה' ? 'שנה מלאה' : `סמסטר ${esc(app.data.semester)}׳`} ${hebYear(app.data.year)}${
       prog ? ` · ${esc(heb(prog))}` : ''
     }</small>`;
-  // the footer link to the counselling page, only when settings.json gives one
-  $('counsel').hidden = !app.settings.counselingUrl;
-  if (app.settings.counselingUrl) $('counselLink').href = app.settings.counselingUrl;
-  renderReport();
   // the strip says only that the data is old, when it is (icon, words and colour); the whole sentence and the rules are in "פרטים" and in מידע
   const stale = staleShortA(boardStatus(), app.data.fetchedAt);
   if ($('aStale')) {
@@ -112,7 +101,7 @@ export function renderTop() {
   }
 }
 
-// What qualifies every plan on this page, at any width: a phone hides the header's #meta. Written only on a change, so a screen reader is not told again.
+// What qualifies every plan on this page, at any width. Written only on a change, so a screen reader is not told again.
 function renderBoardNote() {
   const approved = approvedOn(app.settings, app.data.program, app.data.startYear),
     warned = passedWarnings(app.data, app.state).length;
@@ -506,7 +495,6 @@ export function renderView() {
       .filter(Boolean)
       .join(', ');
   } else $('pills').innerHTML = '';
-  $('advisorBtn').disabled = !res;
 
   $('week').innerHTML =
     msg +

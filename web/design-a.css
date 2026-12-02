@@ -285,7 +285,6 @@
 :root[data-design="a"] .site-foot { display:none; }
 /* the legal page (legal.html): the top bar with the way back replaces its own link */
 :root[data-design="a"] .a-legal-top .a-legal-back { min-height:44px; min-width:44px; }
-:root[data-design="a"] .legal .back { display:none; }
 :root[data-design="a"] .legal h2 {
   scroll-margin-top:calc(var(--a-top) + 16px);
 } /* the notice stays in the strip; the legal links, the report and counselling links are in ☰ and the information panel */

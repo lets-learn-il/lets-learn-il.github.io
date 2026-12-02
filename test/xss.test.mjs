@@ -1228,17 +1228,6 @@ test('a stale summary state is cleared at the start of the next ACT.advisor, als
   assert.ok(fake('print').hidden === true && !cls.contains('print-summary'));
 });
 
-test('the footer links to the counselling page only when settings give one (escaped by the DOM, https-validated upstream)', () => {
-  const link = (url) => {
-    app.settings = { ...app.settings, counselingUrl: url };
-    renderTop();
-    return [fake('counsel').hidden, fake('counselLink').href];
-  };
-  assert.deepEqual(link(''), [true, fake('counselLink').href]);
-  assert.deepEqual(link('https://x.test/y'), [false, 'https://x.test/y']);
-  app.settings = { ...app.settings, counselingUrl: '' };
-});
-
 test('remote notice: above every step, a red alert without a close button, escaped; absent when empty', () => {
   const keep = app.settings,
     banner = () => {
@@ -1342,7 +1331,7 @@ test('approved line on step 1: "אושר על ידי המחלקה" with the day,
   app.settings = keep;
 });
 
-test('report a mistake: a real mailto link in the footer and the popover, only when supportEmail is set; the href is escaped', () => {
+test('report a mistake: a real mailto link in ☰ "מידע" and the popover, only when supportEmail is set; the href is escaped', () => {
   const keep = app.settings,
     gid = gids[0],
     btn = {
@@ -1367,14 +1356,19 @@ test('report a mistake: a real mailto link in the footer and the popover, only w
       .map((w) => w.html)
       .join('');
   };
+  const info = () => {
+    const n = writes.length;
+    run('info-report', () => {
+      ui.panel = 'info';
+      renderDrawer();
+    });
+    return parse(writes.slice(n).map((w) => w.html).join('')).querySelectorAll('.info-links a').find((l) => l.text.includes('דיווח על טעות'));
+  };
   app.settings = { ...keep, supportEmail: '' };
-  renderTop();
-  assert.equal(fake('report').hidden, true);
+  assert.equal(info(), undefined);
   assert.ok(!pop().includes('mailto:'));
   app.settings = { ...keep, supportEmail: 'a"b@c.d?x=1&y=<2>' };
-  renderTop();
-  assert.equal(fake('report').hidden, false);
-  assert.ok(fake('reportLink').href.startsWith('mailto:'));
+  assert.ok(info()?.getAttribute('href').startsWith('mailto:a%22b@c.d%3F'), 'the info link, escaped');
   const html = pop(),
     a = parse(html).querySelector('a[href^="mailto:"]');
   assert.ok(a && a.text.includes('דיווח על טעות'), 'the popover link');
