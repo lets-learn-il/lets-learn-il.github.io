@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from '../web/shell-routes.js';
-import { routeOf } from '../web/app.js';
+import { routeOf, hashOf } from '../web/app.js';
 
 const FORMS = [
   ['', 'plan', { mode: 'build', tool: null }],
@@ -87,4 +87,8 @@ test('panelOf: in improve mode the only panel is the record, and only when the o
   assert.equal(panelOf(routeA('#edit'), ctx({ termsOk: true, overlay: 'me' })), 'me');
   assert.equal(panelOf(routeA('#edit'), ctx({ termsOk: false })), 'me', 'the terms first');
   assert.equal(panelOf(routeA('#courses'), ctx({ overlay: 'me' })), 'courses', 'the overlay is improve mode only');
+});
+
+test('the route after a cancelled restore is the route the user was on', () => {
+  for (const h of ['#me', '#courses', '#prefs', '', '#friends', '#out', '#edit']) assert.equal(hashOf(viewOf(h)), h, JSON.stringify(h));
 });
