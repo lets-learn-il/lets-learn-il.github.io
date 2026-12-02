@@ -95,7 +95,7 @@ export function dataFiles(dir = DIR) {
 // ---------------- layer 3: the record and the solver ----------------
 // The oracle is written from the spec, not from rules.js: one requirement is met by any alternative (passed, exempt by the English
 // score, or an outside one the student marked done); a requirement entirely outside the program is assumed met. Only the English
-// score -> exemption table is borrowed (amirnetExempt): it is data, not the logic under test.
+// score -> exemption table is borrowed (amirnetExempt): it is data, not the logic under test. Taught without fixed hours -> noHours.
 const recordMet = (state) => {
   const passed = new Set(state.passed ?? []),
     exempt = new Set(amirnetExempt(state.profile?.amirnet)),
@@ -111,8 +111,8 @@ export function oracle(data, state) {
     out = {};
   for (const [id, c] of Object.entries(data.courses)) {
     const unmet = (kind) => c.prereqs.some((p) => p.kind === kind && !met(p));
-    out[id] = passed.has(id) ? 'done' : exempt.has(id) ? 'exempt' : !c.offered ? 'notOffered' : failed[id] ? 'retake'
-      : unmet('קדם') ? 'blocked' : unmet('מקביל') ? 'conditional' : 'available';
+    out[id] = passed.has(id) ? 'done' : exempt.has(id) ? 'exempt' : c.noHours ? 'noHours' : !c.offered ? 'notOffered'
+      : failed[id] ? 'retake' : unmet('קדם') ? 'blocked' : unmet('מקביל') ? 'conditional' : 'available';
   }
   return out;
 }
@@ -143,7 +143,7 @@ export function checkPlan(data, state, plan, constraints = {}) {
     inPlan = new Set(plan.courses);
   for (const cid of plan.courses) {
     if (st[cid] === 'blocked') errs.push(`prerequisite: ${cid} is planned without its prerequisite (first attempt)`);
-    if (['done', 'exempt', 'notOffered'].includes(st[cid])) errs.push(`${cid} is planned but ${st[cid]}`);
+    if (['done', 'exempt', 'noHours', 'notOffered'].includes(st[cid])) errs.push(`${cid} is planned but ${st[cid]}`);
     for (const p of data.courses[cid].prereqs.filter((x) => x.kind === 'מקביל'))
       if (!met(p) && !p.anyOf.some((a) => a.id && inPlan.has(a.id)))
         errs.push(`corequisite: ${cid} needs ${p.anyOf.map((a) => a.id ?? a.name).join(' or ')}`);
