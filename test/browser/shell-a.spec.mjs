@@ -155,7 +155,7 @@ for (const width of [320, 1280])
     await page.locator('.menu-btn').click();
     const rows = page.locator('#drawer .a-menu > li button');
     assert.deepEqual(await rows.allTextContents().then((xs) => xs.map((s) => s.trim())),
-      ['סיור באתר', 'שאלות נפוצות', 'מפת התקדמות', 'מידע ותנאים', 'מחק את כל הנתונים שלי']);
+      ['סיור באתר', 'שאלות נפוצות', 'מפת התקדמות', 'לימודים', 'מידע ותנאים', 'מחק את כל הנתונים שלי']);
     for (const row of await rows.all()) {
       const r = await row.boundingBox();
       assert.ok(r && r.height >= 48 && r.width >= 44);

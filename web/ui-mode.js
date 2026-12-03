@@ -29,6 +29,8 @@ export const menuPanel = () => [
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
     <li><button type="button" class="btn a-menu-item" data-act="openMap" data-k="menu-map" aria-haspopup="dialog">${icon('map')}<span>מפת התקדמות</span>
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
+    <li><button type="button" class="btn a-menu-item" data-act="openLearn" data-k="menu-learn" aria-haspopup="dialog">${icon('calendar')}<span>לימודים</span>
+      <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
     <li><button type="button" class="btn a-menu-item" data-act="panel" data-panel="info" data-k="menu-info">${icon('file')}<span>מידע ותנאים</span>
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
     <li class="a-menu-erase"><button type="button" class="btn a-menu-item danger" data-act="eraseAll" data-k="menu-erase">

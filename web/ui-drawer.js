@@ -196,7 +196,7 @@ function friendsPanel() {
 }
 
 // A pair lists each semester under its own heading, each against its own data file; a single result has one untitled part.
-const regParts = (r) =>
+export const regParts = (r) =>
   (isPair(r)
     ? SEMS.map(([s, title]) => ({ title, res: semResult(r, s), data: app.sem[s] }))
     : [{ title: null, res: r, data: app.data }]);

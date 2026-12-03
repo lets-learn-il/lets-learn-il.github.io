@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const WEB = new URL('../web/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, WEB), 'utf8').replace(/\r\n/g, '\n');
 // the data-act values a module listens to itself, not through ACT
-const OWN = { openMap: 'ui-map.js' };
+const OWN = { openMap: 'ui-map.js', openLearn: 'ui-learn.js' };
 
 test('every data-act in web/ has a handler', () => {
   const files = [...readdirSync(WEB).filter((f) => f.endsWith('.js')), 'index.html'];

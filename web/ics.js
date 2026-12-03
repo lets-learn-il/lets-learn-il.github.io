@@ -67,6 +67,7 @@ function fold(line) {
   }
   return [...out, cur].join('\r\n ');
 }
+export { text as icsText, fold as icsFold };
 export const EXAM_END_ESTIMATE = 'שעת הסיום משוערת, משך הבחינה לא פורסם';
 const addHours = (time, h) =>
   (Number(time.slice(0, 2)) + h > 23

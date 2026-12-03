@@ -3115,3 +3115,54 @@ body.gated .tour-btn { display:none; }
   :root:root body.a-panel-open .a-board,
   :root:root .edit-stage[data-sheet="open"] .edit-board { padding-bottom:calc(60dvh + var(--a-dock)); }
 }
+/* The study dialog follows the map's full viewport so forms fit on phones. */
+:root:root .learn {
+  position:fixed;
+  inset:0;
+  width:100vw;
+  height:100dvh;
+  max-width:none;
+  max-height:none;
+  margin:0;
+  padding:0;
+  border:0;
+  background:var(--bg);
+  color:var(--text);
+  font:inherit;
+}
+:root:root .learn[open] { display:flex; flex-direction:column; }
+:root:root body:has(.learn[open]) { overflow:hidden; }
+:root:root .learn::backdrop { background:var(--scrim); }
+:root:root .learn-head, :root:root .learn-tabs {
+  display:flex; align-items:center; gap:var(--sp-2); padding:var(--sp-3) var(--sp-4); background:var(--surface);
+}
+:root:root .learn-head { justify-content:space-between; }
+:root:root .learn-head h2 { margin:0; font-size:var(--fs-title); }
+:root:root .learn-tabs { flex-wrap:wrap; border-bottom:1px solid var(--border); }
+:root:root .learn-tabs [aria-pressed="true"] { background:var(--primary-soft); color:var(--primary); border-color:var(--primary); }
+:root:root .learn-body { flex:1; min-height:0; overflow:auto; padding:var(--sp-4); overscroll-behavior:contain; }
+:root:root .learn-body > * { max-width:900px; margin-inline:auto; }
+:root:root .learn-card {
+  padding:var(--sp-4); margin-bottom:var(--sp-3); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+}
+:root:root .learn-card h3 { margin:0 0 var(--sp-2); }
+:root:root .learn-form { display:flex; flex-wrap:wrap; align-items:end; gap:var(--sp-2); margin-bottom:var(--sp-4); }
+:root:root .learn-form label { display:flex; flex:1 1 180px; flex-direction:column; gap:var(--sp-1); min-width:0; }
+:root:root .learn :is(input:not([type="checkbox"]), select) {
+  width:100%; min-width:0; min-height:44px; padding:var(--sp-2) var(--sp-3);
+  border:1px solid var(--border-input); border-radius:var(--radius-sm);
+  background:var(--surface); color:var(--text); font:inherit;
+}
+:root:root .learn :is(button, summary) { min-height:44px; }
+:root:root .learn :is(input, select, button):focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+:root:root .learn-exam input, :root:root .learn-grade input { max-width:100px; }
+:root:root .learn-toggle { display:flex; align-items:center; gap:var(--sp-2); min-height:44px; margin-bottom:var(--sp-3); }
+:root:root .learn-list { list-style:none; padding:0; }
+:root:root .learn-list li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); padding:var(--sp-2) 0; overflow-wrap:anywhere; }
+:root:root .learn-task label { display:flex; align-items:center; gap:var(--sp-2); }
+:root:root .learn-list li > :first-child { flex:1; min-width:0; }
+:root:root .learn-done { margin-block:var(--sp-4); }
+:root:root .learn-dates { display:flex; flex-wrap:wrap; gap:var(--sp-2); padding:0; list-style:none; }
+:root:root .learn-grade { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-3); padding-block:var(--sp-2); }
+:root:root .learn-error { flex-basis:100%; margin:0; }
+:root:root #learnStorageHint { margin:0; padding:var(--sp-2) var(--sp-4); }

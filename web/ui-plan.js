@@ -6,6 +6,7 @@ import { icon } from './ui-grid.js';
 import { trapTab, askConfirm } from './ui-dialog.js';
 import { retakeNotice } from './rules.js';
 import './ui-map.js';
+import './ui-learn.js';
 import { popStale, PAGE_NAME } from './ui-text.js';
 import {
   PHONE, shownTitle, openDetails, onboarded, entered, markOnboarded, gated, termsOk, heb, $, ui, altsOpen, altsOverlay, setAltsOpen
