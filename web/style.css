@@ -3149,7 +3149,7 @@ body.gated .tour-btn { display:none; }
 :root:root .learn-faq dd { margin:var(--sp-1) 0 0; color:var(--text-2); }
 :root:root .learn-exits { display:flex; flex-wrap:wrap; gap:var(--sp-3); }
 :root:root .learn-exits .btn { min-width:44px; min-height:44px; white-space:normal; text-align:center; }
-:root:root .learn-courses { margin:0; padding-inline-start:var(--sp-5); }
+:root:root .learn-courses { margin:0; padding-inline-start:0; }
 :root:root .learn-page .learn-materials { margin:var(--sp-5) 0 0; }
 @media (max-width:599px) {
   :root:root .learn-page .me-card { padding:var(--sp-4); }
@@ -3160,4 +3160,67 @@ body.gated .tour-btn { display:none; }
 }
 @media (min-width:1080px) {
   :root:root .modes { flex:0 1 520px; width:520px; min-width:0; }
+}
+
+/* Learn decisions and the editable draft use the same controls in both views. */
+:root:root .learn-sections { grid-template-columns:minmax(0, 1fr); }
+:root:root .learn-page :is(section, fieldset, div, label) { min-width:0; }
+:root:root .learn-page { overflow-wrap:anywhere; }
+:root:root .learn-page [hidden] { display:none; }
+:root:root .learn-course-list {
+  display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:var(--sp-4); margin-block:var(--sp-4);
+}
+:root:root .learn-course { margin:0; padding:var(--sp-4); border:1px solid var(--border); border-radius:10px; }
+:root:root .learn-course legend { padding-inline:var(--sp-2); font-weight:600; }
+:root:root .learn-options { display:grid; gap:var(--sp-3); }
+:root:root .learn-options label { display:flex; align-items:flex-start; gap:var(--sp-2); min-height:44px; cursor:pointer; }
+:root:root .learn-options input { flex:none; margin-top:5px; }
+:root:root .learn-options small { display:block; }
+:root:root .learn-settings { display:flex; flex-wrap:wrap; gap:var(--sp-3); margin-block:var(--sp-4); }
+:root:root .learn-settings label { flex:1 1 150px; }
+:root:root .learn-settings input:not([type=checkbox]),
+:root:root .learn-dialog :is(input:not([type=radio]), select) {
+  display:block; width:100%; min-width:0; min-height:44px; padding:var(--sp-2); border:1px solid var(--border-input);
+  border-radius:8px; background:var(--surface); color:var(--text); font:inherit;
+}
+:root:root .learn-settings .learn-saturday { display:flex; align-items:center; gap:var(--sp-2); flex-basis:100%; min-height:44px; }
+:root:root .learn-buttons { display:flex; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-2); }
+:root:root :is(.learn-page, .learn-dialog) .btn { min-width:44px; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+:root:root :is(.learn-page, .learn-dialog) .btn[aria-pressed=true] { background:var(--primary); color:var(--on-primary, #fff); }
+:root:root .learn-estimate { display:grid; gap:var(--sp-2); margin-block:var(--sp-3); }
+:root:root .learn-estimate input[type=range] { width:100%; min-width:0; min-height:44px; padding:0; accent-color:var(--primary); }
+:root:root .learn-range-ends { display:flex; justify-content:space-between; font-size:var(--fs-sm); color:var(--text-2); }
+:root:root .learn-cost { margin-block:var(--sp-3); }
+:root:root .learn-cost dt { font-weight:600; }
+:root:root .learn-cost dd { margin:0 0 var(--sp-2); }
+:root:root .learn-without { margin-block:var(--sp-4); }
+:root:root .learn-without summary { min-height:44px; cursor:pointer; }
+:root:root #learnShortage { display:block; margin-block:var(--sp-4); }
+:root:root #learnShortage ul { padding-inline-start:var(--sp-4); }
+:root:root .learn-list { display:grid; gap:var(--sp-3); margin-block:var(--sp-4); }
+:root:root .learn-day { border:1px solid var(--border); border-radius:8px; padding:var(--sp-3); }
+:root:root .learn-day.is-locked { border-color:var(--primary); }
+:root:root .learn-block { display:grid; gap:var(--sp-1); padding-block:var(--sp-3); border-top:1px solid var(--border); }
+:root:root .learn-block.is-done > span { text-decoration:line-through; }
+:root:root .learn-block small { color:var(--text-2); }
+:root:root .learn-month-nav { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--sp-2); margin-block:var(--sp-3); }
+:root:root .learn-month-nav h4 { margin:0; }
+:root:root .learn-calendar { margin-block:var(--sp-4); }
+:root:root .learn-calendar [role=row] { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
+:root:root .learn-weekdays { text-align:center; font-weight:600; padding-block:var(--sp-2); }
+:root:root .learn-calendar .learn-day { border-radius:0; padding:var(--sp-2); }
+:root:root .learn-calendar .btn { padding:var(--sp-1); }
+:root:root .learn-empty { background:var(--surface-2); }
+:root:root .learn-dialog {
+  width:min(480px, calc(100% - 24px)); max-width:calc(100% - 24px); max-height:90dvh; overflow:auto; padding:var(--sp-4);
+  border:1px solid var(--border); border-radius:12px; background:var(--surface); color:var(--text);
+}
+:root:root .learn-dialog::backdrop { background:rgb(0 0 0 / .4); }
+:root:root .learn-dialog form { display:grid; gap:var(--sp-3); }
+:root:root .learn-dialog h3 { margin:0; }
+@media (max-width:768px) {
+  /* Explicit calendar selection stays usable on phones without a seven-column squeeze. */
+  :root:root .learn-calendar [role=row] { grid-template-columns:minmax(0, 1fr); }
+  :root:root .learn-calendar .learn-empty { display:none; }
+  :root:root .learn-calendar .learn-weekdays { display:none; }
 }
