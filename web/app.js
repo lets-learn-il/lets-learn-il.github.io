@@ -594,15 +594,15 @@ export function refresh() {
   keepFocus(() => renderers.forEach((r) => r()));
 }
 
-// Four steps, one page: #me, #courses, #prefs (and #edit, the edit page); any other hash (friend and backup links too) is the plans.
+// Four build steps: #me, #courses, #prefs and the plans; #edit and #learn are standalone routes.
 const HASH = { me: '#me', courses: '#courses', prefs: '#prefs', plan: '' };
 export const STEPS = Object.keys(HASH);
-// The edit page (#edit, #edit/changes) is its own route, checked first.
+// The edit page (#edit, #edit/changes) and Learn are checked before the build fallback.
 export const isEditHash = (h) => h === '#edit' || h.startsWith('#edit/');
-export const routeOf = (h) => (isEditHash(h) ? 'edit' : (STEPS.find((v) => HASH[v] === h && h) ?? 'plan'));
+export const routeOf = (h) => (h === '#learn' ? 'learn' : isEditHash(h) ? 'edit' : (STEPS.find((v) => HASH[v] === h && h) ?? 'plan'));
 // routeOf's (and viewOf's) inverse: the hash that shows a view. #edit/changes comes back as #edit: the edit step is not in the view.
 export const hashOf = (view) =>
-  view === 'edit' ? '#edit' : view === 'friends' || view === 'out' ? `#${view}` : Object.hasOwn(HASH, view) ? HASH[view] : '';
+  view === 'learn' ? '#learn' : view === 'edit' ? '#edit' : view === 'friends' || view === 'out' ? `#${view}` : Object.hasOwn(HASH, view) ? HASH[view] : '';
 
 const SKELETON = `<div class="skel" role="status"><span class="sr">טוען את מערכת השעות…</span><div class="skel-grid" aria-hidden="true">${'<div><i></i><i></i><i></i></div>'.repeat(5)}</div></div>`;
 
