@@ -145,7 +145,7 @@ test('A B and defer update dates free days and same-day warning', async t => {
   const row = course(page, names[0]);
   for (const option of options.filter(o => o.course === IDS[0])) {
     const label = row.getByLabel(option.moed === 'a' ? 'מועד א' : 'מועד ב', { exact: true }).locator('xpath=ancestor::label[1]');
-    assert.match(await label.innerText(), new RegExp(`${option.freeDays} ימים פנויים`));
+    assert.match(await label.innerText(), new RegExp(option.freeDays === 1 ? 'יום פנוי אחד' : `${option.freeDays} ימים פנויים`));
     assert.equal(/התנגש|אותו יום/.test(await label.innerText()), option.clashes.length > 0);
   }
   assert.match(await course(page, names[1]).innerText(), /לא ידוע/, 'unknown time stays unknown');
@@ -435,8 +435,81 @@ test('retake explicitly reassesses and preserves completed work', async t => {
   assert.ok(after.blocks.filter(b => !b.done).every(b => b.date >= '2027-02-01' && b.date < '2027-02-15'));
 });
 
-test('removing a source course leaves no Learn residue', async t => {
+test('a build search with no results preserves Learn progress', async t => {
   const { page, names } = await fixture(t, { registered: false });
+  await need(page, names[0]).waitFor();
+  const block = (await saved(page)).blocks[0];
+  await done(page, block.id).click();
+  await lock(page, block.date).click();
+  const before = await page.evaluate(key => localStorage.getItem(key), LEARN_KEY);
+  assert.ok(JSON.parse(before).blocks.some(b => b.id === block.id && b.done));
+  assert.ok(JSON.parse(before).locks.some(l => l.date === block.date));
+  await page.locator('[data-k="tab-build"]').click();
+  await page.evaluate(async () => {
+    const { app } = await import('/app.js');
+    app.state.constraints.maxCredits = 1;
+    (await import('/ui-search.js')).scheduleRun();
+  });
+  await waitForAsync(page, async () => {
+    const { ui } = await import('/ui-common.js');
+    return !ui.running && ui.last?.results.length === 0;
+  });
+  await enter(page);
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+  assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), before,
+    'an over-constrained search keeps the Learn key, done marks and locks unchanged');
+  await page.locator('[data-k="tab-build"]').click();
+  await page.evaluate(async () => {
+    const { app } = await import('/app.js');
+    app.state.constraints.maxCredits = null;
+    (await import('/ui-search.js')).scheduleRun();
+  });
+  await waitForAsync(page, async () => {
+    const { ui, current } = await import('/ui-common.js');
+    return !ui.running && !!current();
+  });
+  await enter(page);
+  assert.equal(await done(page, block.id).getAttribute('aria-pressed'), 'true');
+  assert.equal(await lock(page, block.date).getAttribute('aria-pressed'), 'true');
+});
+
+test('entering Learn without a completed search preserves progress', async t => {
+  const { page, names } = await fixture(t, { registered: false });
+  await need(page, names[0]).waitFor();
+  const block = (await saved(page)).blocks[0];
+  await done(page, block.id).click();
+  await lock(page, block.date).click();
+  const before = await page.evaluate(key => localStorage.getItem(key), LEARN_KEY);
+  assert.ok(JSON.parse(before).blocks.some(b => b.id === block.id && b.done));
+  assert.ok(JSON.parse(before).locks.some(l => l.date === block.date));
+  for (const pending of [false, true]) {
+    await page.locator('[data-k="tab-build"]').click();
+    await waitForAsync(page, async () => !(await import('/ui-common.js')).ui.running);
+    const last = await page.evaluate(async pending => {
+      const { ui } = await import('/ui-common.js');
+      const last = ui.last;
+      ui.last = null;
+      ui.running = pending;
+      return last;
+    }, pending);
+    await enter(page);
+    assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), before,
+      `${pending ? 'a pending search' : 'ui.last null'} keeps saved Learn progress unchanged`);
+    await page.evaluate(async last => {
+      (await import('/ui-common.js')).ui.last = last;
+      (await import('/ui-learn.js')).renderLearn();
+    }, last);
+    assert.equal(await done(page, block.id).getAttribute('aria-pressed'), 'true');
+    assert.equal(await lock(page, block.date).getAttribute('aria-pressed'), 'true');
+  }
+});
+
+test('removing a source course leaves no Learn residue', async t => {
+  const { page, names } = await fixture(t, { registered: false, modify(data) {
+    // Removing the course drops its pin; keep it available when it is added again.
+    data.courses[IDS[1]].groups.forEach(g => { g.full = false; });
+  } });
   await need(page, names[0]).waitFor();
   const initial = await saved(page), removed = initial.blocks.find(b => b.course === IDS[0]), survivor = initial.blocks.find(b => b.course === IDS[1]);
   await done(page, removed.id).click(); await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), removed.id);
@@ -457,6 +530,34 @@ test('removing a source course leaves no Learn residue', async t => {
   assert.ok(after.locks.every(l => l.blocks.every(b => b.course !== IDS[0])));
   assert.equal(await need(page, names[0]).count(), 0);
   assert.ok(after.blocks.some(b => b.id === survivor.id && b.done));
+  if (await lock(page, survivor.date).getAttribute('aria-pressed') !== 'true') await lock(page, survivor.date).click();
+  await changed(page, (st, date) => st.locks.some(l => l.date === date), survivor.date);
+  await page.locator('[data-k="tab-build"]').click();
+  await page.locator('.dock [data-tool="courses"]').click();
+  await page.locator('#courseQuery').fill(IDS[1]);
+  await page.locator(`[data-chg="mode"][data-id="${IDS[1]}"][value="no"]`).check({ force: true });
+  await waitForAsync(page, async () => {
+    const { ui, shown } = await import('/ui-common.js');
+    return !ui.running && !shown();
+  }, null, { timeout: 60000 });
+  await enter(page);
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+  const empty = await saved(page);
+  assert.deepEqual(empty.choices, {}, 'removing the last course drops its choices');
+  assert.deepEqual(empty.blocks, [], 'removing the last course drops completed work');
+  assert.deepEqual(empty.locks, [], 'removing the last course drops day locks');
+  await page.locator('[data-k="tab-build"]').click();
+  await page.locator('.dock [data-tool="courses"]').click();
+  await page.locator('#courseQuery').fill(IDS[1]);
+  await page.locator(`[data-chg="mode"][data-id="${IDS[1]}"][value="must"]`).check({ force: true });
+  await waitForAsync(page, async id => {
+    const { ui, shown } = await import('/ui-common.js');
+    return !ui.running && shown()?.courses.includes(id);
+  }, IDS[1], { timeout: 60000 });
+  await enter(page);
+  const restored = await saved(page);
+  assert.equal(restored.blocks.some(b => b.done), false, 'completed work does not return with the course');
+  assert.deepEqual(restored.locks, [], 'day locks do not return with the course');
 });
 
 test('group change normalizes on returning to Learn', async t => {
@@ -577,6 +678,35 @@ test('list defaults through 768px and desktop defaults to grid', async t => {
   }
 });
 
+test('Learn edits and renders respect save guards without reporting failure', async t => {
+  const { page, names } = await fixture(t);
+  await need(page, names[0]).waitFor();
+  const newer = JSON.stringify({ ...await saved(page), saturday: true });
+  for (const guard of ['otherTab', 'noSave']) {
+    await page.evaluate(async ({ guard, key, newer }) => {
+      const { app } = await import('/app.js');
+      app.otherTab = app.noSave = false;
+      app[guard] = true;
+      localStorage.setItem(key, newer);
+    }, { guard, key: LEARN_KEY, newer });
+    await page.locator('[data-learn-view="list"]').click();
+    assert.equal(await page.locator('[data-learn-view="list"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), newer,
+      `${guard} prevents an edit from overwriting newer progress`);
+    await page.evaluate(async () => (await import('/ui-learn.js')).renderLearn());
+    assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), newer,
+      `${guard} prevents a render from overwriting newer progress`);
+    assert.equal(await page.locator('.learn-save').isVisible(), false);
+    await page.evaluate(key => localStorage.removeItem(key), LEARN_KEY);
+    await page.locator('[data-learn-view="grid"]').click();
+    assert.equal(await page.locator('[data-learn-view="grid"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await saved(page), null, `${guard} prevents an edit from recreating erased Learn data`);
+    await page.evaluate(async () => (await import('/ui-learn.js')).renderLearn());
+    assert.equal(await saved(page), null, `${guard} prevents a render from recreating erased Learn data`);
+    assert.equal(await page.locator('.learn-save').isVisible(), false);
+  }
+});
+
 test('local persistence and diagnostics copy', async t => {
   const { page, names, result } = await fixture(t);
   await need(page, names[0]).waitFor();
@@ -596,7 +726,7 @@ test('local persistence and diagnostics copy', async t => {
   }, LEARN_KEY);
   const b = before.blocks[0];
   await done(page, b.id).click();
-  assert.match(await page.locator('#learn').innerText(), /לא נשמר|שמירה.*נכשלה|רק בדף הזה/);
+  assert.match(await page.locator('#learn').innerText(), /לא הצלחנו לשמור את הלוח במכשיר הזה\./);
   assert.deepEqual((await saved(page)).blocks, before.blocks, 'blocked storage cannot change the saved plan');
   await page.locator('[data-learn-view="grid"]').click();
   const control = done(page, b.id);

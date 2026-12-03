@@ -11,6 +11,14 @@ const ready = async page => {
 };
 const current = async page => assert.deepEqual(await page.locator('.modes [aria-current="page"]').evaluateAll(es => es.map(e => e.dataset.k)), ['tab-learn']);
 
+async function waitForAsync(page, predicate, arg, { timeout = 30000 } = {}) {
+  const deadline = Date.now() + timeout;
+  while (!(await page.evaluate(predicate, arg))) {
+    assert.ok(Date.now() < deadline, `condition did not become true within ${timeout}ms`);
+    await page.waitForTimeout(50);
+  }
+}
+
 test('fresh direct Learn entry shows the guide and two exits', async t => {
   const page = await visit(browser, t, 'phone', null, '#learn', 'light', false, true);
   await ready(page);
@@ -82,7 +90,7 @@ test('third tab navigates from both existing modes and Back works', async t => {
     if (!route) {
       await page.waitForTimeout(500);
       assert.equal(await page.evaluate(() => window.__learnSearches), 0, 'Back does not replace a completed search');
-      await page.waitForFunction(async () => !(await import('/ui-common.js')).ui.running);
+      await waitForAsync(page, async () => !(await import('/ui-common.js')).ui.running);
       assert.equal(await page.evaluate(async () => {
         const { ui } = await import('/ui-common.js');
         return ui.last === window.__learnBuild && ui.cur === window.__learnCur;
@@ -150,10 +158,14 @@ test('returning to build resumes a missing or interrupted search', async t => {
   await ready(page);
   assert.equal(await page.evaluate(async () => (await import('/ui-common.js')).ui.running), false);
   await page.locator('[data-k="tab-build"]').click();
-  await page.waitForFunction(async () => {
+  await waitForAsync(page, async () => {
     const { ui } = await import('/ui-common.js');
     return !ui.running && ui.last && ui.last !== window.__beforeInterrupted;
   }, null, { timeout: 30000 });
+  assert.equal(await page.evaluate(async () => {
+    const { ui, shown } = await import('/ui-common.js');
+    return !ui.running && ui.last !== window.__beforeInterrupted && !!shown()?.courses.length;
+  }), true, 'the resumed search completed with a new displayed result');
 });
 
 test('Moodle guide has every verified label and no URL input', async t => {

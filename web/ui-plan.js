@@ -12,7 +12,7 @@ import {
 } from './ui-common.js';
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
-import { renderLearn } from './ui-learn.js';
+import { renderLearn, learnExport } from './ui-learn.js';
 import { getMode, setMode } from './ui-mode.js';
 import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
 import { renderMe } from './ui-me.js';
@@ -315,6 +315,7 @@ addEventListener(
 );
 ACT.tool = (el) => openTool(el.dataset.tool, el); // design A's dock (ui-shell.js)
 ACT.closeTool = () => closeTool();
+ACT.learnExport = () => learnExport();
 ACT.editSheet = () => toggleEditSheet(); // the phone's sheet over the improve week
 ACT.expandSheet = (el) => expandPhoneSheet(el);
 // a card of A's alternatives column (ui-view.js renderAltColumn). WebKit does not focus a clicked button: take focus so keepFocus finds the twin card

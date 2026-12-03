@@ -4,8 +4,9 @@ import { app, esc, keepFocus } from './app.js';
 import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor } from './learn-state.js';
 import { add } from './learn-engine.js';
+import { studyToIcs } from './ics.js';
 import { examWhen } from './ui-text.js';
-import { $, seg, details, current, shown, shownData } from './ui-common.js';
+import { $, seg, details, current, shown, shownData, planned } from './ui-common.js';
 
 const DEVICES = [
   ['google', 'Google Calendar (במחשב, שם זה עובד)'],
@@ -22,7 +23,8 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const nameOf = id => source.courses.find(c => c.id === id)?.name ?? id;
-const readout = n => `${n} בלוקים, כ-${n * 2} שעות`;
+const readout = n => n === 1 ? 'בלוק אחד, כשעתיים' : `${n} בלוקים, כ-${n * 2} שעות`;
+const remainingReadout = n => n === 1 ? 'נותר בלוק אחד' : `נותרו ${n} בלוקים`;
 const key = value => `data-k="learn-${esc(value)}"`;
 
 function needBounds(c) {
@@ -48,8 +50,8 @@ function estimateHtml(c, choice, retake = false) {
     <datalist id="${esc(prefix)}-points">${READINESS.map(([, label], i) => `<option value="${points[i]}" label="${label}"></option>`).join('')}</datalist>
     <div class="learn-range-ends"><span>מעט</span><span>הרבה</span></div>
     <output for="${esc(prefix)}" aria-live="polite">${choice.target === null ? 'לא נקבע' : readout(value)}</output>
-    ${done ? `<span class="hint">מתוכם ${done} בוצעו</span>` : ''}
-    ${retake ? `<span class="hint" data-learn-remaining>${choice.target === null ? 'לא נקבע' : `נותרו ${value - done} בלוקים`}</span>` : ''}
+    ${done ? `<span class="hint">${done === 1 ? 'מתוכם 1 בוצע' : `מתוכם ${done} בוצעו`}</span>` : ''}
+    ${retake ? `<span class="hint" data-learn-remaining>${choice.target === null ? 'לא נקבע' : remainingReadout(value - done)}</span>` : ''}
   </div>`;
 }
 
@@ -72,9 +74,11 @@ function courseHtml(c, options) {
     <div class="learn-options">${options.filter(o => o.course === c.id).map(o => `<label>
       <input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="${o.moed}" data-course="${esc(c.id)}" ${key(`${c.id}-${o.moed}`)} aria-label="מועד ${
         o.moed === 'a' ? 'א' : 'ב'}" ${choice.choice === o.moed ? 'checked' : ''} ${o.exam ? '' : 'disabled'}>
-      <span>מועד ${o.moed === 'a' ? 'א' : 'ב'} · ${o.exam ? esc(examWhen({ date: o.exam.date })) : 'לא ידוע'} · ${o.exam?.time ? esc(o.exam.time) : 'לא ידוע'}
-      <small>${o.freeDays === null ? 'לא ידוע' : `${o.freeDays} ימים פנויים`}</small>
-      ${o.clashes.length ? `<small class="warn-text">מבחנים באותו יום: ${o.clashes.map(id => esc(nameOf(id))).join(', ')}</small>` : ''}</span></label>`).join('')}
+      <span>מועד ${o.moed === 'a' ? 'א' : 'ב'} · ${o.exam ? esc(examWhen({ date: o.exam.date })) : 'תאריך: לא ידוע'} · ${
+        o.exam?.time ? esc(o.exam.time) : 'שעה: לא ידועה'}
+      <small>${o.freeDays === null ? 'ימים פנויים: לא ידוע' : o.freeDays === 1 ? 'יום פנוי אחד' : `${o.freeDays} ימים פנויים`}</small>
+      ${o.clashes.length ? `<small class="warn-text">${o.clashes.length === 1 ? 'מבחן נוסף באותו יום' : 'מבחנים באותו יום'}: ${
+        o.clashes.map(id => esc(nameOf(id))).join(', ')}</small>` : ''}</span></label>`).join('')}
       <label><input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="defer" data-course="${esc(c.id)}" ${key(`${c.id}-defer`)} aria-label="לדחות" ${
         choice.choice === 'defer' ? 'checked' : ''}><span>לדחות</span></label>
     </div>${cost}${estimateHtml(c, choice)}
@@ -100,7 +104,7 @@ function suggestionsHtml() {
     if (trial.error || trial.result.missing >= result.missing) return '';
     const index = proposals.push(action) - 1;
     return `<li><button type="button" class="btn" data-learn-suggestion="${index}" ${key(`suggestion-${index}`)}>${esc(label)}</button> ` +
-      `<span>חסרים ${trial.result.missing} במקום ${result.missing}</span></li>`;
+      `<span>${trial.result.missing === 1 ? `חסר 1 במקום ${result.missing}` : `חסרים ${trial.result.missing} במקום ${result.missing}`}</span></li>`;
   }).join('');
 }
 
@@ -174,14 +178,14 @@ function guideHtml() {
         <li>ללחוץ על <strong>״יצוא לוח שנה״</strong>.</li>
         <li>ב<strong>״אירועים ליצוא״</strong> לבחור <strong>״כל האירועים״</strong>.</li>
         <li>ב<strong>״מסגרת זמן״</strong> לבחור <strong>״60 הימים שעברו ו-60 הבאים״</strong>.
-          <span class="hint">בחירה ב״חודש נוכחי״ משאירה בחוץ את המטלות של החודש הבא.</span></li>
+          <span class="hint">בחירה ב״חודש נוכחי״ לא תכלול את המטלות של החודש הבא.</span></li>
         <li>ללחוץ על <strong>״השג את כתובת ה-URL של לוח השנה״</strong>, ואז על <strong>״העתקת כתובת URL״</strong>.</li>
       </ol>
     </div>
     <p class="banner warn learn-warning">הכתובת אישית, כמו סיסמה. מי שמחזיק אותה רואה את כל לוח השנה שלכם ב-Moodle. לא לשלוח אותה לאף אחד, לא בקבוצות ולא בצילומי מסך, ולא להדביק אותה באתר הזה.</p>
     <div class="dr-sec">
       <h4>2. להוסיף ליומן</h4>
-      ${seg('learn-device', 'באיזה יומן להוסיף?', DEVICES, device, 'data-learn-device', true)}
+      ${seg('learn-device', 'לאיזה יומן להוסיף?', DEVICES, device, 'data-learn-device', true)}
       <div class="learn-device-panel" id="learn-device-google" role="region" aria-labelledby="learn-device-choice-google">
         <p>במחשב, לפתוח את <bdi>calendar.google.com</bdi>. ליד <strong>״יומנים אחרים״</strong> ללחוץ על <strong>״+״</strong>,
           לבחור <strong>״מכתובת URL״</strong>, להדביק שם את הכתובת וללחוץ על <strong>״הוספת יומן״</strong>.</p>
@@ -228,7 +232,8 @@ function planningHtml() {
   const model = buildStudyModel(source, state, today()), options = examOptions(source, state, today());
   const examCourses = source.courses.filter(c => !model.withoutExam.includes(c.id));
   const shortage = !model.missingInfo.length && result.provenBlocks > 0
-    ? `<div id="learnShortage" role="status" class="banner warn"><p>חסרים ${result.provenBlocks} בלוקים</p><ul>${suggestionsHtml()}</ul></div>` : '';
+    ? `<div id="learnShortage" role="status" class="banner warn"><p>${result.provenBlocks === 1 ? 'חסר בלוק אחד' :
+      `חסרים ${result.provenBlocks} בלוקים`}</p><ul>${suggestionsHtml()}</ul></div>` : '';
   return `<p>הלוח הוא טיוטה שאפשר לערוך. בלוק הוא כשעתיים ממוקדות, בלי ההפסקות.</p>
     <div class="learn-settings">
       <label>תאריך התחלה<input type="date" data-learn-start ${key('start')} value="${state.start}"></label>
@@ -237,21 +242,35 @@ function planningHtml() {
         `value="${state.capacity[day]}"></label>`).join('')}
       <label class="learn-saturday"><input type="checkbox" data-learn-saturday ${key('saturday')} ${state.saturday ? 'checked' : ''}>לימוד בשבת · בלוק ערב אחד</label>
     </div>
-    <p class="hint">ביום מבחן אין לימוד. ביום שאחרי מבחן אין בלוק בוקר, ועד שני בלוקים. בימי שיעורים עד בלוק ערב אחד.</p>
+    <p class="hint">ביום מבחן אין לימוד. ביום שאחרי מבחן אין בלוק בוקר, ומתוכננים עד שני בלוקים. בימי שיעורים עד בלוק ערב אחד.</p>
     <p class="hint">${'ימים פנויים הם תאריכי לימוד זמינים, מהמאוחר מבין תחילת הלימוד לקורס והיום שאחרי המבחן הקודם שנבחר, ועד לפני הבחינה. ' +
-      'ימי מבחן, שבת סגורה וימים ללא מקום פנוי אינם נספרים; כמה בלוקים ביום נספרים כיום אחד.'}</p>
+      'ימי מבחן, שבתות ללא לימוד וימים ללא מקום פנוי אינם נספרים; כמה בלוקים ביום נספרים כיום אחד.'}</p>
     <div class="learn-courses"><div class="learn-course-list">${examCourses.map(c => courseHtml(c, options)).join('')}</div>
     ${model.withoutExam.length ? `<details class="learn-without"><summary>קורסים במערכת בלי בחינה (${model.withoutExam.length})</summary><ul>${
       model.withoutExam.map(id => `<li>${esc(nameOf(id))}</li>`).join('')}</ul></details>` : ''}</div>
     <p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
-    <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>השמירה נכשלה. השינויים זמינים רק בדף הזה.</p>
+    <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>
     ${shortage}
     ${!model.missingInfo.length ? result.backToBack.map(b =>
       `<p class="warn-text">אין יום הכנה מלא לפני ${esc(nameOf(b.course))}: המבחן הקודם יום לפני</p>`).join('') + result.longGaps.map(g =>
       `<p class="warn-text">${esc(nameOf(g.course))}: לא נלמד ${g.days} ימים לפני המבחן</p>`).join('') : ''}
     ${planHtml(model)}
-    ${!model.missingInfo.length && model.input.courses.length ? `<p>נשארו ${result.freeBlocks} בלוקים פנויים</p>` : ''}
+    ${!model.missingInfo.length && model.input.courses.length ? `<p>${result.freeBlocks === 1 ? 'נשאר בלוק פנוי אחד' :
+      `נשארו ${result.freeBlocks} בלוקים פנויים`}</p>` : ''}
+    <div class="learn-buttons"><button type="button" class="btn" data-act="learnExport" ${key('export')} aria-describedby="learnExportTip" ${
+      !state.blocks.length || model.missingInfo.length ? 'disabled' : ''}>ייצוא ליומן</button></div>
+    <p class="hint" id="learnExportTip">מומלץ לייבא ליומן נפרד בשם 'לימוד למבחנים'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.</p>
     <p class="hint">הלוח נשמר במכשיר הזה בלבד.</p>`;
+}
+
+export function learnExport() {
+  if (!state || !source?.parts.length || !state.blocks.length || buildStudyModel(source, state, today()).missingInfo.length) return;
+  const dataset = source.parts[0].dataset, names = Object.fromEntries(source.courses.map(c => [c.id, c.name]));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([studyToIcs({ dataset, blocks: state.blocks, names })], { type: 'text/calendar;charset=utf-8' }));
+  a.download = `afeka-learn-${dataset.year}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 function planFocusFallback(focused) {
@@ -286,7 +305,7 @@ function apply(action) {
   if (!next.error) {
     state = next.state;
     result = next.result;
-    saveFailed = !saveLearn(state);
+    if (!app.noSave && !app.otherTab) saveFailed = !saveLearn(state);
   }
   draw();
 }
@@ -296,7 +315,7 @@ function updateReadout(input) {
   input.setAttribute('aria-valuetext', text);
   input.closest('.learn-estimate').querySelector('output').textContent = text;
   const remaining = input.closest('.learn-estimate').querySelector('[data-learn-remaining]');
-  if (remaining) remaining.textContent = `נותרו ${Number(input.value) - needBounds(source.courses.find(c => c.id === input.dataset.course)).done} בלוקים`;
+  if (remaining) remaining.textContent = remainingReadout(Number(input.value) - needBounds(source.courses.find(c => c.id === input.dataset.course)).done);
 }
 
 function estimateAction(input) {
@@ -411,13 +430,16 @@ export function renderLearn() {
     wired = true;
     wire(root);
   }
-  const res = current() ? shown() : null, data = res ? shownData() : null;
-  source = selectLearnSource(app, peekEdit(), data ? [{ data, dataset: app.state, res }] : []);
-  if (source.kind !== 'none') {
+  const res = current() ? shown() : null, data = res ? shownData() : null, edit = peekEdit();
+  source = selectLearnSource(app, edit, data ? [{ data, dataset: app.state, res }] : []);
+  // A missing search result is temporary; only an empty course list clears a loaded plan.
+  const cleared = source.kind === 'none' && state && app.data && !(edit.registered && edit.original.length)
+    && !Object.keys(app.data.courses).some(planned);
+  if (source.kind !== 'none' || cleared) {
     if (!state || state.sourceKey !== source.key) state = loadLearn(source, today());
     const planned = replanLearn(state, source, today());
     state = planned.state; result = planned.result;
-    saveFailed = !saveLearn(state);
+    if (!app.noSave && !app.otherTab) saveFailed = !saveLearn(state);
   }
   // The guide is static. Refresh only the source card so open disclosures and focus survive.
   if (!$('learnMoodle')) root.innerHTML = `<h2 id="learnTitle" tabindex="-1">למידה</h2>
