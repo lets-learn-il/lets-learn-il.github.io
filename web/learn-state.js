@@ -1,14 +1,14 @@
-// Learn's source projection and dated study inputs. No writes to build/edit state or storage.
+// Learn's local source, progress, and edit-to-engine adapter; never writes build/edit state.
 import { comparisonData } from './changes.js';
 import { peekEdit, sameDataset, datasetOf } from './edit-state.js';
 import { groupIndex } from './ui-grid.js';
 import { classify, reqContext, reqMet } from './rules.js';
 import { SEMESTER_DATES } from './ics.js';
+import { add, eligible, planStudy } from './learn-engine.js';
 
 const PERIODS = ['morning', 'afternoon', 'evening'];
 const SEMS = ['א', 'ב', 'קיץ'];
 const utc = date => Date.parse(`${date}T00:00:00Z`);
-const add = (date, n) => new Date(utc(date) + n * 864e5).toISOString().slice(0, 10);
 const validDate = date => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
   && Number.isFinite(utc(date)) && new Date(utc(date)).toISOString().slice(0, 10) === date;
 const sitting = moed => ({ 1: 'a', 2: 'b', 'א': 'a', 'ב': 'b' })[moed] ?? null;
@@ -193,4 +193,231 @@ export function deferCost(source, st, cid, next, future, record) {
     && d.courses[cid]?.offered).sort((a, b) => semesterOrder(a) - semesterOrder(b))[0];
   return { credits: c?.credits ?? null, dependents,
     offeredAgain: offered ? { year: offered.year, semester: offered.semester } : null };
+}
+
+export const LEARN_KEY = 'afeka-sched-v1-learn';
+const READINESS = ['mastered', 'partial', 'from-scratch'];
+const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
+const record = o => o !== null && typeof o === 'object' && !Array.isArray(o)
+  && [Object.prototype, null].includes(Object.getPrototypeOf(o));
+const fields = (o, keys) => record(o) && Object.keys(o).length === keys.length
+  && keys.every(k => Object.hasOwn(o, k));
+const slotKey = b => `${b.date}/${b.period}`;
+const assignmentKey = b => `${b.course}/${slotKey(b)}`;
+const recentUnfinished = (b, start) => !b.done && add(start, -7) <= b.date && b.date < start;
+const idNumber = id => typeof id === 'string' && /^b[1-9]\d*$/.test(id) ? Number(id.slice(1)) : NaN;
+const validCapacity = (day, n) => ['teaching', 'ordinary', 'friday'].includes(day)
+  && integer(n, day === 'teaching' ? 1 : 3);
+
+// Reject the entire corrupt envelope. Stale, otherwise valid records are reconciled below.
+// A block may occur once in blocks and once in its day lock; those are one commitment.
+function validLearn(raw) {
+  if (!fields(raw, ['v', 'sourceKey', 'start', 'saturday', 'capacity', 'choices', 'blocks', 'locks', 'serial', 'view'])
+    || raw.v !== 1 || typeof raw.sourceKey !== 'string' || raw.sourceKey.length > 20000
+    || !validDate(raw.start) || typeof raw.saturday !== 'boolean'
+    || !integer(raw.serial, Number.MAX_SAFE_INTEGER - 2000) || ![null, 'list', 'grid'].includes(raw.view)
+    || !fields(raw.capacity, ['teaching', 'ordinary', 'friday'])
+    || !Object.entries(raw.capacity).every(([day, n]) => validCapacity(day, n))
+    || !record(raw.choices) || Object.keys(raw.choices).length > 200
+    || !Array.isArray(raw.blocks) || raw.blocks.length > 2000
+    || !Array.isArray(raw.locks) || raw.locks.length > 730) return false;
+  for (const [id, c] of Object.entries(raw.choices)) {
+    if (!id.length || id.length > 200 || !fields(c, ['choice', 'readiness', 'target', 'examDate'])
+      || !['a', 'b', 'defer'].includes(c.choice) || !READINESS.includes(c.readiness)
+      || !(c.target === null || integer(c.target, 2000))
+      || !(c.examDate === null || validDate(c.examDate))) return false;
+  }
+  const ids = new Map(), slots = new Map(), dates = new Set();
+  function blocksValid(blocks, date = null) {
+    const local = new Set();
+    for (const b of blocks) {
+      if (!fields(b, ['id', 'course', 'date', 'period', 'kind', 'done', 'fixed'])
+        || !integer(idNumber(b.id), Number.MAX_SAFE_INTEGER - 2000)
+        || typeof b.course !== 'string' || !b.course.length || b.course.length > 200
+        || !Object.hasOwn(raw.choices, b.course) || !validDate(b.date) || (date && b.date !== date)
+        || !PERIODS.includes(b.period) || !['main', 'refresher', 'pre-exam'].includes(b.kind)
+        || typeof b.done !== 'boolean' || typeof b.fixed !== 'boolean' || local.has(b.id)) return false;
+      local.add(b.id);
+      const previous = ids.get(b.id), slot = slotKey(b);
+      if (previous && (assignmentKey(previous) !== assignmentKey(b) || previous.kind !== b.kind)) return false;
+      if (slots.has(slot) && slots.get(slot) !== b.id) return false;
+      ids.set(b.id, b); slots.set(slot, b.id);
+      if (ids.size > 2000) return false;
+    }
+    return true;
+  }
+  if (!blocksValid(raw.blocks)) return false;
+  for (const lock of raw.locks) {
+    if (!fields(lock, ['date', 'blocks']) || !validDate(lock.date) || dates.has(lock.date)
+      || !Array.isArray(lock.blocks) || lock.blocks.length > 3 || !blocksValid(lock.blocks, lock.date)) return false;
+    dates.add(lock.date);
+  }
+  return true;
+}
+
+// Bound calendar iteration to dates supplied by the source (plus injected today).
+// History is deliberately not clipped: an earlier exam must never erase completed work.
+function startBounds(source, today) {
+  const dates = [today, ...source.parts.flatMap(p => {
+    const d = calendarOf(p);
+    return [d?.start, d?.end];
+  }), ...source.courses.flatMap(c => [c.teachingEnd, c.exams.a?.date, c.exams.b?.date])]
+    .filter(validDate).sort();
+  return [dates[0], dates.at(-1)];
+}
+
+export function normalizeLearn(raw, source, today) {
+  const state = emptyLearn(source, today);
+  if (!validLearn(raw) || raw.sourceKey !== source.key) return state;
+  const [first, last] = startBounds(source, today);
+  Object.assign(state, { start: [first, raw.start, last].sort()[1], saturday: raw.saturday,
+    capacity: { ...raw.capacity }, serial: raw.serial, view: raw.view });
+  for (const c of source.courses) {
+    if (Object.hasOwn(raw.choices, c.id)) state.choices[c.id] = { ...raw.choices[c.id] };
+    state.choices[c.id].examDate = selectedExam(c, state)?.date ?? null;
+  }
+  const byId = new Map();
+  for (const b of [...raw.blocks, ...raw.locks.flatMap(l => l.blocks)]) {
+    state.serial = Math.max(state.serial, idNumber(b.id));
+    if (!Object.hasOwn(state.choices, b.course)) continue;
+    const previous = byId.get(b.id);
+    byId.set(b.id, { ...b, done: b.done || !!previous?.done, fixed: b.fixed || !!previous?.fixed });
+  }
+  const start = state.start > today ? state.start : today;
+  const courses = source.courses.flatMap(c => {
+    const exam = selectedExam(c, state), release = releaseOf(c, state, start);
+    return exam && release ? [{ id: c.id, release, exam }] : [];
+  });
+  const end = courses.map(c => c.exam.date).sort().at(-1) ?? start;
+  const days = new Map(studyDays(source, state, start, end, courses, [], []).map(d => [d.date, d]));
+  const legal = b => courses.some(c => c.id === b.course && eligible(c, b))
+    && !!days.get(b.date)?.periods.includes(b.period);
+  // Keep a short late-completion window without carrying past commitments forward.
+  state.blocks = [...byId.values()].filter(b => b.done || recentUnfinished(b, start) || legal(b))
+    .map(b => recentUnfinished(b, start) ? { ...b, fixed: false } : b);
+  const kept = new Map(state.blocks.map(b => [b.id, b]));
+  state.locks = raw.locks.flatMap(l => {
+    if (l.date < start || l.date > end) return [];
+    const blocks = l.blocks.map(b => kept.get(b.id)).filter(b => b && legal(b));
+    // An intentionally empty lock is distinct from a lock emptied by source changes.
+    return l.blocks.length && !blocks.length ? [] : [{ date: l.date, blocks: blocks.map(b => ({ ...b })) }];
+  });
+  const lockedIds = new Set(state.locks.flatMap(l => l.blocks.map(b => b.id)));
+  for (const c of source.courses) {
+    const committed = state.blocks.filter(b => b.course === c.id && (b.done || b.fixed || lockedIds.has(b.id))).length;
+    const choice = state.choices[c.id];
+    if (committed) choice.target = Math.max(choice.target ?? 0, committed);
+  }
+  return state;
+}
+
+export function loadLearn(source, today) {
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(LEARN_KEY)); } catch { /* unavailable or corrupt */ }
+  return normalizeLearn(raw, source, today);
+}
+
+export function saveLearn(state) {
+  try { localStorage.setItem(LEARN_KEY, JSON.stringify(state)); return true; }
+  catch { return false; }
+}
+
+export function replanLearn(st, source, today) {
+  const state = normalizeLearn(st, source, today);
+  const { input, missingInfo } = buildStudyModel(source, state, today);
+  const result = planStudy(input);
+  if (missingInfo.length) {
+    const lockedIds = new Set(state.locks.flatMap(l => l.blocks.map(b => b.id)));
+    state.blocks = state.blocks.filter(b => b.done || recentUnfinished(b, input.start)
+      || b.fixed || lockedIds.has(b.id));
+    return { state, result, missingInfo };
+  }
+  const existing = new Map(state.blocks.map(b => [assignmentKey(b), b]));
+  const future = result.assignments.map(a => {
+    const old = existing.get(assignmentKey(a));
+    return { id: old?.id ?? `b${++state.serial}`, course: a.course, date: a.date, period: a.period,
+      kind: old?.fixed ? old.kind : a.kind, done: false, fixed: old?.fixed ?? false };
+  });
+  state.blocks = [...state.blocks.filter(b => b.done || recentUnfinished(b, input.start)), ...future];
+  const byId = new Map(state.blocks.map(b => [b.id, b]));
+  state.locks = state.locks.map(l => ({ date: l.date, blocks: l.blocks.map(b => byId.get(b.id))
+    .filter(Boolean).map(b => ({ ...b })) }));
+  return { state, result, missingInfo };
+}
+
+export function editLearn(st, source, result, action, today) {
+  const fail = (error = 'לא ניתן לבצע את השינוי בלוח.') => ({ state: st, result, error });
+  if (!record(action)) return fail();
+  if (action.type === 'view') {
+    if (!['list', 'grid'].includes(action.view)) return fail();
+    return { state: { ...st, view: action.view }, result, error: null };
+  }
+  const state = normalizeLearn(st, source, today);
+  const course = source.courses.find(c => c.id === action.course);
+  const b = state.blocks.find(b => b.id === action.id);
+  const locked = date => state.locks.some(l => l.date === date);
+  switch (action.type) {
+    case 'choice':
+      if (!course || !['a', 'b', 'defer'].includes(action.choice)
+        || (action.choice !== 'defer' && !course.exams[action.choice])) return fail();
+      state.choices[course.id].choice = action.choice;
+      break;
+    case 'estimate':
+    case 'retake': {
+      if (!course || !READINESS.includes(action.readiness) || !integer(action.remaining, 2000)
+        || (action.type === 'retake' && !course.exams.b)) return fail();
+      if (action.type === 'retake') { state.start = today; state.choices[course.id].choice = 'b'; }
+      state.choices[course.id].readiness = action.readiness;
+      // Check the new sitting/release first: obsolete locks must not impose a false minimum.
+      const revised = normalizeLearn(state, source, today);
+      const done = revised.blocks.filter(b => b.course === course.id && b.done).length;
+      const lockedIds = new Set(revised.locks.flatMap(l => l.blocks.map(b => b.id)));
+      const fixed = revised.blocks.filter(b => b.course === course.id && !b.done && (b.fixed || lockedIds.has(b.id))).length;
+      if (action.remaining < fixed || done + action.remaining > 2000) return fail('ההערכה צריכה לכלול את הבלוקים הקבועים שנותרו.');
+      state.choices[course.id].target = done + action.remaining;
+      break;
+    }
+    case 'start': {
+      const [first, last] = startBounds(source, today);
+      if (!validDate(action.date) || action.date < first || action.date > last) return fail();
+      state.start = action.date;
+      break;
+    }
+    case 'saturday':
+      if (typeof action.on !== 'boolean') return fail();
+      state.saturday = action.on;
+      break;
+    case 'capacity':
+      if (!validCapacity(action.day, action.blocks)) return fail();
+      state.capacity[action.day] = action.blocks;
+      break;
+    case 'move': {
+      if (!b || b.done || locked(b.date) || !validDate(action.date) || !PERIODS.includes(action.period)
+        || locked(action.date)) return fail();
+      const { input } = buildStudyModel(source, state, today);
+      const c = input.courses.find(c => c.id === b.course);
+      if (!c || !eligible(c, action) || !input.days.some(d => d.date === action.date
+        && d.periods.includes(action.period) && !d.unavailable.includes(action.period))
+        || state.blocks.some(other => other.id !== b.id && other.date === action.date && other.period === action.period)) return fail();
+      Object.assign(b, { date: action.date, period: action.period, fixed: true });
+      break;
+    }
+    case 'lock': {
+      if (!validDate(action.date) || typeof action.on !== 'boolean') return fail();
+      const { input } = buildStudyModel(source, state, today);
+      if (!input.days.some(d => d.date === action.date)) return fail();
+      state.locks = state.locks.filter(l => l.date !== action.date);
+      if (action.on) state.locks.push({ date: action.date,
+        blocks: state.blocks.filter(b => b.date === action.date).map(b => ({ ...b })) });
+      break;
+    }
+    case 'done':
+      if (!b || typeof action.on !== 'boolean') return fail();
+      b.done = action.on;
+      for (const lock of state.locks) for (const copy of lock.blocks) if (copy.id === b.id) copy.done = action.on;
+      break;
+    default: return fail();
+  }
+  const next = replanLearn(state, source, today);
+  return { state: next.state, result: next.result, error: null };
 }

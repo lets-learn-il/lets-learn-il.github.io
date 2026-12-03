@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { emptyEdit, datasetOf, lessonsOf, loadSchedule, forgetEdit, editMoved, EDIT_KEY } from '../web/edit-state.js';
 import { selectLearnSource, emptyLearn, needFor, buildStudyModel, examOptions, deferCost } from '../web/learn-state.js';
+import * as learn from '../web/learn-state.js';
+import { add, planStudy } from '../web/learn-engine.js';
+import { clearSaved } from '../web/app.js';
 
 const real = (sem = 1) => JSON.parse(readFileSync(new URL(`./fixtures/real/2027-${sem}/30-2026.json`, import.meta.url), 'utf8'));
 const record = () => ({ program: 30, startYear: 2026, passed: [], failed: {}, exempt: [], profile: { year: 2 } });
@@ -331,4 +334,413 @@ test('omitted edit uses peekEdit without taking ownership', () => {
     if (previousStorage) Object.defineProperty(globalThis, 'localStorage', previousStorage);
     else delete globalThis.localStorage;
   }
+});
+
+// Task 3: persisted progress and edit-to-engine contracts.
+const today = '2027-01-24';
+const planned = (count = 1) => {
+  const f = fixture(count);
+  f.st.start = today;
+  return { ...f, ...learn.replanLearn(f.st, f.source, today) };
+};
+const act = (f, action, date = today) => learn.editLearn(f.state, f.source, f.result, action, date);
+const frozen = value => {
+  if (value && typeof value === 'object') { Object.values(value).forEach(frozen); Object.freeze(value); }
+  return value;
+};
+function storage(t, descriptor) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, ...descriptor });
+  t.after(() => before ? Object.defineProperty(globalThis, 'localStorage', before) : delete globalThis.localStorage);
+}
+
+test('removed course drops marks and lock entries', () => {
+  const f = fixture(2), [c, other] = ids;
+  f.st.blocks = [block('b1', '2027-01-24', 'morning', { done: true }),
+    block('b2', '2027-01-25', 'morning'), block('b3', '2027-01-24', 'afternoon', { course: other, done: true }),
+    block('b4', '2027-01-26', 'morning', { course: other }), block('b5', '2027-01-27', 'morning')];
+  f.st.locks = [{ date: '2027-01-25', blocks: [f.st.blocks[1]] },
+    { date: '2027-01-26', blocks: [f.st.blocks[3]] }, { date: '2027-01-28', blocks: [] }];
+  f.source.courses = f.source.courses.filter(course => course.id !== c);
+  const state = learn.normalizeLearn(f.st, f.source, today);
+  assert.deepEqual(Object.keys(state.choices), [other]);
+  assert.deepEqual(state.blocks.map(b => b.id), ['b3', 'b4']);
+  assert.deepEqual(state.locks.map(l => l.date), ['2027-01-26', '2027-01-28']);
+  const next = learn.replanLearn(state, f.source, today);
+  assert.ok(next.state.blocks.every(b => b.course === other));
+  assert.ok(next.state.blocks.some(b => b.id === 'b3' && b.done));
+});
+
+test('earlier exam retains done but removes illegal locks', () => {
+  const f = fixture();
+  f.st.blocks = [block('b1', '2027-02-01', 'morning', { done: true }),
+    block('b2', '2027-01-28', 'morning', { fixed: true }), block('b3', '2027-01-25', 'morning')];
+  f.st.locks = [{ date: '2027-01-28', blocks: [f.st.blocks[1]] }, { date: '2027-01-25', blocks: [f.st.blocks[2]] }];
+  // A registered group switch changes the projected date but keeps the dataset key.
+  const edit = loadSchedule(emptyEdit(), lessonsOf(f.part.res.groups, f.app.data), f.part.dataset, true);
+  f.app.data.courses[ids[0]].groups[0].exams[0].date = '2027-01-27';
+  f.source = selectLearnSource(f.app, edit, []);
+  const n = learn.replanLearn(f.st, f.source, today);
+  assert.equal(n.state.choices[ids[0]].examDate, '2027-01-27');
+  assert.ok(n.state.blocks.some(b => b.id === 'b1' && b.done));
+  assert.ok(!n.state.blocks.some(b => b.id === 'b2'));
+  assert.deepEqual(n.state.locks.map(l => l.date), ['2027-01-25']);
+  assert.equal(n.result.metrics[0].target, 5);
+  const b = learn.editLearn(n.state, f.source, n.result, { type: 'choice', course: ids[0], choice: 'b' }, today);
+  assert.equal(b.state.choices[ids[0]].examDate, '2027-02-02');
+  assert.deepEqual(b.state.locks, n.state.locks);
+  const a = learn.editLearn(b.state, f.source, b.result, { type: 'choice', course: ids[0], choice: 'a' }, today);
+  assert.ok(a.state.blocks.some(b => b.id === 'b1'));
+  assert.ok(a.state.blocks.filter(b => !b.done).every(b => b.date < '2027-01-27'));
+});
+
+test('bad storage and unknown versions clean start without throwing', t => {
+  const f = fixture(), clean = emptyLearn(f.source, today);
+  const corruptions = [null, [], {}, { ...f.st, v: 2 },
+    ...[
+      s => { s.start = '2027-02-30'; }, s => { s.saturday = 1; }, s => { s.serial = -1; },
+      s => { s.view = 'tiles'; }, s => { s.capacity.ordinary = 4; }, s => { s.capacity.friday = 4; },
+      s => { s.choices[ids[0]].target = -1; }, s => { s.choices[ids[0]].target = 1.5; },
+      s => { s.choices[ids[0]].target = 2001; }, s => { s.choices[ids[0]].target = Infinity; },
+      s => { s.choices[ids[0]].choice = 'toString'; }, s => { delete s.choices[ids[0]].readiness; },
+      s => { s.choices = Object.create({ [ids[0]]: s.choices[ids[0]] }); },
+      s => { s.blocks = [block('b1', today, 'night')]; },
+      s => { s.blocks = [block('b1', '2027-02-30', 'morning')]; },
+      s => { s.blocks = [block('b1', today, 'morning', { done: 1 })]; },
+      s => { s.blocks = [block('b1', today, 'morning'), block('b1', today, 'afternoon')]; },
+      s => { s.blocks = [block('b1', today, 'morning'), block('b2', today, 'morning')]; },
+      s => { s.locks = [{ date: today, blocks: null }]; },
+      s => { s.locks = [{ date: today, blocks: [block('b1', '2027-01-25', 'morning')] }]; },
+      s => { s.blocks = [block('b1', today, 'morning')]; s.locks = [{ date: today, blocks: [block('b1', today, 'afternoon')] }]; },
+      s => { s.locks = [{ date: today, blocks: [] }, { date: today, blocks: [] }]; },
+      s => { s.choices = Object.fromEntries(Array.from({ length: 201 }, (_, i) => [i, s.choices[ids[0]]])); },
+      s => { s.blocks = Array(2001).fill(block('b1', today, 'morning')); },
+      s => { s.locks = Array(731).fill({ date: today, blocks: [] }); }
+    ].map(change => { const s = structuredClone(f.st); change(s); return s; })];
+  for (const raw of corruptions) assert.deepEqual(learn.normalizeLearn(raw, f.source, today), clean);
+  let saved = '{broken';
+  storage(t, { value: { getItem: () => saved } });
+  for (const raw of ['{broken', 'null', '[]', '{"v":2}']) {
+    saved = raw;
+    assert.deepEqual(learn.loadLearn(f.source, today), clean);
+  }
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw Error('blocked'); } });
+  assert.deepEqual(learn.loadLearn(f.source, today), clean);
+  assert.equal(learn.saveLearn(f.st), false);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem() { throw Error('blocked'); }, setItem() { throw Error('full'); }
+  } });
+  assert.deepEqual(learn.loadLearn(f.source, today), clean);
+  assert.equal(learn.saveLearn(f.st), false);
+});
+
+test('different dataset cannot borrow progress', () => {
+  const f = fixture();
+  f.st.blocks = [block('b1', today, 'morning', { done: true }), block('b2', '2027-01-25', 'morning', { fixed: true })];
+  f.st.locks = [{ date: '2027-01-25', blocks: [f.st.blocks[1]] }];
+  for (const [field, value] of [['program', 32], ['startYear', 2025], ['year', 2028], ['sem', 'ב']]) {
+    const part = { ...f.part, dataset: { ...f.part.dataset, [field]: value } };
+    part.data = { ...part.data, [field === 'sem' ? 'semester' : field]: value };
+    const source = selectLearnSource(f.app, emptyEdit(), [part]);
+    assert.notEqual(source.key, f.source.key);
+    assert.deepEqual(learn.normalizeLearn(f.st, source, today), emptyLearn(source, today));
+  }
+  const r = learn.replanLearn(f.st, f.source, today);
+  const d = learn.editLearn(r.state, f.source, r.result, { type: 'choice', course: ids[0], choice: 'defer' }, today);
+  assert.deepEqual(d.state.blocks.map(b => b.id), ['b1']);
+  assert.deepEqual(d.state.locks, []);
+  assert.equal(d.result.missing, 0);
+  const a = learn.editLearn(d.state, f.source, d.result, { type: 'choice', course: ids[0], choice: 'a' }, today);
+  assert.ok(a.state.blocks.some(b => b.id === 'b1' && b.done));
+  assert.equal(a.result.metrics[0].planned, 5);
+});
+
+test('done plus lock reduces need and capacity exactly once', () => {
+  const f = fixture();
+  f.st.blocks = [block('b1', today, 'morning', { done: true }), block('b2', '2027-01-25', 'morning')];
+  f.st.locks = [{ date: today, blocks: [f.st.blocks[0]] }, { date: '2027-01-25', blocks: [f.st.blocks[1]] }];
+  const r = learn.replanLearn(f.st, f.source, today);
+  assert.equal(r.result.metrics[0].planned, 5);
+  assert.equal(r.state.blocks.filter(b => b.course === ids[0]).length, 5);
+  assert.ok(!r.result.slots.some(s => s.date === today));
+  assert.deepEqual(r.result.slots.filter(s => s.date === '2027-01-25').map(s => s.period), ['morning']);
+  assert.deepEqual(buildStudyModel(f.source, r.state, today).input.days.find(d => d.date === today).periods, ['morning', 'afternoon', 'evening']);
+  const unlocked = learn.editLearn(r.state, f.source, r.result, { type: 'lock', date: today, on: false }, today);
+  assert.ok(unlocked.state.blocks.find(b => b.id === 'b1').done);
+  assert.ok(unlocked.result.slots.some(s => s.date === today && s.period === 'afternoon'));
+  const undone = learn.editLearn(unlocked.state, f.source, unlocked.result, { type: 'done', id: 'b1', on: false }, today);
+  assert.equal(undone.state.blocks.filter(b => b.done).length, 0);
+  assert.equal(undone.result.metrics[0].planned, 5);
+  assert.equal(buildStudyModel(f.source, undone.state, today).input.history.length, 0);
+});
+
+test('invalid move leaves state intact', () => {
+  const f = planned(2), b = f.state.blocks[0];
+  const occupied = f.state.blocks.find(x => x.id !== b.id);
+  const locked = act(f, { type: 'lock', date: '2027-01-27', on: true });
+  for (const action of [
+    { type: 'move', id: b.id, date: occupied.date, period: occupied.period },
+    { type: 'move', id: b.id, date: '2027-01-29', period: 'morning' },
+    { type: 'move', id: b.id, date: '2027-01-08', period: 'evening' },
+    { type: 'move', id: b.id, date: '2027-02-02', period: 'morning' },
+    { type: 'move', id: b.id, date: '2027-01-26', period: 'night' },
+    { type: 'move', id: 'unknown', date: '2027-01-26', period: 'morning' },
+    { type: 'choice', course: 'toString', choice: 'a' }
+  ]) {
+    const r = act(f, action);
+    assert.ok(r.error);
+    assert.equal(r.state, f.state);
+    assert.equal(r.result, f.result);
+  }
+  const r = learn.editLearn(locked.state, f.source, locked.result,
+    { type: 'move', id: b.id, date: '2027-01-27', period: 'evening' }, today);
+  assert.ok(r.error);
+  assert.equal(r.state, locked.state);
+  const teaching = fixture();
+  const p = learn.replanLearn(teaching.st, teaching.source, teaching.st.start);
+  assert.ok(learn.editLearn(p.state, teaching.source, p.result,
+    { type: 'move', id: p.state.blocks[0].id, date: '2027-01-11', period: 'morning' }, teaching.st.start).error);
+});
+
+test('retake keeps history and starts today', () => {
+  const f = fixture();
+  f.st.start = '2027-02-01';
+  f.st.blocks = ['morning', 'afternoon', 'evening'].map((p, i) => block(`b${i + 1}`, '2027-01-24', p, { done: true }));
+  f.st.blocks.push(block('b4', '2027-02-02', 'morning', { fixed: true }));
+  f.st.locks = [{ date: '2027-02-02', blocks: [f.st.blocks[3]] }];
+  const r = learn.editLearn(f.st, f.source, planStudy(buildStudyModel(f.source, f.st, today).input),
+    { type: 'retake', course: ids[0], readiness: 'partial', remaining: 8 }, '2027-01-30');
+  assert.equal(r.error, null);
+  assert.equal(r.state.start, '2027-01-30');
+  assert.equal(r.state.choices[ids[0]].target, 11);
+  assert.equal(r.state.choices[ids[0]].choice, 'b');
+  assert.deepEqual(r.state.blocks.filter(b => b.done).map(b => b.id), ['b1', 'b2', 'b3']);
+  assert.ok(r.state.blocks.filter(b => !b.done).every(b => b.date >= '2027-01-30' && b.date < '2027-02-02'));
+  assert.equal(r.state.blocks.filter(b => !b.done).length + r.result.missing, 8);
+  assert.deepEqual(r.state.locks, []);
+});
+
+test('next-day reload moves the horizon', t => {
+  const f = fixture();
+  f.st.choices[ids[0]].target = 25;
+  const r = learn.replanLearn(f.st, f.source, today);
+  const b = r.state.blocks.find(b => b.date === today);
+  assert.ok(b);
+  const done = learn.editLearn(r.state, f.source, r.result, { type: 'done', id: b.id, on: true }, today);
+  let saved;
+  storage(t, { value: { getItem: key => { assert.equal(key, learn.LEARN_KEY); return saved; },
+    setItem: (key, value) => { assert.equal(key, 'afeka-sched-v1-learn'); saved = value; } } });
+  assert.equal(learn.saveLearn(done.state), true);
+  const state = learn.loadLearn(f.source, '2027-01-25');
+  assert.ok(state.blocks.some(x => x.id === b.id && x.done));
+  const next = learn.replanLearn(state, f.source, '2027-01-25');
+  assert.ok(next.result.assignments.every(b => b.date >= '2027-01-25'));
+  assert.ok(next.result.missing > done.result.missing);
+  assert.equal(next.result.algorithmicShortfall, 0);
+});
+
+test('yesterday\'s unmarked block survives reload and late completion reduces need once', t => {
+  const f = planned(), yesterday = f.state.blocks.find(b => b.date === today);
+  assert.ok(yesterday);
+  const saved = JSON.stringify(f.state);
+  storage(t, { value: { getItem: () => saved } });
+  const tomorrow = add(today, 1), loaded = learn.loadLearn(f.source, tomorrow);
+  assert.deepEqual(loaded.blocks.find(b => b.id === yesterday.id), yesterday);
+  const next = learn.replanLearn(loaded, f.source, tomorrow);
+  assert.deepEqual(next.state.blocks.find(b => b.id === yesterday.id), yesterday);
+  const input = buildStudyModel(f.source, next.state, tomorrow).input;
+  assert.deepEqual(input.history, []);
+  assert.deepEqual(input.fixed, []);
+  assert.ok(next.result.slots.every(s => s.date >= tomorrow));
+  const done = learn.editLearn(next.state, f.source, next.result,
+    { type: 'done', id: yesterday.id, on: true }, tomorrow);
+  assert.equal(done.error, null);
+  assert.deepEqual(buildStudyModel(f.source, done.state, tomorrow).input.history,
+    [{ ...yesterday, done: true }]);
+  assert.equal(done.result.assignments.length + done.result.missing,
+    next.result.assignments.length + next.result.missing - 1);
+});
+
+test('late-completion window retains seven days, clears commitments and expires eight-day-old blocks', t => {
+  const f = fixture();
+  f.st.blocks = [block('b1', add(today, -1), 'morning', { fixed: true }),
+    block('b2', add(today, -7), 'evening'), block('b3', add(today, -8), 'evening')];
+  f.st.locks = [{ date: add(today, -1), blocks: [f.st.blocks[0]] }];
+  f.st.choices[ids[0]].target = 0;
+  storage(t, { value: { getItem: () => JSON.stringify(f.st) } });
+  const loaded = learn.loadLearn(f.source, today);
+  assert.deepEqual(loaded.blocks, f.st.blocks.slice(0, 2).map(b => ({ ...b, fixed: false })));
+  assert.deepEqual(loaded.locks, []);
+  assert.equal(loaded.choices[ids[0]].target, 0);
+  for (const missingInfo of [false, true]) {
+    const source = structuredClone(f.source);
+    if (missingInfo) source.courses[0].exams.a = null;
+    const next = learn.replanLearn(loaded, source, today);
+    assert.equal(next.missingInfo.length > 0, missingInfo);
+    assert.deepEqual(next.state.blocks, loaded.blocks);
+    const input = buildStudyModel(source, next.state, today).input;
+    assert.deepEqual(input.history, []);
+    assert.deepEqual(input.fixed, []);
+    assert.ok(next.result.slots.every(s => s.date >= today));
+  }
+  const removed = { ...f.source, courses: [] };
+  assert.deepEqual(learn.normalizeLearn(loaded, removed, today).blocks, []);
+});
+
+test('estimate converts remaining to total and rejects below fixed', () => {
+  const f = fixture();
+  f.st.blocks = ['morning', 'afternoon', 'evening'].map((p, i) => block(`b${i + 1}`, today, p, { done: true }));
+  f.st.blocks.push(block('b4', '2027-01-25', 'morning', { fixed: true }), block('b5', '2027-01-25', 'afternoon'));
+  f.st.locks = [{ date: '2027-01-25', blocks: f.st.blocks.slice(3) }];
+  const p = learn.replanLearn(f.st, f.source, today);
+  const r = learn.editLearn(p.state, f.source, p.result,
+    { type: 'estimate', course: ids[0], readiness: 'partial', remaining: 5 }, today);
+  assert.equal(r.error, null);
+  assert.equal(r.state.choices[ids[0]].target, 8);
+  assert.equal(r.state.blocks.filter(b => !b.done).length + r.result.missing, 5);
+  for (const remaining of [1, -1, 0.5, NaN, 2000]) {
+    const bad = learn.editLearn(p.state, f.source, p.result,
+      { type: 'estimate', course: ids[0], readiness: 'partial', remaining }, today);
+    assert.ok(bad.error);
+    assert.equal(bad.state, p.state);
+  }
+  const lower = structuredClone(p.state);
+  lower.choices[ids[0]].target = 0;
+  assert.equal(learn.normalizeLearn(lower, f.source, today).choices[ids[0]].target, 5,
+    'normalization raises target to all retained commitments');
+});
+
+test('refresher cooldown survives replanning', () => {
+  const f = fixture();
+  f.source.courses[0].exams.a.date = '2027-02-15';
+  f.st.blocks = [block('b1', '2027-01-24', 'morning', { done: true, kind: 'refresher' })];
+  f.st.choices[ids[0]].target = 20;
+  for (const days of [5, 6, 7]) {
+    const date = add('2027-01-24', days), r = learn.replanLearn(f.st, f.source, date);
+    const reviews = r.state.blocks.filter(b => !b.done && b.kind === 'refresher');
+    assert.ok(reviews.every(b => b.date >= '2027-01-31'));
+    if (days === 7) assert.ok(reviews.some(b => b.date === date));
+  }
+});
+
+test('teaching capacity above 1 is rejected', () => {
+  const f = planned();
+  for (const [day, values] of [['teaching', [0, 1]], ['ordinary', [0, 3]], ['friday', [0, 3]]]) {
+    for (const blocks of values) {
+      const r = act(f, { type: 'capacity', day, blocks });
+      assert.equal(r.error, null);
+      assert.equal(r.state.capacity[day], blocks);
+      assert.equal(learn.normalizeLearn(r.state, f.source, today).capacity[day], blocks);
+    }
+    const blocks = day === 'teaching' ? 2 : 4;
+    assert.equal(act(f, { type: 'capacity', day, blocks }).state, f.state);
+    const corrupt = structuredClone(f.state);
+    corrupt.capacity[day] = blocks;
+    assert.deepEqual(learn.normalizeLearn(corrupt, f.source, today), emptyLearn(f.source, today));
+  }
+});
+
+test('stable block IDs survive unchanged plans and moves', () => {
+  const f = planned(), before = structuredClone(f.state);
+  frozen(f.state); frozen(f.result); frozen(f.source);
+  const again = learn.replanLearn(f.state, f.source, today);
+  assert.deepEqual(again.state, before);
+  const view = act(f, { type: 'view', view: 'grid' });
+  assert.equal(view.result, f.result);
+  assert.deepEqual(view.state.blocks, f.state.blocks);
+  assert.equal(view.state.view, 'grid');
+  const b = f.state.blocks[0];
+  const slot = f.result.slots.find(s => !f.state.blocks.some(b => b.date === s.date && b.period === s.period));
+  assert.ok(slot);
+  const moved = act(f, { type: 'move', id: b.id, date: slot.date, period: slot.period });
+  assert.equal(moved.error, null);
+  assert.deepEqual(moved.state.blocks.find(x => x.id === b.id), { ...b, date: slot.date, period: slot.period, fixed: true });
+  const againMoved = learn.replanLearn(moved.state, f.source, today);
+  assert.deepEqual(againMoved.state, moved.state);
+  const more = learn.editLearn(moved.state, f.source, moved.result,
+    { type: 'estimate', course: ids[0], readiness: 'partial', remaining: 10 }, today);
+  assert.ok(more.state.serial > moved.state.serial);
+  const oldIds = new Set(moved.state.blocks.map(b => b.id));
+  assert.ok(more.state.blocks.filter(b => !oldIds.has(b.id)).every(b => Number(b.id.slice(1)) > moved.state.serial));
+  assert.deepEqual(f.state, before);
+});
+
+test('clearSaved covers Learn but leaves unrelated storage', t => {
+  const store = { [learn.LEARN_KEY]: '{}', unrelated: 'keep', removeItem(key) { delete this[key]; } };
+  storage(t, { value: store });
+  clearSaved();
+  assert.equal(Object.hasOwn(store, learn.LEARN_KEY), false);
+  assert.equal(store.unrelated, 'keep');
+});
+
+test('missing metadata cannot bypass the fixed estimate minimum', () => {
+  const f = fixture(2);
+  f.source.courses[1].credits = null;
+  f.st.choices[ids[1]].target = null;
+  f.st.blocks = [block('b1', '2027-01-25', 'morning', { fixed: true }),
+    block('b2', '2027-01-26', 'morning'), block('b3', '2027-01-27', 'morning')];
+  f.st.locks = [{ date: '2027-01-26', blocks: [f.st.blocks[1]] }];
+  const r = learn.replanLearn(f.st, f.source, today);
+  assert.deepEqual(r.missingInfo, [ids[1]]);
+  assert.deepEqual(r.state.blocks.map(b => b.id), ['b1', 'b2'], 'retain commitments while the model needs information');
+  const bad = learn.editLearn(r.state, f.source, r.result,
+    { type: 'estimate', course: ids[0], readiness: 'partial', remaining: 1 }, today);
+  assert.ok(bad.error);
+  assert.equal(bad.state, r.state);
+});
+
+test('unlocking a day preserves an explicit move but releases its other assignments', () => {
+  const f = fixture();
+  f.st.blocks = [block('b1', '2027-01-25', 'morning', { fixed: true }),
+    block('b2', '2027-01-25', 'afternoon')];
+  f.st.locks = [{ date: '2027-01-25', blocks: [...f.st.blocks] }];
+  const r = learn.replanLearn(f.st, f.source, today);
+  const unlocked = learn.editLearn(r.state, f.source, r.result, { type: 'lock', date: '2027-01-25', on: false }, today);
+  assert.deepEqual(unlocked.state.locks, []);
+  const fixed = buildStudyModel(f.source, unlocked.state, today).input.fixed;
+  assert.deepEqual(fixed.map(b => b.id), ['b1']);
+  assert.equal(fixed[0].date, '2027-01-25');
+  assert.equal(fixed[0].period, 'morning');
+  const marked = learn.editLearn(r.state, f.source, r.result, { type: 'done', id: 'b2', on: true }, today);
+  const model = buildStudyModel(f.source, marked.state, today);
+  assert.deepEqual(model.input.history.map(b => b.id), ['b2']);
+  assert.deepEqual(model.input.fixed.map(b => b.id), ['b1']);
+  const undone = learn.editLearn(marked.state, f.source, marked.result, { type: 'done', id: 'b2', on: false }, today);
+  assert.deepEqual(buildStudyModel(f.source, undone.state, today).input.fixed.map(b => b.id).sort(), ['b1', 'b2']);
+});
+
+test('start and Saturday edits use legal source dates without mutating inputs', () => {
+  const f = planned(), before = structuredClone(f.state);
+  const start = act(f, { type: 'start', date: '2027-01-27' });
+  assert.equal(start.error, null);
+  assert.equal(start.state.start, '2027-01-27');
+  assert.ok(start.result.assignments.every(b => b.date >= '2027-01-27'));
+  const sat = act(f, { type: 'saturday', on: true }, '2027-01-23');
+  assert.equal(sat.error, null);
+  assert.equal(sat.state.saturday, true);
+  for (const action of [{ type: 'start', date: '0001-01-01' }, { type: 'start', date: '9999-12-31' },
+    { type: 'start', date: '2027-02-30' }, { type: 'saturday', on: 1 }]) {
+    const bad = act(f, action);
+    assert.ok(bad.error);
+    assert.equal(bad.state, f.state);
+  }
+  const distant = { ...f.state, start: '0001-01-01' };
+  const r = learn.replanLearn(distant, f.source, today);
+  assert.ok(r.result.days.length < 400, 'persisted starts cannot manufacture millennia of capacity');
+  assert.deepEqual(f.state, before);
+});
+
+test('lock copies deduplicate by ID and slot and completed history sets the target floor', () => {
+  const f = fixture();
+  const done = block('b9', today, 'morning', { done: true, kind: 'refresher' });
+  f.st.blocks = [done];
+  f.st.locks = [{ date: today, blocks: [{ ...done, done: false }] }];
+  f.st.choices[ids[0]].target = 0;
+  const r = learn.replanLearn(f.st, f.source, today);
+  assert.deepEqual(r.state.blocks, [done]);
+  assert.equal(r.state.choices[ids[0]].target, 1);
+  assert.equal(r.result.metrics[0].planned, 1);
+  assert.equal(r.state.serial, 9);
+  assert.deepEqual(buildStudyModel(f.source, r.state, today).input.history, [done]);
+  assert.deepEqual(learn.normalizeLearn(r.state, f.source, today), r.state);
 });
