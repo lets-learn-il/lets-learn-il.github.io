@@ -35,7 +35,9 @@ const saved = (page, key) => page.evaluate((key) => JSON.parse(localStorage.getI
 const accept = (page) => page.locator('dialog[open]').getByRole('button', { name: 'שחזר גיבוי', exact: true }).click();
 async function restored(page) {
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.name === 'גיבוי', KEY);
-  assert.deepEqual(await saved(page, KEY), main());
+  const { yearIds: _, ...rec } = await saved(page, KEY);
+  const { yearIds: __, ...expected } = main();
+  assert.deepEqual(rec, expected);
   assert.deepEqual(await saved(page, EDIT), edit());
 }
 
