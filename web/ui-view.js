@@ -12,7 +12,8 @@ import {
   summerScope,
   waitingOnEarlier,
   planningCls,
-  summerPinned
+  summerPinned,
+  setEditSaveFailed
 } from './app.js';
 import { progress, studyYear, passedWarnings, afterANotes, afterAGroups, afterAText, afterAShort } from './rules.js';
 import { approvedOn } from './settings.js';
@@ -78,11 +79,14 @@ import {
   $,
   ui,
   altsShown,
+  firstRunOn,
   altsOverlay
 } from './ui-common.js';
 import { MAX_MS, setBusy } from './ui-search.js';
 import { renderSide } from './ui-side.js';
 import { renderDrawer, renderOut } from './ui-drawer.js';
+import { getEdit, peekEdit, setEdit, saveEdit } from './edit-state.js';
+import { prepareChanges, changesSince, changesNoticeHtml, comparisonData } from './changes.js';
 
 // ---------- top bar and banners ----------
 export function renderTop() {
@@ -134,13 +138,36 @@ export const noticeHtml = (a) =>
   (a.otherTab
     ? `<div class="banner err" role="alert">${icon('alert')}<span class="grow">הנתונים השתנו בלשונית אחרת, ושינויים כאן כבר לא נשמרים.</span>
         <button type="button" class="btn ghost" data-act="reloadPage">טען מחדש</button></div>`
-    : '');
+    : '') +
+  (!a.changesHidden && a.data ? changesHtmlOf(a) : '');
+const changesHtmlOf = (a) => {
+  const edit = peekEdit(), data = comparisonData(edit, a);
+  return changesNoticeHtml(changesSince(edit, data, a.state), edit, data);
+};
 export function renderNotice() {
+  const view = peekEdit(), edit = view.registered ? getEdit() : view;
+  const next = prepareChanges(edit, comparisonData(edit, app), app.state);
+  if (next !== edit) {
+    setEdit(next);
+    if (!app.otherTab) setEditSaveFailed(!saveEdit(next));
+  }
   const html = noticeHtml(app);
   // written only on a change: a role=alert region replaced on every refresh is announced again each time
   if ($('notice').dataset.text === html) return;
   $('notice').dataset.text = html;
   $('notice').innerHTML = html;
+}
+
+const regLineHidden = () => {
+  try { return app.regLineHidden || localStorage.getItem('afeka-sched-v1-regline') === '1'; }
+  catch { return app.regLineHidden; }
+};
+function regLineHtml() {
+  const edit = peekEdit();
+  if ((edit.registered && edit.original.length) || !(app.state.pins.length || app.state.yearIds.length) || firstRunOn() || regLineHidden()) return '';
+  return `<div class="banner" role="status"><span class="grow">נרשמתם? טענו את המערכת מאפקה-נט ונודיע על שינויים</span>
+    <button type="button" class="btn" data-act="regLineLoad">לטעינה</button>
+    <button type="button" class="btn icon-btn ghost" data-act="regLineHide" aria-label="סגור הודעה">${icon('x')}</button></div>`;
 }
 
 // Design A, before any course is planned: where to begin, one tap each (it is gone with the first result, the message it replaces is the same one)
@@ -167,6 +194,7 @@ export function renderBanner() {
   const turn = turnWarning(app.settings.turns, app.state.profile.turn, freshOf(app.data));
   renderNotice();
   $('banner').innerHTML =
+    regLineHtml() +
     (app.hashError
       ? `<div class="banner err" role="alert">${icon('alert')}<span class="grow">${esc(app.hashError)}</span>
       <button type="button" class="btn icon-btn ghost" data-act="dismissError" aria-label="סגור הודעה">${icon('x')}</button></div>`

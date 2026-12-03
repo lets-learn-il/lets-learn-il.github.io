@@ -15,6 +15,7 @@ export const emptyEdit = () => ({
   dataset: null,
   registered: false,
   owned: [],
+  snap: null,
   original: [],
   baseline: [],
   movable: [],
@@ -32,6 +33,25 @@ const lesson = (l) =>
     ? { course: l.course, name: l.name, type: l.type, group: l.group, day: l.day, start: l.start, end: l.end }
     : null;
 const lessons = (a) => (Array.isArray(a) ? a.map(lesson).filter(Boolean).slice(0, 100) : []);
+
+function snapOf(raw, owned) {
+  if (!isObj(raw) || !str(raw.at, 40) || !isObj(raw.groups)) return null;
+  const groups = {};
+  for (const id of owned.filter((id) => !id.startsWith('fixed:')).slice(0, 100)) {
+    const g = Object.hasOwn(raw.groups, id) && raw.groups[id];
+    if (!isObj(g)) continue;
+    const meets = (Array.isArray(g.meets) ? g.meets : [])
+      .filter((m) => isObj(m) && day(m.day) && hhmm(m.start) && hhmm(m.end)).slice(0, 20)
+      .map((m) => ({ day: m.day, start: m.start, end: m.end, room: str(m.room, 60) ? m.room : null }));
+    const exams = (Array.isArray(g.exams) ? g.exams : []).filter((e) =>
+      isObj(e) && str(e.kind, 20) && (str(e.moed, 20) || (Number.isInteger(e.moed) && e.moed > 0 && e.moed <= 100)) &&
+      str(e.date, 20) && !!e.date && strOrNull(e.time, 20)).slice(0, 10)
+      .map(({ kind, moed, date, time }) => ({ kind, moed, date, time }));
+    Object.defineProperty(groups, id, { value: { meets, lecturer: str(g.lecturer, 100) ? g.lecturer : null, exams,
+      ...(g.gone === true ? { gone: true } : {}) }, enumerable: true });
+  }
+  return { at: raw.at, groups };
+}
 
 // ReviewRow (web/friend-schedule.js), field by field
 const reviewRow = (r) => {
@@ -73,6 +93,7 @@ export function normalizeEdit(raw) {
   out.baseline = lessons(raw.baseline);
   const inOriginal = new Set(out.original.map((l) => l.group).filter(Boolean));
   out.owned = strs(raw.owned).filter((id) => inOriginal.has(id));
+  out.snap = snapOf(raw.snap, out.owned);
   out.movable = strs(raw.movable, 20, 100);
   out.added = strs(raw.added, 20, 100);
   out.removed = strs(raw.removed, 20, 100);
@@ -115,6 +136,8 @@ export function saveEdit(st) {
 let E = null;
 let held = null;
 let restored = 0;
+// Build-page hints may inspect an unregistered save without taking ownership of it or watching another tab's edits.
+export const peekEdit = () => E ?? loadEdit();
 export const getEdit = () => {
   if (!E) {
     E = loadEdit();

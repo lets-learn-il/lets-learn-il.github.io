@@ -13,6 +13,8 @@ import { friendLink, friendPayload } from './share.js';
 import { identityPick } from './ui-me.js';
 import { sheetExpandHtml } from './phone-sheet.js';
 import { searchCourses } from './course-search.js';
+import { takeSnap, canceledGroups } from './changes.js';
+import { renderNotice } from './ui-view.js';
 import { searchViewHtml, resultsHtml as csResultsHtml, countLine } from './ui-course-search.js';
 import { getEdit, setEdit, saveEdit, restoredCount, lessonsOf, loadSchedule, restoreOriginal, saveProposal, datasetOf, sameDataset } from './edit-state.js';
 
@@ -211,14 +213,38 @@ export function effectiveLessons(edit, data) {
   ];
 }
 
+// The grid dereferences groups, so project the chosen lesson hours onto a display-only copy of the data.
+export function boardData(lessons, data) {
+  const byId = new Map();
+  for (const l of lessons.filter((l) => l.group)) byId.set(l.group, [...(byId.get(l.group) ?? []), l]);
+  return { ...data, courses: Object.fromEntries(Object.entries(data.courses).map(([cid, c]) => [cid, {
+    ...c, groups: c.groups.map((g) => !byId.has(g.id) ? g : { ...g, meetings: byId.get(g.id).map((l) => ({
+      day: l.day, start: l.start, end: l.end, room: g.meetings.find((m) => m.day === l.day && m.start === l.start)?.room ?? ''
+    })) })
+  }])) };
+}
+
+const canceledCourses = (edit, data, state) => {
+  const canceled = new Set(canceledGroups(edit, data, state));
+  return [...new Set(edit.baseline.filter((l) => canceled.has(l.group) &&
+    !edit.swaps[l.course]?.length && !edit.removed.includes(l.course)).map((l) => l.course))];
+};
+
+export function canceledRowsHtml(edit, data, state) {
+  return canceledCourses(edit, data, state).map((c) => `<p class="hint">${esc(nameIn(edit, data, c))}: <span class="warn-text">הקבוצה בוטלה</span>
+    ${data.courses[c] ? `<button type="button" class="btn" data-ed="others" data-course="${esc(c)}">קבוצות אחרות</button>` : ''}</p>`).join('');
+}
+
 // The menu of one lesson (opened from a block). data = displayData's data: fixed lessons are groups of "fixed:<course>" courses.
-export function lessonMenuHtml(edit, data, gid) {
+export function lessonMenuHtml(edit, data, gid, state) {
   const course = courseOfGroup(data, gid), x = groupIndex(data).get(gid), real = !!data.courses[course];
   const on = edit.movable.includes(course);
+  const canceled = canceledCourses(edit, data, state).includes(course);
   return `<div class="pop-head"><span class="dot" aria-hidden="true"></span><div><h3 id="popTitle">${nameHtml(x?.c.name ?? course)}</h3>
     <p>${esc(typeLabel(x?.g.type ?? ''))} · ${x?.g.meetings.map(hours).join(', ') ?? ''}</p></div>
     <button type="button" class="btn icon-btn ghost" data-act="popClose" aria-label="סגור">${icon('x')}</button></div>
-    <div class="pop-actions">${real ? `<button type="button" class="btn${on ? ' primary' : ''}" data-ed="toggleMove" data-course="${esc(course)}" aria-pressed="${on}">יכול לזוז</button>
+    <div class="pop-actions">${canceled ? '<span class="warn-text">הקבוצה בוטלה</span>' : ''}
+    ${real ? `<button type="button" class="btn${on ? ' primary' : ''}" data-ed="toggleMove" data-course="${esc(course)}" aria-pressed="${on}">יכול לזוז</button>
     <button type="button" class="btn" data-ed="others" data-course="${esc(course)}" aria-controls="popOthers">קבוצות אחרות</button>` : ''}
     <button type="button" class="btn" data-ed="drop" data-course="${esc(course)}">להוריד מהמערכת</button></div>
     <div id="popOthers" class="pop-body" aria-live="polite"></div>`;
@@ -450,6 +476,7 @@ export function stopSearch() {
 }
 
 export function renderEdit() {
+  renderNotice();
   if (!editorMod) preloadEditor();
   wire();
   if (!onChanges()) stopSearch();
@@ -502,6 +529,16 @@ export function renderEdit() {
   }
   if (dropped && step === 2) say(STALE);
   if ($('editIdentity') && (!app.state.profile.year || needsProgram())) $('editIdentity').innerHTML = identityPick(app.state.profile.year, true);
+  if (app.editOtherCourse && step === 2) {
+    const course = app.editOtherCourse;
+    app.editOtherCourse = null;
+    openOthers(course);
+  }
+}
+
+export function acknowledgedEdit() {
+  invalidate();
+  renderEdit();
 }
 
 // A swap picked while the split option was on (a lecture with a tutorial the college does not link) cannot be searched once the option is
@@ -535,7 +572,8 @@ export function movedParts(baseline, lessons, courses) {
 // course), the new groups, the hour range; pending = no proposal and the board draws edits not saved yet.
 function weekParts(st, data, pr, zero) {
   const lessons = pr ? pr.lessons : zero ? st.baseline : effectiveLessons(st, data);
-  const dd = displayData(lessons, data), swapped = Object.keys(st.swaps).filter((c) => st.swaps[c].length && !st.removed.includes(c));
+  const dd = displayData(lessons, boardData(lessons, data));
+  const swapped = Object.keys(st.swaps).filter((c) => st.swaps[c].length && !st.removed.includes(c));
   // the courses a proposal (or a pending hand change) touches; of them, only what really moved is marked
   const touched = pr ? [...pr.changed, ...pr.added] : zero ? [] : swapped;
   const moved = movedParts(st.baseline, lessons, touched);
@@ -584,7 +622,8 @@ function stepTwoA(st) {
   const [top, panel] = resultsHtml(st, data, pr, props.length);
   const tool = V.s.open ? searchToolHtml(st) : `<div class="me-head"><h2 id="editTitle" tabindex="-1">שינויים</h2>
     <p class="me-step">לחצו על שיעור כדי לסמן שיכול לזוז.</p></div>
-    ${goalsHtml(st, addableCourses(data, statuses, st), true)}${changesHtml(st, data)}${splitOptionHtml(!!app.state.constraints.split)}
+    ${canceledRowsHtml(st, data, app.state)}${goalsHtml(st, addableCourses(data, statuses, st), true)}
+    ${changesHtml(st, data)}${splitOptionHtml(!!app.state.constraints.split)}
     <div class="edit-search"><button type="button" class="btn${pr ? '' : ' primary'}" data-ed="search"${V.running ? ' aria-disabled="true"' : ''}>${
       V.running ? 'מחפש…' : V.result ? 'חפש שוב' : 'חפש הצעות'
     }</button>${share}</div>
@@ -793,14 +832,36 @@ function focusAnswer(place) {
 
 // ---------- the lesson menu (a block opens it in #pop) ----------
 export function openLessonMenu(btn) {
-  const st = edit(), data = dataOf(st.dataset.sem), dd = displayData(effectiveLessons(st, data), data), gid = btn.dataset.gid, pop = $('pop');
+  const st = edit(), data = dataOf(st.dataset.sem), ls = effectiveLessons(st, data);
+  const dd = displayData(ls, boardData(ls, data)), gid = btn.dataset.gid, pop = $('pop');
   pop.className = `pop c${editColors.get(groupIndex(dd.data).get(gid)?.cid) ?? 7}`;
-  pop.innerHTML = lessonMenuHtml(st, dd.data, gid);
+  pop.innerHTML = lessonMenuHtml(st, dd.data, gid, app.state);
   pop.setAttribute('aria-labelledby', 'popTitle');
   pop.dataset.src = btn.dataset.k;
   pop.dataset.gid = gid;
   placePop(pop, btn);
   pop.querySelector('[data-ed]').focus({ preventScroll: true });
+}
+
+export function openOthers(course) {
+  if (!onChanges()) {
+    app.editOtherCourse = course;
+    location.hash = '#edit/changes';
+    return;
+  }
+  const st = edit(), data = dataOf(st.dataset?.sem);
+  if (!data?.courses[course]) return;
+  const ls = effectiveLessons(st, data), dd = displayData(ls, boardData(ls, data));
+  const gid = dd.groups.find((id) => courseOfGroup(dd.data, id) === course);
+  const btn = document.querySelector(`#editWeek [data-gid="${CSS.escape(gid ?? '')}"]`);
+  if (btn) openLessonMenu(btn);
+  else {
+    const pop = $('pop');
+    pop.innerHTML = lessonMenuHtml(st, dd.data, gid ?? `fixed:${course}:0`, app.state);
+    pop.dataset.src = '';
+    placePop(pop, $('editTitle'));
+  }
+  others(course);
 }
 // The menu closed and the block it came from is gone: focus goes to the heading, not to <body>.
 const refocus = () => {
@@ -894,6 +955,14 @@ function openLoader(file) {
 // editor's file control). The track and year are checked first, as before; cancelling the chooser changes nothing.
 const FILE_TYPES = 'application/pdf,image/*,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 let filePick = null;
+let loaderRegistered = null;
+export function loadRegistered() {
+  history.replaceState(null, '', '#edit');
+  renderEdit();
+  dispatchEvent(new HashChangeEvent('hashchange'));
+  loaderRegistered = true;
+  pickFileA();
+}
 function pickFileA() {
   if (noIdentity('edWaysMsg')) return;
   if (!filePick) {
@@ -913,7 +982,8 @@ function pickFileA() {
   filePick.click();
 }
 function openEditor({ openFriendEditor }, file, pick, handed = null) {
-  const d = edit().draft;
+  const d = edit().draft, registered = loaderRegistered ?? d?.registered ?? edit().registered;
+  loaderRegistered = null;
   openFriendEditor({
     // a semester whose data did not load this time (summer) is not offered back
     mode: 'edit', groups: groupsOfDraft(d), rows: fixedRows(d), sem: dataOf(d?.sem) ? d.sem : null, returnFocusId: 'editTitle',
@@ -926,7 +996,7 @@ function openEditor({ openFriendEditor }, file, pick, handed = null) {
       rows.forEach((r, i) => key(r) && was.has(key(r)) && (choices[i] = was.get(key(r))));
       fresh = true;
       invalidate();
-      commit({ ...edit(), draft: { rows, choices, registered: d?.registered ?? edit().registered, sem, committed: false } });
+      commit({ ...edit(), draft: { rows, choices, registered, sem, committed: false } });
       renderEdit();
       return null;
     }
@@ -941,6 +1011,11 @@ function next() {
     else say('טענו מערכת: קובץ מהמתכנן, או בחירה ידנית.');
     return;
   }
+  // A committed draft describes the saved schedule, even when the college has moved or canceled its groups.
+  if (d.committed !== false && st.baseline.length && sameNow(st) && st.dataset.sem === d.sem && st.registered === d.registered) {
+    location.hash = '#edit/changes';
+    return;
+  }
   const todo = pendingRows(d.rows, d.choices);
   if (todo.length) {
     say(todo.length === 1 ? 'עוד שורה אחת לבדיקה. בחרו בה קבוצה.' : `עוד ${todo.length} שורות לבדיקה. בחרו בהן קבוצה.`);
@@ -949,10 +1024,9 @@ function next() {
   }
   const data = dataOf(d.sem), lessons = data ? lessonsFromRows(d.rows, d.choices, data) : [];
   if (!lessons.length || lostRow(d.rows, d.choices, data) >= 0) return say('לא נמצאו כל השיעורים במערכת. טענו אותה שוב.');
-  // the same schedule as the one already loaded: keep the work done in step 2
-  if (!(st.baseline.length && sameNow(st) && st.registered === d.registered && JSON.stringify(lessons) === JSON.stringify(st.original)))
-    (invalidate(), commit({ ...loadSchedule(st, lessons, datasetOf(data, app.state), d.registered), draft: { ...d, committed: true } }));
-  else if (d.committed === false) commit({ ...st, draft: { ...d, committed: true } });
+  const next = loadSchedule(st, lessons, datasetOf(data, app.state), d.registered);
+  invalidate();
+  commit({ ...next, snap: d.registered ? takeSnap(next, data) : null, draft: { ...d, committed: true } });
   location.hash = '#edit/changes';
 }
 
@@ -967,8 +1041,8 @@ function showBoard() {
 export const goChanges = () => next();
 
 const STEP_ONE = {
-  loadFile: () => pickFileA(),
-  loadHand: () => openLoader(false),
+  loadFile: () => { loaderRegistered = null; pickFileA(); },
+  loadHand: () => { loaderRegistered = null; openLoader(false); },
   next,
   restore() {
     commit(restoreOriginal(edit()));
@@ -1169,7 +1243,7 @@ const ACT_ED = {
     // the lesson is still there: focus goes back to it (spec: "focus returns to the lesson")
     (src && document.querySelector(`#editWeek [data-k="${CSS.escape(src)}"]`) || $('editWeekTitle'))?.focus({ preventScroll: true });
   },
-  others: (b) => others(b.dataset.course),
+  others: (b) => b.closest('#pop') ? others(b.dataset.course) : openOthers(b.dataset.course),
   pickSwap(b) {
     const st = edit();
     $('pop').hidePopover?.();
@@ -1222,14 +1296,20 @@ function wire() {
     else if (goal === 'notAfter') touch({ ...st, goal: { ...st.goal, notAfter: t.value || null } }, '[data-ed-goal="notAfter"]');
     else if (goal === 'addCourse' && t.value) touch({ ...st, added: [...st.added, t.value] }, '[data-ed-goal="addCourse"]');
     if (goal) return;
-    if (!d) {
-      // an older save with a schedule and no draft: the checkbox sets the loaded schedule's registration
-      if (!t.hasAttribute?.('data-ed-reg')) return;
+    // no draft, or a committed one: the checkbox sets the loaded schedule's registration in place (and the draft's, so next() keeps it)
+    const live = !d || (d.committed !== false && st.baseline.length && st.dataset?.sem === d.sem);
+    if (live && t.hasAttribute?.('data-ed-reg')) {
       invalidate();
-      commit({ ...st, registered: t.checked, owned: t.checked ? [...new Set(st.original.map((l) => l.group).filter(Boolean))] : [] });
+      const owned = t.checked ? [...new Set(st.original.map((l) => l.group).filter(Boolean))] : [];
+      const data = dataOf(st.dataset?.sem);
+      commit({ ...st, registered: t.checked, owned, snap: t.checked && data && sameNow(st) ? takeSnap({ ...st, owned }, data) : null,
+        draft: d ? { ...d, registered: t.checked } : d });
+      renderNotice();
       return say('');
     }
-    if (t.dataset?.edPick !== undefined) d.choices[t.dataset.edPick] = t.value || null;
+    if (!d) return;
+    // a new pick makes the draft a preview again, so next() loads it
+    if (t.dataset?.edPick !== undefined) (d.choices[t.dataset.edPick] = t.value || null), (d.committed = false);
     else if (t.hasAttribute?.('data-ed-reg')) (d.registered = t.checked), invalidate();
     else return;
     commit(st);

@@ -15,6 +15,48 @@ const stubStorage = (store) => {
 };
 test.afterEach(() => delete globalThis.localStorage);
 
+const snapEntry = () => ({ meets: [{ day: 2, start: '08:00', end: '09:50', room: 'r' }], lecturer: 'L',
+  exams: [{ kind: 'בחינה', moed: 1, date: '2027-02-04', time: null }] });
+test('snap: old saves, owned entries, real exam types and field validation', () => {
+  assert.equal(normalizeEdit({ v: 1 }).snap, null);
+  const snap = { at: '2026-12-03', groups: { A1: snapEntry() } };
+  assert.deepEqual(normalizeEdit({ ...loaded(), snap }).snap, snap);
+  const bad = snapEntry();
+  bad.meets.push({ day: 7, start: '08:00', end: '09:00' }, { day: 1, start: '9:00', end: '10:00' });
+  bad.meets[0].room = 5;
+  bad.lecturer = 5;
+  bad.exams.push({ kind: 'בחינה', moed: 1 }, { kind: 'x'.repeat(21), moed: 1, date: 'd', time: null });
+  bad.gone = 'yes';
+  const n = normalizeEdit({ ...loaded(), snap: { at: '', groups: { A1: bad, ZZ: snapEntry(), B1: null } } }).snap;
+  assert.deepEqual(Object.keys(n.groups), ['A1']);
+  assert.deepEqual(n.groups.A1, { ...snapEntry(), lecturer: null, meets: [{ ...snapEntry().meets[0], room: null }] });
+  assert.equal(normalizeEdit({ ...loaded(), snap: { ...snap, at: 'x'.repeat(41) } }).snap, null);
+});
+
+test('snap: caps, unknown keys, fixed groups and overlong strings', () => {
+  const original = Array.from({ length: 100 }, (_, i) => L('A', `g${i}`, 1, '08:00', '09:00'));
+  const entry = { ...snapEntry(), gone: true, evil: true,
+    meets: Array.from({ length: 25 }, () => ({ day: 1, start: '08:00', end: '09:00', room: 'x'.repeat(61) })),
+    lecturer: 'x'.repeat(101), exams: Array.from({ length: 15 }, () => snapEntry().exams[0]) };
+  const groups = Object.fromEntries(Array.from({ length: 110 }, (_, i) => [`g${i}`, entry]));
+  const n = normalizeEdit({ ...loaded(), original, owned: Object.keys(groups), snap: { at: '', groups } }).snap;
+  assert.equal(Object.keys(n.groups).length, 100);
+  assert.equal(n.groups.g0.meets.length, 20);
+  assert.equal(n.groups.g0.exams.length, 10);
+  assert.equal(n.groups.g0.meets[0].room, null);
+  assert.equal(n.groups.g0.lecturer, null);
+  assert.equal(n.groups.g0.gone, true);
+  assert.equal('evil' in n.groups.g0, false);
+  for (const field of ['kind', 'moed', 'date', 'time']) {
+    const e = { ...snapEntry().exams[0], [field]: 'x'.repeat(21) };
+    const s = { at: '', groups: { A1: { ...snapEntry(), exams: [e] } } };
+    assert.deepEqual(normalizeEdit({ ...loaded(), snap: s }).snap.groups.A1.exams, []);
+  }
+  const fixed = L('A', 'fixed:A:0', 1, '08:00', '09:00');
+  assert.deepEqual(normalizeEdit({ v: 1, original: [fixed], owned: [fixed.group],
+    snap: { at: '', groups: { [fixed.group]: entry } } }).snap.groups, {});
+});
+
 test('normalize: unknown keys and bad values are dropped, nothing throws', () => {
   for (const bad of [null, undefined, 5, 'x', [], { v: 2 }]) assert.deepEqual(normalizeEdit(bad), emptyEdit());
   const n = normalizeEdit({

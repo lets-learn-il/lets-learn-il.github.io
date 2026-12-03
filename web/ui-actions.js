@@ -14,11 +14,13 @@ import {
   setUiReset,
   summerScope,
   DEFAULT,
-  OLD_WEIGHTS
+  OLD_WEIGHTS,
+  setEditSaveFailed
 } from './app.js';
 import { setStatus, cleanProfile, specRule, classify } from './rules.js';
 import { friendLink, backupLink, backupReadable } from './share.js';
-import { backupEdit } from './edit-state.js';
+import { backupEdit, getEdit, setEdit, saveEdit } from './edit-state.js';
+import { ackChanges, comparisonData } from './changes.js';
 import { toIcs } from './ics.js';
 import { groupIndex, openPop, pinWith, resGroups } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
@@ -46,7 +48,7 @@ import {
 } from './ui-common.js';
 import { pinsWithoutSplit } from './solver-core.js';
 import { scheduleRun, probeCap, applyCapProbe } from './ui-search.js';
-import { renderBanner, renderView, go } from './ui-view.js';
+import { renderBanner, renderNotice, renderView, go } from './ui-view.js';
 import { startTour } from './tour.js';
 import { avgLine, specSave, specView, importGrades, renderMe, enterList, renderRecordRegWarnings } from './ui-me.js';
 import { advisorPdfAct } from './ui-advisor-pdf.js';
@@ -54,7 +56,7 @@ import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-fir
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
-import { openLessonMenu } from './ui-edit.js';
+import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
 
 // ---------- actions ----------
@@ -160,6 +162,28 @@ export function onCourseFoldKey(e) {
   fold.querySelector('summary').focus({ preventScroll: true });
 }
 export const ACT = {
+  changesHide() {
+    app.changesHidden = true;
+    renderNotice();
+  },
+  changesSeen() {
+    const edit = getEdit(), next = ackChanges(edit, comparisonData(edit, app), app.state);
+    setEdit(next);
+    if (!app.otherTab) setEditSaveFailed(!saveEdit(next));
+    renderNotice();
+    if (location.hash.startsWith('#edit')) acknowledgedEdit();
+  },
+  changesOther(el) {
+    openOthers(el.dataset.course);
+  },
+  regLineLoad() {
+    loadRegistered();
+  },
+  regLineHide() {
+    app.regLineHidden = true;
+    try { localStorage.setItem('afeka-sched-v1-regline', '1'); } catch { /* memory dismissal still works */ }
+    renderBanner();
+  },
   help(el) {
     const id = el.getAttribute('aria-controls'), body = $(id);
     if (!body) return;
