@@ -359,7 +359,9 @@ export function renderOut() {
   const share = `<div class="out-actions">
     <button type="button" class="btn" data-act="share" data-k="outShare">${icon('copy')} העתק את הקישור שלי</button>
     <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
-    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור גיבוי מלא</button></div>
+    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור גיבוי מלא</button>
+    <button type="button" class="btn" data-act="backupFile" data-k="outBackupFile">שמירת קובץ גיבוי</button>
+    <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">טעינת קובץ גיבוי</button></div>
     <p class="hint">הקישור לחברים כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים. קישור הגיבוי פרטי: הוא כולל את כל המצב שלכם, לשימוש רק במכשירים שלכם.</p>`;
   box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2></div>${outCard('outReg', regTitle, regBody, regActions)}${
     outCard('outAdv', advTitle, advBody, advActions)
@@ -407,7 +409,9 @@ const FAQ = [
   ['איך נרשמים בפועל?',
     'ב"להוציא" פותחים את "רשימה להרשמה" ומעתיקים משם את מספרי הקבוצות לאפקה-נט ("העתק הכל" מעתיק את כל הרשימה). ההרשמה עצמה נעשית רק באפקה-נט.'],
   ['איך מוסיפים חבר?', 'ב"חברים" מדביקים קישור שחבר שלח, או בוחרים "הזנת מערכת של חבר". שיעור משותף מסומן בלוח.'],
-  ['איך מעבירים את המערכת לטלפון?', 'ב"להוציא" לוחצים "העתק קישור גיבוי מלא" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם.'],
+  ['איך מעבירים את המערכת לטלפון?',
+    'ב"להוציא" לוחצים "העתק קישור גיבוי מלא" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם. ' +
+    'אפשר גם לשמור קובץ גיבוי ולפתוח אותו בטלפון דרך "טעינת קובץ גיבוי".'],
   ['מאיפה תאריכי הבחינות?', 'מהידיעון של המכללה. המועדים המחייבים הם של המכללה.'],
   ['מה ההבדל בין תוכנית, מסלול ומחזור?',
     'תוכנית היא המחלקה (למשל הנדסה מכנית). מסלול הוא יום או ערב, ובאתר בוחרים אותם יחד, למשל "הנדסה מכנית (ערב)". מחזור הוא השנה שבה התחלתם ללמוד.']

@@ -77,7 +77,8 @@ function footHtml(step) {
     : `<button type="button" class="btn ghost" data-act="frBack" data-k="frBack">${icon('chevron-right')}<span>חזרה</span></button>`;
   const alt =
     first && passOpen()
-      ? '<p class="a-fr-alt"><a href="#edit" data-k="frEdit">יש לך כבר מערכת? שיפור מערכת קיימת</a></p>'
+      ? `<p class="a-fr-alt"><a href="#edit" data-k="frEdit">יש לך כבר מערכת? שיפור מערכת קיימת</a></p>
+        <p class="a-fr-alt">יש קובץ גיבוי? <button type="button" class="linklike" data-act="backupLoad" data-k="frBackupLoad">טעינת קובץ גיבוי</button></p>`
       : '';
   return `<div class="a-fr-foot"><div class="a-fr-btns">${go}${back}</div>${alt}${first ? '' : `<p class="a-fr-legal">${LEGAL_SHORT}</p>`}</div>`;
 }

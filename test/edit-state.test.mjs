@@ -1,12 +1,54 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  EDIT_KEY, emptyEdit, normalizeEdit, loadEdit, saveEdit, lessonsOf, loadSchedule, restoreOriginal, saveProposal, sameDataset, datasetOf
+  EDIT_KEY, emptyEdit, normalizeEdit, loadEdit, saveEdit, lessonsOf, loadSchedule, restoreOriginal, saveProposal, sameDataset, datasetOf,
+  SLOTS_MAX, NAME_MAX, saveSlot, dropSlot
 } from '../web/edit-state.js';
 import { mini } from './fixtures/mini-data.mjs';
 
 const L = (course, group, day, start, end) => ({ course, name: `n${course}`, type: 'הרצאה', group, day, start, end });
 const DS = { year: 2027, sem: 'א', program: 30, startYear: 2026 };
+const L1 = L('A', 'A1', 2, '08:00', '09:50'), L2 = L('B', 'B1', 3, '10:00', '11:50');
+test('slots normalize valid lessons, trimmed unique names, dates and limits', () => {
+  const first = { name: ' בוקר ', lessons: [L1, { ...L1, day: 9 }], at: '2026-12-03T10:00:00Z' };
+  const slots = [first, { name: '', lessons: [L1] }, { name: 'x', lessons: 'bad' },
+    { name: 'בוקר', lessons: [L2], at: 't' }, { name: 'bad', lessons: [null] },
+    ...Array.from({ length: 7 }, (_, i) => ({ name: `n${i}`, lessons: [L2] }))];
+  const n = normalizeEdit({ v: 1, slots }).slots;
+  assert.equal(n.length, 5);
+  assert.deepEqual(n[0], { ...first, name: 'בוקר', lessons: [L1] });
+  assert.equal(n.filter((s) => s.name === 'בוקר').length, 1);
+  assert.equal(n[1].at, '');
+  assert.deepEqual(normalizeEdit({ v: 1 }).slots, []);
+  for (const slots of [null, {}, 'bad']) assert.deepEqual(normalizeEdit({ v: 1, slots }).slots, []);
+  const long = normalizeEdit({ v: 1, slots: [{ name: 'א'.repeat(40), lessons: [L1], at: 'x'.repeat(41) }] }).slots[0];
+  assert.equal(long.name.length, NAME_MAX);
+  assert.equal(long.at, '');
+});
+
+test('saveSlot appends, replaces in place, caps without mutation; dropSlot removes by name', () => {
+  const original = emptyEdit();
+  assert.equal(saveSlot(original, '  ', [L1]), original);
+  let st = saveSlot(saveSlot(original, ' בוקר ', [L1], 'a'), 'ערב', [L2], 'b');
+  st = saveSlot(st, 'בוקר', [L2], 'c');
+  assert.deepEqual(st.slots, [{ name: 'בוקר', lessons: [L2], at: 'c' }, { name: 'ערב', lessons: [L2], at: 'b' }]);
+  assert.deepEqual(original.slots, []);
+  for (let i = 2; i < SLOTS_MAX; i++) st = saveSlot(st, `n${i}`, [L1]);
+  assert.equal(saveSlot(st, 'sixth', [L1]), st);
+  assert.equal(saveSlot(st, 'א'.repeat(40), [L1]), st);
+  assert.equal(dropSlot(st, 'בוקר').slots.length, SLOTS_MAX - 1);
+  assert.equal(st.slots.length, SLOTS_MAX);
+  assert.equal(saveSlot(emptyEdit(), 'א'.repeat(40), [L1]).slots[0].name.length, NAME_MAX);
+});
+
+test('loadSchedule retains slots only for the same dataset; switching preserves registration and snapshot', () => {
+  const st = saveSlot({ ...loadSchedule(emptyEdit(), [L1], DS, true), snap: { at: 't', groups: {} } }, 'בוקר', [L2]);
+  assert.deepEqual(loadSchedule(st, [L1], { ...DS }, true).slots, st.slots);
+  for (const dataset of [{ ...DS, sem: 'ב' }, { ...DS, year: 2028 }, { ...DS, program: 10 }, { ...DS, startYear: 2025 }])
+    assert.deepEqual(loadSchedule(st, [L1], dataset, true).slots, []);
+  const switched = saveProposal(st, st.slots[0].lessons);
+  for (const k of ['original', 'owned', 'snap', 'registered', 'slots']) assert.deepEqual(switched[k], st[k]);
+});
 const loaded = () =>
   loadSchedule(emptyEdit(), [L('A', 'A1', 2, '08:00', '09:50'), L('B', 'B1', 3, '10:00', '11:50'), L('X', null, 1, '12:00', '13:50')], DS, true);
 

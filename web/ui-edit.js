@@ -17,6 +17,7 @@ import { takeSnap, canceledGroups } from './changes.js';
 import { renderNotice } from './ui-view.js';
 import { searchViewHtml, resultsHtml as csResultsHtml, countLine } from './ui-course-search.js';
 import { getEdit, setEdit, saveEdit, restoredCount, lessonsOf, loadSchedule, restoreOriginal, saveProposal, datasetOf, sameDataset } from './edit-state.js';
+import { saveSlot, dropSlot, SLOTS_MAX, NAME_MAX } from './edit-state.js';
 
 // ---------- step 1: rows -> lessons ----------
 // A row needs the student's word unless it is sure (a row with no group needs the tap too: it stays as a fixed lesson).
@@ -423,6 +424,7 @@ const SEARCH = {
   open: false, text: '', day: '', hour: '', sem: '', program: 'mine', foreign: null, loading: false, failedSems: new Set(), fetch: 0, cache: new Map()
 };
 const V = {
+  cmp: null,
   s: SEARCH, more: false, how: false, day: null, i: 0, fx: null, step: 1, running: false, result: null, stamp: null, seq: 0, edits: 0, worker: null,
   link: null, linkWant: null, sharing: false // the share image: its friend link made ahead ({ key, url }), and a share under way
 };
@@ -485,6 +487,7 @@ export function renderEdit() {
   if (dropped) (V.result = null), (V.i = 0);
   reconcileSplitSwaps();
   const st = edit(), same = sameNow(st);
+  if (!st.slots.some((s) => s.name === V.cmp)) V.cmp = null;
   if (onChanges() && (!st.baseline.length || !same)) history.replaceState(null, '', '#edit');
   const step = onChanges() ? 2 : 1;
   if (step !== 2) V.s.open = false; // the search belongs to the changes screen
@@ -586,19 +589,24 @@ function weekParts(st, data, pr, zero) {
   assignColors(editColors, [...new Set(dd.groups.map((g) => byId.get(g)?.cid))]);
   const changed = moved.groups;
   const pending = !pr && !zero && (swapped.length > 0 || st.added.length > 0 || st.removed.length > 0);
-  return { lessons, dd, byId, ghosts, gone, meetings, range, changed, pending };
+  const slot = st.slots.find((s) => s.name === V.cmp), key = (l) => `${l.course}|${l.day}|${l.start}|${l.end}`;
+  const current = new Set(lessons.map(key));
+  const cmp = slot ? slot.lessons.filter((l) => !current.has(key(l))).map((l) => ({ ...at(l), label: `ב«${slot.name}»`, cmp: true })) : [];
+  return { lessons, dd, byId, ghosts, gone, meetings, range, changed, pending, cmp };
 }
 
 function weekOf(st, data, pr, zero, statuses) {
-  const parts = weekParts(st, data, pr, zero), { dd, byId, ghosts, gone, meetings, range, changed } = parts;
-  V.day = Math.min(V.day ?? Math.min(...meetings.map((m) => m.day).filter((d) => d >= 1), 6), range.days);
+  const parts = weekParts(st, data, pr, zero), { dd, byId, ghosts, gone, meetings, range, changed, cmp } = parts;
+  const boardRange = cmp.length ? hourRange([...meetings, ...cmp]) : range;
+  V.day = Math.min(V.day ?? Math.min(...meetings.map((m) => m.day).filter((d) => d >= 1), 6), boardRange.days);
   const marked = changedDays(byId, changed, [...ghosts, ...gone]);
   const week = renderWeek({
-    data: dd.data, res: { groups: dd.groups }, range, colors: editColors, dashed: new Set(), pins: [], friends: [], day: V.day, ghosts, changed,
+    data: dd.data, res: { groups: dd.groups }, range: boardRange, colors: editColors, dashed: new Set(), pins: [], friends: [], day: V.day,
+    ghosts: [...ghosts, ...cmp], changed,
     lanes: true,
     movable: new Set(st.movable.flatMap((c) => [c, FIXED + c])) // a fixed lesson is drawn as a group of "fixed:<course>"
   });
-  const days = Array.from({ length: range.days }, (_, i) => i + 1)
+  const days = Array.from({ length: boardRange.days }, (_, i) => i + 1)
     .map((d) => `<button type="button" data-ed="day" data-day="${d}" aria-pressed="${d === V.day}">${DAYS[d]}׳${
       marked.has(d) ? '<span class="chg" aria-hidden="true"></span><span class="sr"> (יש שינוי)</span>' : ''}</button>`).join('');
   const warn = blockedLines(st, data, statuses).map((t) => `<p class="warn-text">${icon('alert')} <span>${esc(t)}</span></p>`).join('');
@@ -628,11 +636,27 @@ function stepTwoA(st) {
       V.running ? 'מחפש…' : V.result ? 'חפש שוב' : 'חפש הצעות'
     }</button>${share}</div>
     <div id="editResults">${top}${panel}</div>
+    ${slotsHtml(st)}
     <p class="err-text" id="edMsg" role="alert"></p>`;
   const board = `<h3 id="editWeekTitle" class="sr" tabindex="-1">השבוע שלי</h3>
     <div class="daysel" id="editDays" role="group" aria-label="בחירת יום">${days}</div>
     <div id="editWeek" class="edit-week${V.fx ? ' fx' : ''}">${week}</div>${warn ? `<div class="edit-warn">${warn}</div>` : ''}`;
   return { tool, board };
+}
+
+function slotsHtml(st) {
+  const full = st.slots.length >= SLOTS_MAX, disabled = full ? ' disabled' : '';
+  const rows = st.slots.map((s) => {
+    const date = new Date(s.at), when = Number.isNaN(date.getTime()) ? '' : ` · ${date.getDate()}/${date.getMonth() + 1}`;
+    const button = (act, text) => `<button type="button" class="btn" data-ed="${act}" data-name="${esc(s.name)}">${text}</button>`;
+    return `<li><span><b>${esc(s.name)}</b>${when}</span><div class="ed-slot-actions">${button('slotUse', 'להחליף')}${
+      button('slotCmp', V.cmp === s.name ? 'להסתיר השוואה' : 'להשוות')}${button('slotDel', 'למחוק')}</div></li>`;
+  }).join('');
+  return `<section class="ed-slots" aria-labelledby="edSlotsTitle"><h3 id="edSlotsTitle">מערכות שמורות</h3>
+    <label for="edSlotName">שם למערכת הנוכחית</label><div class="row">
+    <input id="edSlotName" maxlength="${NAME_MAX}"${disabled}><button type="button" class="btn" data-ed="slotSave"${disabled}>שמירה</button></div>
+    <p class="err-text" id="edSlotMsg" role="alert"></p>${full ? '<p class="hint">אפשר לשמור עד 5 מערכות. מחקו אחת כדי לשמור חדשה.</p>' : ''}
+    ${rows ? `<ul class="plain">${rows}</ul>` : '<p class="hint">אפשר לשמור כאן כמה אפשרויות ולעבור ביניהן</p>'}</section>`;
 }
 
 // Design A, step 1: the loaded schedule as a week on the board, to look at (its lessons are marked in step 2); before there is one, a line saying so.
@@ -1156,6 +1180,36 @@ async function shareImage() {
 }
 
 const ACT_ED = {
+  async slotSave() {
+    const name = $('edSlotName')?.value.trim().slice(0, NAME_MAX);
+    if (!name) return say('צריך שם למערכת', 'edSlotMsg');
+    if (edit().slots.some((s) => s.name === name) && !await askConfirm(`להחליף את «${name}» במערכת הנוכחית?`)) return;
+    const st = edit(), { data, pr, zero } = stepTwoBase(st);
+    commit(saveSlot(st, name, weekParts(st, data, pr, zero).lessons));
+    renderEdit();
+    $('edSlotName')?.focus({ preventScroll: true });
+  },
+  async slotUse(b) {
+    const name = b.dataset.name;
+    if (!await askConfirm(`לעבור ל«${name}»? המערכת שמוצגת עכשיו תוחלף. כדי לא לאבד אותה, שמרו אותה קודם בשם.`)) return;
+    const st = edit(), slot = st.slots.find((s) => s.name === name);
+    if (!slot) return;
+    V.cmp = null;
+    showBoard();
+    touch(saveProposal(st, slot.lessons), '#editWeekTitle');
+  },
+  slotCmp(b) {
+    V.cmp = V.cmp === b.dataset.name ? null : b.dataset.name;
+    renderEdit();
+  },
+  async slotDel(b) {
+    const name = b.dataset.name;
+    if (!await askConfirm(`למחוק את «${name}»?`)) return;
+    if (V.cmp === name) V.cmp = null;
+    commit(dropSlot(edit(), name));
+    renderEdit();
+    $('edSlotName')?.focus({ preventScroll: true });
+  },
   openSearch() {
     V.s.open = true;
     renderEdit();
@@ -1267,6 +1321,11 @@ let wired = false;
 function wire() {
   if (wired) return;
   wired = true;
+  document.addEventListener('keydown', (e) => {
+    if (e.target.id !== 'edSlotName' || e.key !== 'Enter' || e.isComposing || e.target.disabled) return;
+    e.preventDefault();
+    ACT_ED.slotSave();
+  });
   document.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-ed]');
     if (b && b.dataset.ed !== 'more' && V.more) {

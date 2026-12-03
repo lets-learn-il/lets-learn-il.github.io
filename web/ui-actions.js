@@ -2,6 +2,7 @@
 import {
   app,
   applyPendingBackup,
+  loadBackupLink,
   cleanBlocks,
   upsertFriend,
   friendName,
@@ -18,7 +19,7 @@ import {
   setEditSaveFailed
 } from './app.js';
 import { setStatus, cleanProfile, specRule, classify } from './rules.js';
-import { friendLink, backupLink, backupReadable } from './share.js';
+import { friendLink, backupLink, backupReadable, backupFileText, parseBackupFile, FILE_MAX, readHash } from './share.js';
 import { backupEdit, getEdit, setEdit, saveEdit } from './edit-state.js';
 import { ackChanges, comparisonData } from './changes.js';
 import { toIcs } from './ics.js';
@@ -161,6 +162,7 @@ export function onCourseFoldKey(e) {
   ui.courseOpen[fold.closest('#me') ? 'me' : 'courses'].delete(fold.dataset.course);
   fold.querySelector('summary').focus({ preventScroll: true });
 }
+let backupInput = null;
 export const ACT = {
   changesHide() {
     app.changesHidden = true;
@@ -438,6 +440,49 @@ export const ACT = {
     // the text dialog), than a link that is refused
     const left = 'הגיבוי בלי המערכת הערוכה: היא ארוכה מדי לקישור.';
     copy(await backupLink(base, app.state), left, `${left} ההעתקה האוטומטית נכשלה. העתיקו מכאן:`);
+  },
+  async backupFile() {
+    const failed = 'לא הצלחנו ליצור קובץ גיבוי';
+    try {
+      const base = location.origin + location.pathname;
+      const link = await backupLink(base, app.state, backupEdit()), hash = link.slice(link.indexOf('#'));
+      if ((await readHash(hash, { ...app.state, file: true }))?.type !== 'backup') return toast(failed);
+      const now = new Date(), text = backupFileText(hash, now.toISOString());
+      if (parseBackupFile(text).error) return toast(failed);
+      const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      a.download = `afeka-sched-backup-${date}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('קובץ הגיבוי ירד');
+    } catch {
+      toast(failed);
+    }
+  },
+  backupLoad() {
+    if (!backupInput) {
+      backupInput = document.createElement('input');
+      backupInput.type = 'file';
+      backupInput.accept = '.json,application/json';
+      backupInput.hidden = true;
+      document.body.append(backupInput);
+      backupInput.addEventListener('change', async () => {
+        const file = backupInput.files[0];
+        try {
+          if (!file) return;
+          if (file.size > FILE_MAX) return toast('הקובץ גדול מדי לקובץ גיבוי');
+          const parsed = parseBackupFile(await file.text());
+          const error = parsed.error ?? await loadBackupLink(parsed.link);
+          if (error) toast(error);
+        } catch {
+          toast('קובץ הגיבוי פגום');
+        } finally {
+          backupInput.value = '';
+        }
+      });
+    }
+    backupInput.click();
   },
   landingAdd: () => addFriend(app.friendLanding),
   landingDrop() {

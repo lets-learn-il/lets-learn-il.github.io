@@ -814,6 +814,7 @@ export const savedExists = () => {
 // whether state was saved before this visit's own first save (refresh() saves before the terms are accepted)
 let pendingSaved = false;
 let pendingLink = null; // the link that goes with app.pendingBackup, kept again if its restore fails for a reason that can pass
+let pendingFile = false;
 // A backup that waits for the terms is kept in storage too, as its link: the link leaves the address once read, so a reload, a closed tab
 // or a back before "המשך" would otherwise lose it. It is read back through readHash, as the link was. applyPendingBackup removes it.
 const WAITING = KEY + '-pending';
@@ -825,13 +826,13 @@ const storedWaiting = () => {
   }
 };
 const asBackup = async (w) => {
-  const h = typeof w?.link === 'string' ? await readHash(w.link, app.state) : null;
+  const h = typeof w?.link === 'string' ? await readHash(w.link, { ...app.state, file: w.file === true }) : null;
   return h?.type === 'backup' ? { payload: h.payload, saved: w.saved === true } : null;
 };
 const waiting = () => asBackup(storedWaiting());
-const setWaiting = (link, saved) => {
+const setWaiting = (link, saved, file = false) => {
   try {
-    if (link) localStorage.setItem(WAITING, JSON.stringify({ link, saved }));
+    if (link) localStorage.setItem(WAITING, JSON.stringify({ link, saved, file }));
     else localStorage.removeItem(WAITING);
   } catch {
     // storage unavailable or full: it waits in memory only, as before, and an older link must not come back in its place
@@ -863,9 +864,11 @@ export async function applyPendingBackup(again = false) {
   const mem = app.pendingBackup,
     memSaved = pendingSaved,
     raw = mem ? null : storedWaiting(), // a tab opened before another tab read the link has none in memory
-    link = mem ? pendingLink : raw?.link;
+    link = mem ? pendingLink : raw?.link,
+    file = mem ? pendingFile : raw?.file === true;
   app.pendingBackup = null;
   pendingLink = null;
+  pendingFile = false;
   setWaiting(null);
   const w = await asBackup(raw);
   const p = mem ?? w?.payload,
@@ -878,12 +881,41 @@ export async function applyPendingBackup(again = false) {
   const keep = await runBackup(p, ask, again ? ASK_AGAIN : ASK);
   // restored, declined, or a program the site lacks: it waits no more. A failure that can pass keeps the only copy
   // (an old address hands a record over once), and the next load runs it again.
-  if (retryLater && link) setWaiting(link, first);
+  if (retryLater && link) setWaiting(link, first, file);
   if (keep) history.replaceState(null, '', location.pathname + location.search + keep);
   ensurePassed();
   refresh();
   return restoredOk;
 }
+async function takeBackup(h, link, file = false) {
+  if (app.termsOk()) {
+    restoredOk = false;
+    const keep = await runBackup(h.payload);
+    if (restoredOk) app.restoredRecord();
+    return keep;
+  }
+  // A waiting backup knows whether a record existed before this visit's first save.
+  const before = app.pendingBackup ? null : await waiting();
+  pendingSaved = before ? before.saved : app.pendingBackup ? pendingSaved : savedExists();
+  app.pendingBackup = h.payload;
+  pendingLink = link;
+  pendingFile = file;
+  setWaiting(link, pendingSaved, file);
+  return '';
+}
+
+export async function loadBackupLink(link) {
+  const h = await readHash(link, { ...app.state, file: true });
+  if (h?.error || h?.type !== 'backup') return h?.error ?? 'קובץ הגיבוי פגום';
+  // a good file clears an earlier bad link's or failed restore's message, as a good link does (applyHash)
+  if (app.hashError === linkError) app.hashError = null;
+  linkError = null;
+  await takeBackup(h, link, true);
+  ensurePassed();
+  refresh();
+  return null;
+}
+
 export async function applyHash() {
   const link = location.hash;
   const h = await readHash(link, app.state);
@@ -894,19 +926,7 @@ export async function applyHash() {
     linkError = h.error ?? null;
   }
   if (h?.type === 'backup') {
-    if (app.termsOk()) {
-      restoredOk = false;
-      keep = await runBackup(h.payload);
-      if (restoredOk) app.restoredRecord();
-    }
-    else {
-      // a link that already waits knows better whether a state was saved: this visit's own first save came after it
-      const before = app.pendingBackup ? null : await waiting();
-      pendingSaved = before ? before.saved : app.pendingBackup ? pendingSaved : savedExists();
-      app.pendingBackup = h.payload;
-      pendingLink = link;
-      setWaiting(link, pendingSaved); // a newer link replaces a waiting one
-    } // the terms gate comes first (ACT.acceptTerms runs applyPendingBackup)
+    keep = await takeBackup(h, link);
   } else if (!app.pendingBackup && !app.termsOk()) {
     // a reload or a new tab after the link was read: it still waits
     const raw = storedWaiting(),
@@ -915,6 +935,7 @@ export async function applyHash() {
       app.pendingBackup = w.payload;
       pendingSaved = w.saved;
       pendingLink = raw.link;
+      pendingFile = raw.file === true;
     }
   } else if (!app.pendingBackup && app.catalog !== FALLBACK_CATALOG && storedWaiting()) {
     // the terms were accepted and the restore failed for a reason that can pass: again, once the catalog is there to restore with

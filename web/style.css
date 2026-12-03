@@ -2127,6 +2127,11 @@ body.gated .tour-btn { display:none; }
 .edit-week { margin-bottom:10px; }
 .edit-warn { display:grid; gap:6px; margin-bottom:10px; }
 .off.ghost { background:transparent; border:2px dashed var(--border-input); }
+.off.ghost.cmp { z-index:2; background:transparent; border:2px dashed var(--primary); pointer-events:none; }
+.off.ghost.cmp .off-l { position:absolute; bottom:2px; background:var(--surface); border-radius:8px; padding:2px 4px; }
+.ed-slots { margin-top:var(--sp-4); padding-top:var(--sp-3); border-top:1px solid var(--border); }
+.ed-slots li { padding-block:var(--sp-2); border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.ed-slot-actions { display:flex; flex-wrap:wrap; gap:var(--sp-1); }
 .blk.changed { outline:2px solid var(--success); outline-offset:-2px; box-shadow:var(--shadow-lift); }
 .blk.movable { border-style:dashed; }
 #edit .daysel { margin-bottom:8px; }
@@ -2823,7 +2828,7 @@ body.gated .tour-btn { display:none; }
 /* phase 2, Task F (improve mode, the course search): one field and a few chips, then the courses; each course a card, each option a line with its tag
    and its button */
 :root:root .cs-head { display:grid; gap:var(--sp-1); }
-:root:root .cs-field input {
+:root:root .cs-field input, :root:root .ed-slots input {
   width:100%; min-height:44px; padding:0 var(--sp-3); border:1px solid var(--border-input); border-radius:12px; background:var(--surface); color:var(--text);
   font:inherit;
 }
@@ -2951,6 +2956,10 @@ body.gated .tour-btn { display:none; }
 :root:root .a-fr-card .msg { margin:var(--sp-3) 0 0; }
 :root:root .a-fr-alt { margin:var(--sp-2) 0 0; font-size:var(--fs-sm); }
 :root:root .a-fr-alt a { display:inline-flex; align-items:center; min-height:44px; }
+:root:root .a-fr-alt .linklike {
+  display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; color:var(--primary);
+  font:inherit; text-decoration:underline; cursor:pointer;
+}
 /* phase 3, Task D (step 2 and the year change): the earlier years' courses by year, none ticked; the same card as a modal over the board */
 :root:root .a-fr-line { margin:0 0 var(--sp-4); color:var(--text-2); }
 :root:root .a-fr-wide { width:100%; min-height:44px; }
