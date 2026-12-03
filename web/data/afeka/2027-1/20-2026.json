@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T18:03:10.915Z",
+ "fetchedAt": "2026-12-02T04:05:25.952Z",
  "year": 2027,
  "startYear": 2026,
  "program": 20,
@@ -755,6 +755,7 @@
    "name": "לומדה למניעת הטרדה מינית-און ליין",
    "credits": 0,
    "offered": false,
+   "noHours": true,
    "prereqs": [],
    "groups": []
   },
@@ -5177,7 +5178,20 @@
        "room": "208 פיקוס"
       }
      ],
-     "exams": []
+     "exams": [
+      {
+       "kind": "בחינה",
+       "moed": 1,
+       "date": "2027-01-26",
+       "time": "09:00"
+      },
+      {
+       "kind": "בחינה",
+       "moed": 2,
+       "date": "2027-02-16",
+       "time": "09:00"
+      }
+     ]
     },
     {
      "id": "272035401/1",
@@ -5983,6 +5997,7 @@
    "name": "פרויקט גמר חלק ב'",
    "credits": 1,
    "offered": false,
+   "noHours": true,
    "prereqs": [
     {
      "kind": "מקביל",

@@ -73,6 +73,15 @@ test('oracle: mini() statuses from the fixture comment (A -> B -> C chain, P wit
   assert.equal(oracle(mini(), rec({ failed: { B: 1 } })).B, 'retake');
   assert.equal(oracle(mini(), rec({ passed: ['A'] })).B, 'available');
 });
+test('oracle: noHours is taught without fixed hours; passed and exempt still win', () => {
+  const d = mini();
+  d.courses.N.noHours = true;
+  d.courses['6000'] = { ...d.courses.N };
+  assert.equal(oracle(d, rec()).N, 'noHours');
+  assert.deepEqual(checkPlan(d, rec(), { courses: ['N'], groups: [] }), ['N is planned but noHours']);
+  assert.equal(oracle(d, rec({ passed: ['N'] })).N, 'done');
+  assert.equal(oracle(d, rec({ profile: { year: 2, amirnet: 85 } }))['6000'], 'exempt');
+});
 test('checkPlan: flags an overlap, a busy-time meeting and a missing corequisite; a retake may lack a prerequisite, not a corequisite', () => {
   const d = mini();
   assert.ok(checkPlan(d, rec(), { courses: ['A', 'Q'], groups: ['A1', 'A1/1', 'Q2'] }, {}).some((e) => /overlap/.test(e)));
