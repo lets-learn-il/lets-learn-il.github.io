@@ -1,0 +1,238 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { DONE, visit, launch } from './helpers.mjs';
+
+let browser;
+before(async () => { browser = await launch(); });
+after(async () => { await browser?.close(); });
+const ready = async page => {
+  await page.locator('#learnTitle').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.body.dataset.view === 'learn');
+};
+const current = async page => assert.deepEqual(await page.locator('.modes [aria-current="page"]').evaluateAll(es => es.map(e => e.dataset.k)), ['tab-learn']);
+
+test('fresh direct Learn entry shows the guide and two exits', async t => {
+  const page = await visit(browser, t, 'phone', null, '#learn', 'light', false, true);
+  await ready(page);
+  assert.deepEqual(await page.getByRole('main').evaluateAll(mains => mains.map(main => !!main.querySelector('#learnTitle'))), [true]);
+  assert.equal(new URL(page.url()).hash, '#learn');
+  assert.equal(await page.title(), 'למידה · המערכת שלי · אפקה');
+  await current(page);
+  assert.equal(await page.locator('#firstRun').isVisible(), false);
+  assert.equal(await page.locator('#learnExams p').textContent(), 'כדי לתכנן את תקופת המבחנים צריך קודם מערכת.');
+  assert.deepEqual(await page.locator('#learnExams a').allTextContents(), ['מערכת חדשה', 'שיפור מערכת קיימת']);
+  assert.equal(await page.locator('#learnExams input, #learnPlan').count(), 0);
+  for (const mode of ['build', 'edit']) {
+    await page.locator(`#learnExams [data-mode="${mode}"]`).click();
+    await page.locator('[data-k="frTerms"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#learn').isVisible(), false);
+    assert.equal(await page.locator('[data-k="frTerms"]').isChecked(), false);
+    assert.equal(await page.locator('[data-k="frTrack"]').count() > 0, mode === 'build');
+    await page.goBack();
+    await ready(page);
+  }
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-onboarded')), null);
+});
+
+test('third tab navigates from both existing modes and Back works', async t => {
+  const draft = {
+    rows: [{ code: '30003', name: 'מבוא לכימיה', type: 'סופי-הרצאה+תרגול', text: 'טיוטת בדיקה',
+      via: 'code', confidence: 'sure', chosen: '273000302', candidates: ['273000302'],
+      meets: [{ day: 4, start: '14:00', end: '15:50' }] }],
+    choices: { 0: '273000302' }, registered: false, sem: 'א'
+  };
+  const page = await visit(browser, t, 'desktop', { ...DONE, 'afeka-sched-v1-edit': JSON.stringify({
+    v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 }, draft
+  }) });
+  await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
+  for (const route of ['', '#edit']) {
+    if (route) {
+      await page.locator('[data-k="tab-edit"]').click();
+      await page.locator('#edit').waitFor({ state: 'visible' });
+    }
+    const before = await page.evaluate(async () => {
+      const { ui } = await import('/ui-common.js');
+      window.__learnBuild = ui.last;
+      window.__learnCur = ui.cur;
+      window.__learnSearches = 0;
+      const post = Worker.prototype.postMessage;
+      Worker.prototype.postMessage = function (...args) { window.__learnSearches++; return post.apply(this, args); };
+      const { peekEdit } = await import('/edit-state.js');
+      return JSON.stringify(peekEdit());
+    });
+    await page.locator('[data-k="tab-learn"]').click();
+    await ready(page);
+    await current(page);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'learnTitle');
+    assert.equal(await page.locator('#aBoard').isVisible(), false);
+    assert.equal(await page.locator('.dock').isVisible(), false);
+    assert.equal(await page.locator('#alts').isVisible(), false);
+    assert.equal(await page.locator('#learnExams .learn-exits').count(), 0, 'a displayed schedule is a source');
+    assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת שעל המסך בבניית מערכת.'));
+    assert.equal(await page.evaluate(async () => JSON.stringify((await import('/edit-state.js')).peekEdit())), before);
+    assert.deepEqual(await page.evaluate(async () => (await import('/edit-state.js')).peekEdit().draft), draft);
+    assert.equal(await page.evaluate(async () => {
+      const { ui } = await import('/ui-common.js');
+      return ui.last === window.__learnBuild && ui.cur === window.__learnCur;
+    }), true, 'opening the guide retains the shown result');
+    await page.waitForTimeout(400);
+    assert.equal(await page.evaluate(() => window.__learnSearches), 0, 'opening Learn does not search');
+    await page.goBack();
+    await page.waitForFunction(hash => location.hash === hash && document.body.dataset.view !== 'learn', route);
+    if (!route) {
+      await page.waitForTimeout(500);
+      assert.equal(await page.evaluate(() => window.__learnSearches), 0, 'Back does not replace a completed search');
+      await page.waitForFunction(async () => !(await import('/ui-common.js')).ui.running);
+      assert.equal(await page.evaluate(async () => {
+        const { ui } = await import('/ui-common.js');
+        return ui.last === window.__learnBuild && ui.cur === window.__learnCur;
+      }), true, 'Back keeps the completed build result and its selected alternative');
+    }
+  }
+});
+
+test('source projection is refreshed on entry and refresh without searching', async t => {
+  const page = await visit(browser, t, 'desktop', DONE, '#learn');
+  await ready(page);
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+  // A registered source can change while the informational page is open. Use the frozen catalogue's course/group.
+  await page.evaluate(async () => {
+    const { app, refresh } = await import('/app.js');
+    const { emptyEdit, setEdit, datasetOf } = await import('/edit-state.js');
+    const data = app.sem['א'] ?? app.data;
+    const { c, g } = (await import('/ui-grid.js')).groupIndex(data).get('273000302');
+    setEdit({ ...emptyEdit(), registered: true, dataset: datasetOf(data, app.state), owned: [g.id],
+      original: [{ course: '30003', name: c.name, type: g.type ?? 'הרצאה', group: g.id, day: 4, start: '14:00', end: '15:50' }] });
+    refresh();
+  });
+  await page.locator('#learnExams .learn-courses').waitFor();
+  assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
+  await page.locator('[data-k="tab-edit"]').click();
+  await page.locator('#edit').waitFor({ state: 'visible' });
+  await page.evaluate(async () => {
+    const { emptyEdit, setEdit } = await import('/edit-state.js');
+    setEdit(emptyEdit());
+  });
+  await page.locator('[data-k="tab-learn"]').click();
+  await ready(page);
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+});
+
+test('direct reload wins over remembered edit and runs no search or onboarding', async t => {
+  const page = await visit(browser, t, 'desktop', { ...DONE, 'afeka-sched-v1-mode': 'edit' }, '#learn');
+  await ready(page);
+  await page.addInitScript(() => {
+    window.__learnSearches = 0;
+    const post = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (...args) { window.__learnSearches++; return post.apply(this, args); };
+  });
+  await page.reload();
+  await ready(page);
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => window.__learnSearches), 0);
+  assert.equal(new URL(page.url()).hash, '#learn');
+  assert.equal(await page.locator('#firstRun').isVisible(), false);
+});
+
+test('returning to build resumes a missing or interrupted search', async t => {
+  const page = await visit(browser, t, 'desktop', DONE, '#learn');
+  await ready(page);
+  await page.locator('[data-k="tab-build"]').click();
+  await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
+  // Schedule another normal build search, then leave before its debounce fires.
+  await page.evaluate(async () => {
+    const { ui } = await import('/ui-common.js');
+    window.__beforeInterrupted = ui.last;
+    (await import('/ui-search.js')).scheduleRun();
+    location.hash = '#learn';
+  });
+  await ready(page);
+  assert.equal(await page.evaluate(async () => (await import('/ui-common.js')).ui.running), false);
+  await page.locator('[data-k="tab-build"]').click();
+  await page.waitForFunction(async () => {
+    const { ui } = await import('/ui-common.js');
+    return !ui.running && ui.last && ui.last !== window.__beforeInterrupted;
+  }, null, { timeout: 30000 });
+});
+
+test('Moodle guide has every verified label and no URL input', async t => {
+  const page = await visit(browser, t, 'desktop', null, '#learn');
+  await ready(page);
+  const steps = await page.locator('#learnMoodle ol > li').allTextContents();
+  assert.equal(steps.length, 6);
+  for (const [i, labels] of [
+    ['לוח-שנה'], ['ניהול לוחות שנה (חיצוניים)'], ['יצוא לוח שנה'],
+    ['אירועים ליצוא', 'כל האירועים'], ['מסגרת זמן', '60 הימים שעברו ו-60 הבאים', 'חודש נוכחי', 'החודש הבא'],
+    ['השג את כתובת ה-URL של לוח השנה', 'העתקת כתובת URL']
+  ].entries()) for (const label of labels) assert.ok(steps[i].includes(label), label);
+  const text = await page.locator('#learnMoodle').textContent();
+  for (const copy of ['מטלות מ-Moodle ביומן', 'כל מטלה שהמרצים פותחים ב-Moodle מופיעה לבד ביומן, כולל מטלות חדשות',
+    'היומן לא יודע מה כבר הגשתם', 'calendar.google.com', 'יומנים אחרים', '+', 'מכתובת URL', 'הוספת יומן',
+    'הגדרות', 'יומן', 'חשבונות', 'הוספת חשבון', 'אחר', 'הוספת לוח שנה מנוי']) assert.ok(text.includes(copy), copy);
+  assert.equal(await page.locator('#learnMoodle .banner.warn').textContent(),
+    'הכתובת אישית, כמו סיסמה. מי שמחזיק אותה רואה את כל לוח השנה שלכם ב-Moodle. לא לשלוח אותה לאף אחד, לא בקבוצות ולא בצילומי מסך, ולא להדביק אותה באתר הזה.');
+  assert.deepEqual(await page.locator('#learnMoodle .seg label span').allTextContents(), ['Google Calendar (במחשב, שם זה עובד)', 'אנדרואיד', 'אייפון (יומן של אפל)']);
+  assert.equal(await page.locator('#learn input:not([type="radio"]), #learn textarea, #learn input[type="file"]').count(), 0);
+  assert.equal(await page.locator('#learnMoodle a').count(), 0, 'the calendar address is guide text');
+  assert.equal(await page.locator('[data-key="learn-faq"]').getAttribute('open'), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-learn')), null);
+});
+
+test('device panels and FAQ are keyboard usable', async t => {
+  const page = await visit(browser, t, 'phone', null, '#learn');
+  await ready(page);
+  for (const device of ['android', 'iphone', 'google']) {
+    const radio = page.locator(`[data-learn-device="${device}"]`);
+    await radio.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await radio.isChecked(), true);
+    assert.equal(await page.locator('.learn-device-panel:visible').count(), 1);
+    assert.equal(await page.locator(`#learn-device-${device}`).isVisible(), true);
+    assert.equal(await radio.getAttribute('aria-controls'), `learn-device-${device}`);
+  }
+  await page.locator('[data-learn-device="iphone"]').focus();
+  await page.keyboard.press('Space');
+  assert.ok((await page.locator('#learn-device-iphone').innerText()).includes('לא אומת'));
+  const faq = page.locator('[data-key="learn-faq"]');
+  await faq.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await faq.getAttribute('open'), '');
+  const answers = await faq.innerText();
+  for (const text of ['שאלות ותקלות', 'הוספתי ולא רואה מטלות', 'מטלה חדשה לא מופיעה', 'הכתובת דלפה', 'אפשר לסמן מה הגשתי?',
+    'כל כמה שעות', 'לא מיד', 'גלוי', 'ברענון הבא', 'HelpDesk', 'לקריאה בלבד']) assert.ok(answers.includes(text), text);
+  assert.ok((answers.match(/לא אומת/g) ?? []).length >= 2);
+  // Refresh redraws Learn without closing the disclosure or resetting the selected device.
+  await page.evaluate(async () => (await import('/app.js')).refresh());
+  await ready(page);
+  assert.equal(await page.locator('[data-learn-device="iphone"]').isChecked(), true);
+  assert.equal(await faq.getAttribute('open'), '');
+  await faq.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await faq.getAttribute('open'), null);
+});
+
+for (const width of [320, 768, 769, 1280]) for (const scheme of ['light', 'dark'])
+  test(`third tab and guide fit ${width}px in ${scheme}`, async t => {
+    const page = await visit(browser, t, { width, height: 800 }, null, '#learn', scheme);
+    await ready(page);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    for (const el of await page.locator('.modes a, #learnExams a, #learn .seg label span, #learn summary').all()) {
+      const box = await el.boundingBox();
+      assert.ok(box.width >= 44 && box.height >= 44, '44px target');
+      assert.ok(box.x >= 0 && box.x + box.width <= width + 1, 'full label fits');
+    }
+    await page.locator('[data-learn-device="google"]').focus();
+    assert.equal(await page.locator('[data-learn-device="google"]').evaluate(el => getComputedStyle(el.nextElementSibling).outlineStyle !== 'none'), true);
+    assert.equal(await page.locator('#learn').getAttribute('aria-labelledby'), 'learnTitle');
+    assert.equal(await page.locator('#learnTitle').getAttribute('tabindex'), '-1');
+    assert.equal(await page.locator('#learnMoodle').getAttribute('aria-labelledby'), 'learnMoodleTitle');
+  });
+
+test('materials is one line', async t => {
+  const page = await visit(browser, t, 'desktop', null, '#learn');
+  await ready(page);
+  const materials = page.getByText('חומרי לימוד לפי קורס: בקרוב.', { exact: true });
+  assert.equal(await materials.count(), 1);
+  assert.equal(await materials.evaluate(el => el.tagName === 'P' && !el.closest('.me-card')), true);
+});

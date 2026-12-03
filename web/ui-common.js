@@ -225,8 +225,8 @@ export function keptLanding() {
   }
   return null;
 }
-// The pass is open: build mode, a student who has not finished it. The edit page (#edit) is never gated by it.
-export const passOpen = () => !isEditHash(location.hash) && firstRun() !== 'done';
+// The pass is open in build mode for students who have not finished it. Improve and Learn do not open the pass.
+export const passOpen = () => location.hash !== '#learn' && !isEditHash(location.hash) && firstRun() !== 'done';
 app.passOpen = passOpen; // app.js asks before it fills in the earlier years (ensurePassed, switchTo)
 app.firstLoad = () => {
   if (firstRun() === null) setFirstRun(1);
@@ -249,7 +249,7 @@ export const gatedRecord = () => !!app.state && (!termsOk() || !app.state.profil
 export const gated = () => gatedRecord() || (!!app.state && passOpen());
 // The first-run card covers the screen: the pass is open, or the terms are not accepted (improve mode's first visit, or a new TERMS_VERSION). A failed load
 // shows its own message on the board instead.
-export const firstRunOn = () => !!app.state && !app.loadFailed && (!termsOk() || passOpen());
+export const firstRunOn = () => location.hash !== '#learn' && !!app.state && !app.loadFailed && (!termsOk() || passOpen());
 export const current = () => ui.last?.results[ui.cur] ?? null; // a search result, or a pair in year scope
 export const shown = () => semResult(current(), ui.sem); // what the grid, pills and popover render
 export const shownData = () => (isPair(current()) ? app.sem[ui.sem] : app.data);

@@ -12,6 +12,7 @@ import {
 } from './ui-common.js';
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
+import { renderLearn } from './ui-learn.js';
 import { getMode, setMode } from './ui-mode.js';
 import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
 import { renderMe } from './ui-me.js';
@@ -30,22 +31,25 @@ let firstVisit = !onboarded() && !entered() && !location.hash;
 if (!location.hash && getMode() === 'edit') history.replaceState(null, '', '#edit');
 // the frame is built around the live containers before anything is drawn into them
 shellInit();
+// A completed build result survives a visit to the guide. Resume a cancelled search,
+// or search again when a data refresh happened while Learn was open.
+let learnSearchPending = false;
 
 // The route follows the hash (shell-routes.js viewOf): the stage and the one tool panel (ui-shell.js applyShell).
 function renderRoute() {
   const view = viewOf(location.hash),
     // the edit page asks for the terms only (it asks track and year itself)
-    gate = view === 'edit' ? !termsOk() : gated();
+    gate = view === 'learn' ? false : view === 'edit' ? !termsOk() : gated();
   applyShell();
   document.body.dataset.view = view;
   document.title = `${gate ? 'התחלה' : PAGE_NAME[view]} · המערכת שלי · אפקה`; // a tab title per step (a11y)
   document.body.classList.toggle('gated', gate);
   // leaving step 1 any way (the dock, a link) ends the first-visit redirect
-  if (view !== 'me' && view !== 'edit' && app.cls && !gate) {
+  if (view !== 'me' && view !== 'edit' && view !== 'learn' && app.cls && !gate) {
     markOnboarded();
     retakeNote();
   }
-  if (app.cls) renderMe();
+  if (app.cls && view !== 'learn') renderMe();
   renderFirstRun(); // the first-run card: the terms and the pass cover the screen (after applyShell: it sets the focus target)
 }
 // Building the plan after marking a failure: one note per failed course, ever (until it is passed and failed again).
@@ -74,6 +78,17 @@ const closeOverlays = () => {
 function onHash() {
   document.activeElement?.blur(); // commit a typed grade or Amirnet value (fires change) before #me is emptied
   const reason = navReason(); // why the address changed (the shell's own open and close)
+  if (viewOf(location.hash) === 'learn') {
+    learnSearchPending ||= ui.running || document.body.dataset.view === 'edit' || !ui.last;
+    closeOverlays();
+    cancelRun();
+    stopSearch();
+    renderRoute();
+    if (app.data) renderTop();
+    renderLearn();
+    settle(reason);
+    return;
+  }
   if (!app.cls) {
     // loading: init() reads the hash when the data arrives; failed: the step bar switches pages, each showing the error (app.js)
     if (app.loadFailed) {
@@ -98,11 +113,13 @@ function onHash() {
     applyHash().then(focusView);
     return;
   }
-  if (document.body.dataset.view === 'edit') {
-    // back from the edit page: the build page was never drawn there and its search was stopped
+  if (document.body.dataset.view === 'edit' || document.body.dataset.view === 'learn') {
+    const search = document.body.dataset.view === 'edit' || learnSearchPending || !ui.last;
+    learnSearchPending = false;
+    // Back from edit needs a new build search; Back from the guide can keep a completed result.
     setMode('build'); // the mode in use is the one remembered, so a reload here stays on the build page
     closeOverlays();
-    renderAll();
+    renderAll(search);
     settle(reason);
     return;
   }
@@ -116,7 +133,17 @@ function onHash() {
   if (hasAlternatives() && !$('layout').hidden) ui.onResult();
 }
 
-function renderAll() {
+function renderAll(runSearch = true) {
+  if (viewOf(location.hash) === 'learn') {
+    learnSearchPending = true;
+    closeOverlays();
+    cancelRun();
+    stopSearch();
+    renderRoute();
+    renderTop();
+    renderLearn();
+    return;
+  }
   if (isEditHash(location.hash)) {
     cancelRun();
     renderRoute();
@@ -136,7 +163,7 @@ function renderAll() {
   renderBanner();
   renderView();
   renderPrefs();
-  scheduleRun();
+  if (runSearch) scheduleRun();
   tourCheck(!gated(), shownTitle); // the intro of a first visit, once the gate is done
   whatsNew();
 }

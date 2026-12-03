@@ -586,7 +586,7 @@ for (const size of ['phone', { width: 320, height: 640 }, { width: 1280, height:
     await passFirstRun(page, { year: 1 }); // nothing earlier to pass: the board has a plan to show (a later year's earlier courses are step 2's list)
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // a phone shows one day at a time
     assert.equal(await shown('.menu-btn'), 1, '☰ is back');
-    assert.equal(await shown('.a-top .modes a'), 2, 'the mode tabs are back');
+    assert.equal(await shown('.a-top .modes a'), 3, 'the mode tabs (build, improve, learn) are back');
     assert.equal(await shown('#aStrip'), 1, 'the strip is back');
     assert.equal(await shown('#firstRun'), 0, 'the card is gone');
   });

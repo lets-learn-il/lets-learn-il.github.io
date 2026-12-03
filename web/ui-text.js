@@ -397,6 +397,7 @@ export const approvedText = (day) => `אושר על ידי המחלקה, ${day.s
 // The address goes through encodeURIComponent (so "?", "&", "," and "#" in it cannot add a header or a recipient), keeping only "@".
 // Each field is clipped to 40 characters: a Hebrew letter is 6 characters once encoded, and mail apps drop links over ~2000.
 export const PAGE_NAME = {
+  learn: 'למידה',
   me: 'המצב שלי',
   courses: 'קורסים',
   prefs: 'מה חשוב לי',
