@@ -111,8 +111,8 @@ test('leftOutShort / outsideHoursShort: design A says the count and the hours, t
   assert.equal(leftOutShort([{ name: 'א', credits: 3.5 }, { name: 'ב', credits: 28 }]), '2 קורסים לא נכנסו (31.5 נ״ז).', 'fractions are kept');
   assert.equal(leftOutShort([]), '');
   assert.equal(outsideHoursShort(2.9), '');
-  assert.equal(outsideHoursShort(3.83), 'כ-4 שעות מחוץ לשעות שביקשת.');
-  assert.equal(outsideHoursShort(10), '10 שעות או יותר מחוץ לשעות שביקשת.');
+  assert.equal(outsideHoursShort(3.83), 'כ-4 שעות מחוץ לשעות שביקשתם.');
+  assert.equal(outsideHoursShort(10), '10 שעות או יותר מחוץ לשעות שביקשתם.');
 });
 
 test('outsideHoursText: silent up to 3 hours, and says when the metric is at its ceiling', () => {
@@ -345,8 +345,8 @@ test('waUrl: the text and the link, encoded, for wa.me; shareText names the send
     waUrl('שלום & "x"', 'https://a.test/#f=AB'),
     'https://wa.me/?text=' + encodeURIComponent('שלום & "x" https://a.test/#f=AB')
   );
-  assert.equal(shareText(''), 'חבר שיתף/ה איתך מערכת שעות:');
-  assert.equal(shareText('דנה'), 'דנה שיתף/ה איתך מערכת שעות:');
+  assert.equal(shareText(''), 'המערכת של חבר:');
+  assert.equal(shareText('דנה'), 'המערכת של דנה:');
 });
 
 test('compareAlts names what changes: free day, friend, gaps, courses, unlocks', async () => {
@@ -428,7 +428,7 @@ test('turnWarning: only when the data predates my turn and the turn has opened (
     { id: 'a', label: 'תור א', opensAt: '2026-11-01T08:00:00+02:00' },
     { id: 'b', label: 'תור ב', opensAt: '2026-11-02T06:00:00Z' }
   ];
-  const MSG = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלך. ייתכנו שינויים במקומות הפנויים.';
+  const MSG = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלכם. ייתכנו שינויים במקומות הפנויים.';
   const after = new Date('2026-11-01T07:00:00Z'),
     before = new Date('2026-11-01T05:00:00Z');
   assert.equal(turnWarning([], 'a', '2026-10-30T00:00:00Z', after), null);

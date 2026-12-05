@@ -86,6 +86,24 @@ test('ui-search: an answer or an error from a superseded worker is ignored', asy
   clearTimeout(ui.timer);
 });
 
+test('ui-search: required defaults reach year searches and only defaults are soft in semester searches', async () => {
+  app.sem = { 'א': mini(), 'ב': mini(), 'קיץ': null };
+  app.state = normalize({ v: 1, passed: [], profile: { year: 2 }, failed: { Q: 1 }, choices: { Q0: 'must' } });
+  app.state.scope = 'year';
+  refresh();
+  scheduleRun();
+  await started();
+  assert.deepEqual([...made.at(-1).sent.year.requiredList].sort(), ['A', 'B', 'C', 'N', 'P', 'Q', 'Q0', 'X'].sort());
+  app.state.scope = 'א';
+  refresh();
+  scheduleRun();
+  await started();
+  const courses = made.at(-1).sent.courses;
+  assert.equal(courses.find((c) => c.id === 'A').soft, true, 'the unpassed earlier requirement is soft');
+  assert.equal(courses.find((c) => c.id === 'Q0').soft, false, 'the explicit must is hard');
+  assert.equal(courses.find((c) => c.id === 'Q').soft, false, 'the retake is hard');
+});
+
 test('CHG.amirnet: an out-of-range entry keeps the saved score and snaps the field back; empty clears', () => {
   app.state = normalize({ v: 1, profile: { year: 2, amirnet: 120 } });
   const f = { value: '999', validity: {} };
@@ -305,4 +323,48 @@ test('allGroupIds: a ב׳ group is known while "רק א׳" is shown', async () =
   const known = allGroupIds();
   assert.ok(known.has('ZB1'), 'the ב׳ group');
   assert.ok(known.has(A.courses.A.groups[0].id), 'an א׳ group');
+});
+
+test('a search completed on #learn saves the year and redraws Learn without showing alternatives', async (t) => {
+  const get = document.getElementById, nodes = new Map(), saved = new Map(), storage = globalThis.localStorage;
+  const onShown = ui.onShown;
+  let shownCount = 0;
+  ui.onShown = () => shownCount++;
+  globalThis.localStorage = { ...storage, setItem: (k, v) => saved.set(k, v) };
+  document.getElementById = (id) => {
+    if (id === 'learnMoodle') return null;
+    if (!nodes.has(id)) {
+      const node = el();
+      node.setAttribute = (k, v) => { node[k] = v; };
+      nodes.set(id, node);
+    }
+    return nodes.get(id);
+  };
+  location.hash = '#learn';
+  document.getElementById('alts').hidden = true;
+  document.getElementById('out').hidden = true;
+  t.after(() => {
+    document.getElementById = get; location.hash = ''; clearTimeout(ui.timer);
+    globalThis.localStorage = storage; ui.onShown = onShown;
+  });
+  app.sem = { 'א': mini(), 'ב': mini(), 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, profile: { year: 1 }, yearIds: ['old'] });
+  app.state.scope = 'year';
+  refresh();
+  scheduleRun();
+  await started();
+  const half = { courses: ['A'], groups: ['A2'], exams: [], split: [], score: 0, breakdown: {}, alts: {}, explanation: '' };
+  const pair = { a: half, b: { ...half, courses: ['Q0'], groups: ['Q01'] }, credits: { a: 5, b: 5 },
+    score: 0, unlocks: 0, missing: [], warnings: [], split: [], afterA: [] };
+  await made.at(-1).onmessage({ data: { results: [pair], partial: false, diagnosis: [] } });
+  assert.equal(ui.running, false);
+  assert.equal(ui.cur, 0);
+  assert.equal(ui.last.results[0], pair, 'the worker result is retained');
+  assert.deepEqual(app.state.yearIds, ['A', 'Q0']);
+  assert.deepEqual(JSON.parse(saved.get('afeka-sched-v1')).yearIds, ['A', 'Q0'], 'the year survives a reload');
+  assert.deepEqual([...app.planIds], ['A', 'Q0']);
+  assert.match(document.getElementById('learn').innerHTML, /learn-exams/, 'Learn is redrawn');
+  assert.equal(document.getElementById('board')['aria-busy'], 'false');
+  assert.equal(document.getElementById('alts').hidden, true);
+  assert.equal(shownCount, 1, 'an open progress map still follows the result');
 });

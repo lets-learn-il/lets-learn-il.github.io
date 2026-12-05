@@ -212,7 +212,7 @@ export function renderBanner() {
       .join('') +
     (L
       ? `<div class="banner"><span class="av lg" aria-hidden="true">${esc(initials(L.name || 'חבר'))}</span>
-      <div class="grow"><b>${esc(L.name || 'חבר')}</b> שיתף/ה איתך מערכת (${count(L.groups.length, 'שיעור אחד', 'שיעורים')})
+      <div class="grow">המערכת של <b>${esc(L.name || 'חבר')}</b> (${count(L.groups.length, 'שיעור אחד', 'שיעורים')})
       ${missing ? ` · <span class="warn-text">${missing} לא נמצאו בהיצע הנוכחי</span>` : ''}
       ${other ? ` · <span class="warn-text">מתוכנית אחרת (${esc(heb(other))})</span>` : ''}</div>
       <button type="button" class="btn primary" data-act="landingAdd" data-k="landingAdd">${icon('user-plus')} הוסף כחבר</button>
@@ -292,6 +292,19 @@ globalThis.document?.addEventListener(
   },
   true
 );
+// Shared with search completion on Learn: persist the selection without drawing the board or its alternatives.
+export function syncPlanIds() {
+  const { state } = app, results = ui.last?.results ?? [], raw = current();
+  const none = results.length > 0 && results.every((r) => !resCourses(r).length);
+  const ids = raw && !none ? resCourses(raw) : [];
+  if (summerScope()) app.summerIds = ids;
+  else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
+    state.yearIds = ids;
+    save();
+  } // summer is planned on top of the last shown year; a single-semester plan is a year only without a ב׳ file
+  app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]);
+  return ids;
+}
 export function renderView() {
   const { state } = app;
   const results = ui.last?.results ?? [];
@@ -303,14 +316,7 @@ export function renderView() {
     pair = isPair(raw) && !none;
   const res = none ? null : shown(),
     data = shownData(); // one semester's result and its data file; app.data only when the result is a single semester
-  const ids = raw && !none ? resCourses(raw) : []; // the shown alternative's courses (both semesters of a year pair)
-  if (summerScope()) app.summerIds = ids;
-  else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
-    state.yearIds = ids;
-    save();
-  } // summer is planned on top of the last shown year plan (kept over a refresh); a single-semester plan is not one
-  // (without a ב׳ file, א׳ is the whole year)
-  app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]); // the progress map marks them
+  const ids = syncPlanIds(); // the shown alternative's courses (both semesters of a year pair)
   const friends = state.friends.filter((f) => f.active);
   assignColors(colors, res?.courses ?? [], colorOrder());
   ui.dashed = repeatIds(colors, res?.courses ?? []);

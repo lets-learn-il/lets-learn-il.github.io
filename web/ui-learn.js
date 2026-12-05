@@ -1,5 +1,5 @@
 // Learn owns its guide and local interactions. Schedule projection is read-only;
-// opening this page never runs a schedule search or changes its source schedule.
+// a direct entry with a saved record may trigger the background build search (ui-plan.js) without changing its source.
 import { app, esc, keepFocus } from './app.js';
 import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor } from './learn-state.js';
@@ -7,7 +7,7 @@ import { add } from './learn-engine.js';
 import { studyToIcs } from './ics.js';
 import { examWhen } from './ui-text.js';
 import { icon, assignColors } from './ui-grid.js';
-import { $, seg, details, current, shown, shownData, planned, colors } from './ui-common.js';
+import { $, seg, details, current, shown, shownData, planned, colors, ui } from './ui-common.js';
 
 const DEVICES = [
   ['google', 'Google Calendar (במחשב, שם זה עובד)'],
@@ -312,11 +312,11 @@ function examsHtml() {
   if (source.kind === 'none') {
     return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
       <div class="learn-head"><h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3></div>
-      <p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
+      ${ui.running ? '<p role="status">מחשבים את המערכת…</p>' : `<p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
       <div class="learn-exits">
         <a class="btn primary" href="#" data-act="mode" data-mode="build">מערכת חדשה</a>
         <a class="btn" href="#edit" data-act="mode" data-mode="edit">שיפור מערכת קיימת</a>
-      </div></section>`;
+      </div>`}</section>`;
   }
   return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">${planningHtml()}</section>`;
 }

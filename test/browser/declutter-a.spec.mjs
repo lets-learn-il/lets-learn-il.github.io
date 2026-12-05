@@ -436,12 +436,12 @@ test('several left-out courses are one short line with the count and the credits
 
 test('the hours outside the wished ones: a short "פרטים" line with a "להפוך לחובה" link, not a line above the week', async (t) => {
   const page = await visit(t, 'desktop', MANY);
-  const line = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשת' });
+  const line = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשתם' });
   await line.waitFor({ state: 'attached', timeout: 60000 });
   await idle(page);
-  assert.equal(await page.locator('#week .notice', { hasText: 'מחוץ לשעות שביקשת' }).count(), 0, 'nothing above the week');
+  assert.equal(await page.locator('#week .notice', { hasText: 'מחוץ לשעות שביקשתם' }).count(), 0, 'nothing above the week');
   await page.locator('#pills .a-details > summary').click();
-  assert.match(flat(await line.innerText()), /^(כ-\d+ שעות|10 שעות או יותר) מחוץ לשעות שביקשת\. להפוך לחובה$/);
+  assert.match(flat(await line.innerText()), /^(כ-\d+ שעות|10 שעות או יותר) מחוץ לשעות שביקשתם\. להפוך לחובה$/);
   assert.equal(await line.locator('a').getAttribute('href'), '#prefs');
   assert.doesNotMatch(await line.innerText(), /אפשר להפוך את השעות לחובה/);
 });
@@ -576,7 +576,7 @@ test('one listed group with a time of its own: the shared line goes, and every g
     const rows = [...document.querySelectorAll('#out .reglist li')];
     // one group of the first listed course, found by the id the row prints
     const row = rows[0], cid = row.querySelector('.hint').textContent.split(' · ')[0].trim();
-    const gid = row.querySelector('bdi').textContent.trim();
+    const gid = row.querySelector('p bdi').textContent.trim();
     const sem = ['א', 'ב', 'קיץ'].find((s) => app.sem[s]?.courses[cid]?.groups.some((g) => g.id === gid));
     const g = app.sem[sem].courses[cid].groups.find((x) => x.id === gid);
     g.fetchedAt = '2020-01-01T10:00:00Z';

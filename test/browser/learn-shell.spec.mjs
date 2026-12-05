@@ -1,6 +1,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, visit, launch } from './helpers.mjs';
+import { readFileSync } from 'node:fs';
+import { DONE, STUDENT, visit, launch } from './helpers.mjs';
+import { EDIT_KEY, emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
 
 let browser;
 before(async () => { browser = await launch(); });
@@ -10,6 +12,7 @@ const ready = async page => {
   await page.waitForFunction(() => document.body.dataset.view === 'learn');
 };
 const current = async page => assert.deepEqual(await page.locator('.modes [aria-current="page"]').evaluateAll(es => es.map(e => e.dataset.k)), ['tab-learn']);
+const dataA = () => JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
 
 async function waitForAsync(page, predicate, arg, { timeout = 30000 } = {}) {
   const deadline = Date.now() + timeout;
@@ -100,9 +103,11 @@ test('third tab navigates from both existing modes and Back works', async t => {
 });
 
 test('source projection is refreshed on entry and refresh without searching', async t => {
-  const page = await visit(browser, t, 'desktop', DONE, '#learn');
+  // No saved build record (terms only so #edit opens without the terms gate): no-source entries run no search.
+  const page = await visit(browser, t, 'desktop', { 'afeka-sched-v1-terms': '2' }, '#learn');
   await ready(page);
   assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+  assert.equal(await page.evaluate(async () => (await import('/ui-common.js')).ui.running), false);
   // A registered source can change while the informational page is open. Use the frozen catalogue's course/group.
   await page.evaluate(async () => {
     const { app, refresh } = await import('/app.js');
@@ -125,10 +130,15 @@ test('source projection is refreshed on entry and refresh without searching', as
   await page.locator('[data-k="tab-learn"]').click();
   await ready(page);
   assert.equal(await page.locator('#learnExams .learn-exits').count(), 1);
+  assert.equal(await page.evaluate(async () => (await import('/ui-common.js')).ui.running), false);
 });
 
 test('direct reload wins over remembered edit and runs no search or onboarding', async t => {
-  const page = await visit(browser, t, 'desktop', { ...DONE, 'afeka-sched-v1-mode': 'edit' }, '#learn');
+  const data = dataA();
+  const edit = loadSchedule(emptyEdit(), lessonsOf(['273000302', '273000302/1'], data), datasetOf(data, STUDENT), true);
+  const page = await visit(browser, t, 'desktop', {
+    ...DONE, 'afeka-sched-v1-mode': 'edit', [EDIT_KEY]: JSON.stringify(edit)
+  }, '#learn');
   await ready(page);
   await page.addInitScript(() => {
     window.__learnSearches = 0;
@@ -139,8 +149,29 @@ test('direct reload wins over remembered edit and runs no search or onboarding',
   await ready(page);
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => window.__learnSearches), 0);
+  assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
   assert.equal(new URL(page.url()).hash, '#learn');
   assert.equal(await page.locator('#firstRun').isVisible(), false);
+});
+
+test('direct reload of #learn with a saved record computes the schedule and fills the exam period', async t => {
+  const data = dataA();
+  for (const c of Object.values(data.courses)) for (const g of c.groups)
+    g.exams = [{ kind: 'בחינה', moed: 1, date: '2027-01-29', time: '09:00' }];
+  const page = await visit(browser, t, 'desktop', DONE, '#learn');
+  await ready(page);
+  await page.context().route('**/data/afeka/2027-1/30-2026.json', r =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await page.reload();
+  await page.locator('#learnExams p[role="status"]', { hasText: 'מחשבים את המערכת…' }).waitFor({ state: 'visible', timeout: 30000 });
+  await ready(page);
+  await page.locator('#learnExams fieldset.learn-course').first().waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
+  assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת שעל המסך בבניית מערכת.'));
+  assert.equal(await page.locator('#aBoard').isVisible(), false);
+  assert.equal(await page.locator('#week').isVisible(), false);
+  assert.equal(await page.locator('#alts').isVisible(), false);
+  assert.equal(new URL(page.url()).hash, '#learn');
 });
 
 test('returning to build resumes a missing or interrupted search', async t => {

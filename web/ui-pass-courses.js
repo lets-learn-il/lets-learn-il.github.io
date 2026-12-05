@@ -1,7 +1,7 @@
 // Design A, first-run step 3 ("אילו קורסים בסמסטר?", spec "Phase 3, first run"): the courses the site suggests, each row only its name, its credits and
 // חובה / אולי / לא; what the course tool adds per course (what it opens, "זמין בתנאי", "למה?", the semester) sits under the row's "עוד" (a native <details>
 // that keeps its open state across a redraw). "המשך" without a touch keeps the site's suggestion: nothing is stored until a choice is made.
-import { app, esc, candidateMode, planningCls, yearCourses } from './app.js';
+import { app, esc, candidateMode, planningCls, yearCourses, requiredCourses } from './app.js';
 import { modeFor, studyYear } from './rules.js';
 import { unlockCounts } from './solver-core.js';
 import { splitReason } from './ui-text.js';
@@ -13,16 +13,16 @@ const MODES = [
   ['optional', 'אולי'],
   ['no', 'לא']
 ];
-const ORDER = { retake: 0 }; // a course to retake first, then the rest in the lists' order
-
 // The rows: what the site suggests for this record (the year's list, a course to retake) and whatever is planned now. A course set to "לא" keeps its row,
 // so the choice can be changed back.
 export function stepThreeIds() {
   const pc = planningCls(),
-    inYear = new Set(yearCourses());
+    inYear = new Set(yearCourses()),
+    required = new Set(requiredCourses());
+  const order = (id) => status(id, pc) === 'retake' ? 0 : required.has(id) && !inYear.has(id) ? 1 : 2;
   return listIds()
-    .filter((id) => CAND.includes(status(id, pc)) && (planned(id) || modeFor(status(id, pc), undefined, inYear.has(id)) !== 'no'))
-    .sort((a, b) => (ORDER[status(a, pc)] ?? 1) - (ORDER[status(b, pc)] ?? 1));
+    .filter((id) => CAND.includes(status(id, pc)) && (planned(id) || modeFor(status(id, pc), undefined, inYear.has(id), required.has(id)) !== 'no'))
+    .sort((a, b) => order(a) - order(b));
 }
 
 // the row's "עוד": the semester, what the course opens, the warnings and the reasons (the regulation's citation behind "למה?", ui-actions.js ACT.why)

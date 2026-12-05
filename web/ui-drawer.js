@@ -182,7 +182,7 @@ function friendsPanel() {
     <section class="dr-sec fr-sec"><div class="a-help-head"><h3 class="a-tool-key">הוספת חבר</h3>${toolHelp('friendHow', 'הוספת חבר',
       'בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.')}</div>
       <form id="addFriendForm" class="row"><label for="friendUrl" class="sr">קישור שחבר שלח</label>
-        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="ltr" data-k="friendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
+        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="friendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
           aria-describedby="friendHow${ui.friendMsg ? ' friendErr' : ''}"${ui.friendMsg ? ' aria-invalid="true"' : ''}>
         <button type="submit" class="btn primary" data-k="addFriend">${icon('user-plus')} הוסף</button></form>
       ${ui.friendMsg ? `<p class="err-text" id="friendErr" role="alert">${icon('alert')} ${esc(ui.friendMsg)}</p>` : ''}
@@ -245,7 +245,7 @@ function regPanel() {
           gs = c.groups.filter((g) => res.groups.includes(g.id));
         return `<li class="c${colors.get(cid) ?? 7}"><span class="dot" aria-hidden="true"></span><div class="grow"><b>${esc(c.name)}</b>
       ${res.split?.includes(cid) ? `<span class="tag warn">${esc(SPLIT_TAG)}</span>` : ''}
-      <span class="hint">${esc(cid)} · <span class="nw">${c.credits} נ״ז</span></span>
+      <span class="hint"><bdi dir="ltr">${esc(cid)}</bdi> · <span class="nw">${c.credits} נ״ז</span></span>
       <p>${gs
         .map((g) => {
           const back = backups(data, res, g.id, app.state.constraints);

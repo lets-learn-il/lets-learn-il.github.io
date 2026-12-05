@@ -296,7 +296,7 @@ export function renderMe() {
           ${identityPick(state.profile.year, true)}${unverified}
           <label class="field">ציון אנגלית (אמירנט או פרק האנגלית בפסיכומטרי) <input type="number" inputmode="numeric" min="50" max="150" step="1" data-chg="amirnet" data-k="amirnet"
             value="${esc(state.profile.amirnet ?? '')}" aria-describedby="amirnetHint"></label>
-          <p class="hint" id="amirnetHint">50–150. ריק אם לא ידוע.</p>
+          <p class="hint" id="amirnetHint"><bdi dir="ltr">50–150</bdi>. ריק אם לא ידוע.</p>
           ${turnPick(state.profile.turn)}
           ${data.specializations?.length ? `<div class="spec-sec">${specForm(state.profile.specs)}</div>` : ''}
           <label class="check"><input type="checkbox" data-chg="summer" data-k="summer"${state.profile.summer ? ' checked' : ''}> אני מתכנן/ת סמסטר קיץ השנה</label>

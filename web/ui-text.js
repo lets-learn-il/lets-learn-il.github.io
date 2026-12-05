@@ -80,7 +80,7 @@ export function outsideHoursText(hours) {
 // Design A's form: the hours alone (a link "להפוך לחובה" follows the sentence).
 export function outsideHoursShort(hours) {
   if (hours < 3) return '';
-  return hours >= 10 ? '10 שעות או יותר מחוץ לשעות שביקשת.' : `כ-${Math.round(hours)} שעות מחוץ לשעות שביקשת.`;
+  return hours >= 10 ? '10 שעות או יותר מחוץ לשעות שביקשתם.' : `כ-${Math.round(hours)} שעות מחוץ לשעות שביקשתם.`;
 }
 // A reason that ends in the regulation behind it, "…(קורס מקביל, תקנון 6.2.3)": the reason and, apart, its citation ("למה?" opens it). Only a trailing
 // parenthetical that names a regulation is split; any other text is the reason as it was. Render-time only: the statuses keep their strings.
@@ -101,7 +101,7 @@ export const heb = (t) =>
     .replace(/(?<=[א-ת])'/g, '׳')
     .replace(/(?<=[א-ת])"(?=[א-ת])/g, '״');
 // Sharing my link: the message before it, and the WhatsApp fallback where the native share sheet is missing (desktop).
-export const shareText = (name) => `${name || 'חבר'} שיתף/ה איתך מערכת שעות:`;
+export const shareText = (name) => `המערכת של ${name || 'חבר'}:`;
 export const waUrl = (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
 // What one alternative changes against another (the best one), as short raw phrases (escaped where rendered).
 // a / b: { courses, unlocks, freeDays, gapH, withFriends: [{ name, n }] } — a result plus its summary() (ui-grid.js).
@@ -377,7 +377,7 @@ export function groupFresh(g, fileFetchedAt, now = new Date()) {
 export const sharedFreshAt = (parts) => (parts.length && parts.every((p) => p.minute !== null && p.minute === parts[0].minute) ? parts[0].at : '');
 
 // The warning before my registration turn: my turn has opened, but the data was fetched before it did (seats may have gone since).
-export const TURN_WARNING = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלך. ייתכנו שינויים במקומות הפנויים.';
+export const TURN_WARNING = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלכם. ייתכנו שינויים במקומות הפנויים.';
 export function turnWarning(turns, turnId, fetchedAt, now = new Date()) {
   const opens = instant(turns?.find((t) => t.id === turnId)?.opensAt),
     fetched = instant(fetchedAt);

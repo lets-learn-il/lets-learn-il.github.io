@@ -706,7 +706,7 @@ test('the board says what a plan left out, its close exams and hours, and the ne
     'שתי בחינות באותו יום',
     '28.01.2027 בשעות 09:00 ו-13:00',
     'בחינות בימים צמודים',
-    'כ-5 שעות מחוץ לשעות שביקשת.',
+    'כ-5 שעות מחוץ לשעות שביקשתם.',
     'בחינות באותו יום',
     'אלה החלופות הטובות ביותר שנמצאו',
     'data-act="prefsUndo"',
@@ -993,7 +993,7 @@ test('registration turns: the label is escaped in the picker; the banner shows o
   const saved = [app.status, ...['א', 'ב'].map((k) => app.sem[k]?.fetchedAt)];
   app.status = null;
   for (const k of ['א', 'ב']) if (app.sem[k]) app.sem[k].fetchedAt = '2019-12-31T00:00:00Z'; // the year view reads both files
-  assert.ok(banner('t1').includes('הנתונים נמשכו לפני פתיחת התור שלך'));
+  assert.ok(banner('t1').includes('הנתונים נמשכו לפני פתיחת התור שלכם'));
   assert.ok(!banner('gone').includes('פתיחת התור'), 'a turn that is no longer listed warns about nothing');
   assert.ok(!banner(undefined).includes('פתיחת התור'));
   app.status = {

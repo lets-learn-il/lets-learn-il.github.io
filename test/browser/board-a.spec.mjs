@@ -387,8 +387,8 @@ test('1280: the cap probe and the hours outside the wished ones are lines of "פ
   const cap = page.locator('#pills .a-det-body .cap-preview');
   assert.equal(await cap.count(), 1);
   assert.ok(await cap.locator('[data-act="capProbe"]').isVisible());
-  const hours = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשת' });
-  assert.match((await hours.innerText()).replace(/\s+/g, ' ').trim(), /^כ-5 שעות מחוץ לשעות שביקשת\. להפוך לחובה$/);
+  const hours = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשתם' });
+  assert.match((await hours.innerText()).replace(/\s+/g, ' ').trim(), /^כ-5 שעות מחוץ לשעות שביקשתם\. להפוך לחובה$/);
   assert.equal(await hours.locator('a').getAttribute('href'), '#prefs');
 });
 

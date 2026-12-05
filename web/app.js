@@ -508,7 +508,7 @@ export function waitingOnEarlier() {
   });
 }
 
-// The study year's mandatory list (e.g. "שנה ב'"): courses in it default to optional. From year 3 the chosen
+// The study year's mandatory list (e.g. "שנה ב'"). From year 3 the chosen
 // specialization areas' courses (mandatory and elective) join it, and so does the final project list (four-year
 // programs keep it apart from the year lists; its prerequisites still decide when a part opens: bot report 1.2).
 export function yearCourses() {
@@ -519,10 +519,16 @@ export function yearCourses() {
     project = app.data.lists.filter((l) => /^פרויקט גמר/.test(l.name)).flatMap((l) => l.courses);
   return [...new Set([...list, ...project, ...sp.mandatory, ...sp.elective])];
 }
+// Required courses through the study year, including anything still owed from earlier years.
+export function requiredCourses() {
+  return [...new Set(Array.from({ length: studyYear(app.data, app.state) }, (_, i) =>
+    app.data.lists.find((l) => l.name === `קורסי חובה שנה ${'אבגדה'[i]}'`)?.courses ?? []
+  ).flat())];
+}
 // The classification a plan is built on: the summer assumption in summer, else the record.
 export const planningCls = () => app.clsSummer ?? app.cls;
 export const candidateMode = (id) =>
-  modeFor(planningCls().statuses[id]?.status, app.state.choices[id], yearCourses().includes(id));
+  modeFor(planningCls().statuses[id]?.status, app.state.choices[id], yearCourses().includes(id), requiredCourses().includes(id));
 // Courses with a pinned summer group are taken in summer: the year and single-semester searches leave them out (audit #32).
 export const summerPinned = () => {
   const S = summerOn() && !summerScope() ? app.sem['קיץ'] : null;

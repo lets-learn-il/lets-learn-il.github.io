@@ -829,6 +829,40 @@ test('normalize caps failed and choices like grades, and refuses impossible hour
   assert.equal(s.constraints.notAfter, '23:59');
 });
 
+test('requiredCourses: only required lists through the study year default to must', async () => {
+  const { app: a, requiredCourses, candidateMode } = await import('../web/app.js');
+  const was = [a.data, a.state, a.cls, a.clsSummer];
+  a.data = {
+    year: 2027, startYear: 2026,
+    lists: [
+      { name: "קורסי חובה שנה א'", courses: ['old', 'shared'] },
+      { name: "קורסי חובה שנה ב'", courses: ['current', 'shared'] },
+      { name: "קורסי חובה שנה ג'", courses: ['later'] },
+      { name: 'פרויקט גמר', courses: ['project'] }
+    ]
+  };
+  a.state = { profile: { year: 1, specs: [] }, choices: {} };
+  a.cls = { statuses: Object.fromEntries(['old', 'shared', 'current', 'later', 'project'].map((id) => [id, { status: 'available' }])) };
+  a.clsSummer = null;
+  try {
+    assert.deepEqual(requiredCourses(), ['old', 'shared']);
+    assert.equal(candidateMode('current'), 'no', 'year 1 does not require later years');
+    a.state.profile.year = 2;
+    assert.deepEqual(requiredCourses(), ['old', 'shared', 'current']);
+    assert.equal(candidateMode('old'), 'must');
+    assert.equal(candidateMode('current'), 'must');
+    assert.equal(candidateMode('later'), 'no');
+    a.cls.statuses.old.status = 'done';
+    assert.equal(candidateMode('old'), null);
+    a.state.choices.current = 'optional';
+    assert.equal(candidateMode('current'), 'optional');
+    a.state.profile.year = 3;
+    assert.equal(candidateMode('project'), 'optional');
+  } finally {
+    [a.data, a.state, a.cls, a.clsSummer] = was;
+  }
+});
+
 test('yearCourses: a fifth-year evening student gets the year ה list', async () => {
   const { app: a, yearCourses } = await import('../web/app.js');
   const d = frozen('2027-1/32-2024.json'),

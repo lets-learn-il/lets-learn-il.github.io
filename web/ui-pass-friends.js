@@ -1,6 +1,6 @@
 // Design A, first-run step 5 ("רוצה ללמוד עם חברים?", spec "Phase 3, first run"): add a friend (a pasted link, or the editor), and the friends so far.
 // My link lives on the friends page once a schedule exists. A friend's link that arrived on the first
-// visit waits at the top as "<name> שיתף/ה מערכת · הוספה" (app.friendLanding, kept with the mark: ui-common.js keepLanding). There is no "אין לי חברים":
+// visit waits at the top as "המערכת של <name> · הוספה" (app.friendLanding, kept with the mark: ui-common.js keepLanding). There is no "אין לי חברים":
 // the step's button, "לבנות מערכת", ends the pass with or without a friend. Its ids and keys carry "fr": the hidden friends page keeps its own.
 import { app, esc } from './app.js';
 import { icon, initials } from './ui-grid.js';
@@ -11,7 +11,7 @@ function landingHtml() {
   const L = app.friendLanding;
   if (!L) return '';
   return `<div class="a-fr-landing"><span class="av lg" aria-hidden="true">${esc(initials(L.name || 'חבר'))}</span>
-    <span class="grow"><b>${esc(L.name || 'חבר')}</b> שיתף/ה מערכת · ${groupCount(L.groups.length)}</span>
+    <span class="grow">המערכת של <b>${esc(L.name || 'חבר')}</b> · ${groupCount(L.groups.length)}</span>
     <button type="button" class="btn primary" data-act="landingAdd" data-k="frLanding">הוספה</button></div>`;
 }
 
@@ -35,7 +35,7 @@ export function stepFiveHtml() {
     <section class="a-fr-sec"><h3>הוספת חבר</h3>
       <p class="hint" id="frFriendHow">בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.</p>
       <form id="frFriendForm" class="a-fr-add"><label for="frFriendUrl" class="sr">קישור שחבר שלח</label>
-        <input id="frFriendUrl" type="text" inputmode="url" autocomplete="off" dir="ltr" data-k="frFriendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
+        <input id="frFriendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="frFriendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
           aria-describedby="frFriendHow${ui.friendMsg ? ' frFriendErr' : ''}"${ui.friendMsg ? ' aria-invalid="true"' : ''}>
         <button type="submit" class="btn" data-k="frAddFriend">${icon('user-plus')} הוסף</button></form>${err}
       <button type="button" class="btn a-fr-wide" id="frOpenEditor" data-act="openFriendEditor" data-k="frOpenEditor">הזנת מערכת של חבר</button></section>

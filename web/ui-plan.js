@@ -13,6 +13,7 @@ import {
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
 import { renderLearn, learnExport } from './ui-learn.js';
+import { selectLearnSource } from './learn-state.js';
 import { getMode, setMode } from './ui-mode.js';
 import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
 import { renderMe } from './ui-me.js';
@@ -34,6 +35,9 @@ shellInit();
 // A completed build result survives a visit to the guide. Resume a cancelled search,
 // or search again when a data refresh happened while Learn was open.
 let learnSearchPending = false;
+// Direct #learn entry with a saved build record and no registered Edit schedule computes the schedule in the background.
+const canLearnSearch = () =>
+  !!app.cls && !gated() && !ui.last && selectLearnSource(app).kind !== 'registered';
 
 // The route follows the hash (shell-routes.js viewOf): the stage and the one tool panel (ui-shell.js applyShell).
 function renderRoute() {
@@ -79,12 +83,15 @@ function onHash() {
   document.activeElement?.blur(); // commit a typed grade or Amirnet value (fires change) before #me is emptied
   const reason = navReason(); // why the address changed (the shell's own open and close)
   if (viewOf(location.hash) === 'learn') {
-    learnSearchPending ||= ui.running || document.body.dataset.view === 'edit' || !ui.last;
+    const fromEdit = document.body.dataset.view === 'edit';
+    const search = fromEdit && canLearnSearch();
+    learnSearchPending = search ? false : learnSearchPending || ui.running || fromEdit || !ui.last;
     closeOverlays();
-    cancelRun();
+    if (!search) cancelRun();
     stopSearch();
     renderRoute();
     if (app.data) renderTop();
+    if (search) scheduleRun();
     renderLearn();
     settle(reason);
     return;
@@ -135,12 +142,14 @@ function onHash() {
 
 function renderAll(runSearch = true) {
   if (viewOf(location.hash) === 'learn') {
-    learnSearchPending = true;
+    const search = runSearch && canLearnSearch();
+    learnSearchPending = !search;
     closeOverlays();
-    cancelRun();
+    if (!search) cancelRun();
     stopSearch();
     renderRoute();
     renderTop();
+    if (search) scheduleRun();
     renderLearn();
     return;
   }
