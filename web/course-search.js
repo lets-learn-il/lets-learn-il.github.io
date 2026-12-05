@@ -5,13 +5,13 @@
 //     ctx   = { data: { [sem]: dataset }  the student's program, every loaded semester
 //               foreign: { [sem]: dataset } | null  another program's files (read only)
 //               sem: the record's semester, week: the shown week's lessons, inSchedule: Set of course ids in it, statuses: classify() of `data[sem]`,
-//               registered, owned: the groups of the registered schedule, split: the build page's option }
-//     query = { text, day, hour, sem, program }   program: 'mine' (default) or the foreign program's id
+//               registered, owned: the groups of the registered schedule, split: the build page's option, profile: optional student profile }
+//     query = { text, day, hour, sem, program, fit, noExtraDay, kind }   program: 'mine' (default) or the foreign program's id
 //   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, options: [{ ids, line, lecturer, fit, clash }] }]
 //     fit: 'fits' (no part clashes with the week, the course itself left out) | 'clash' (names in `clash`) | 'full' (a part is full)
-//   empty: nothing was asked (no text, day or hour): no list, the caller says how to ask.
+//   empty: nothing was asked (no text, day, hour, fit, noExtraDay or kind): no list, the caller says how to ask.
 import { buildOptions, meetingsMask, merge, overlaps } from './solver-core.js';
-import { NO_HOURS_TEXT } from './rules.js';
+import { NO_HOURS_TEXT, specLists, validSpecs } from './rules.js';
 
 export const MAX_RESULTS = 30;
 const DAY = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
@@ -133,60 +133,106 @@ export function fitCompanions(id, rootOption, ctx, data, { weekDays = null, rele
   return solve(new Map([[id, rootOption]]), [], merge(meetingsMask(ctx.week ?? []), rootOption.mask), reqsOf(id));
 }
 
-export function searchCourses(ctx, query) {
-  const sem = query.sem ?? ctx.sem;
-  const mine = !query.program || query.program === 'mine';
-  const data = (mine ? ctx.data : ctx.foreign)?.[sem];
+const needsText = (ids, data) => (ids.length ? `דורש במקביל: ${ids.map((x) => data.courses[x]?.name ?? x).join(', ')}` : '');
+
+// Courses that count toward an applicable degree requirement list: non-specialization lists plus chosen specializations,
+// or all own-program specialization lists while no valid specialization is chosen (same convention as map-layout.js).
+export function courseLists(data, profile = {}) {
+  const specs = validSpecs(data, profile?.specs);
+  const sp = specLists(data, specs);
+  const lists = data?.lists ?? [];
+  const relevant = new Set();
+  const add = (id) => { if (data?.courses?.[id]) relevant.add(id); };
+  for (const l of lists) if (!sp.all.has(l.code)) for (const id of l.courses ?? []) add(id);
+  if (specs.length) {
+    for (const id of sp.mandatory) add(id);
+    for (const id of sp.elective) add(id);
+  } else {
+    for (const l of lists) if (sp.all.has(l.code)) for (const id of l.courses ?? []) add(id);
+  }
+  return { relevant };
+}
+
+export function searchCourses(ctx, query = {}) {
+  const fit = !!query.fit, noExtraDay = !!query.noExtraDay, kind = query.kind || '';
   const text = (query.text ?? '').trim(), day = query.day || null, hour = query.hour || null;
-  if (!text && !day && !hour) return { list: [], more: false, empty: true };
+  if (!text && !day && !hour && !fit && !noExtraDay && !kind) return { list: [], more: false, empty: true };
+  const sem = fit ? ctx.sem : (query.sem ?? ctx.sem);
+  const mine = fit ? true : (!query.program || query.program === 'mine');
+  const data = (mine ? ctx.data : ctx.foreign)?.[sem];
   if (!data) return { list: [], more: false, empty: false };
   const sameSem = sem === ctx.sem;
   const week = (ctx.week ?? []).filter((l) => l.day);
+  const weekMask = meetingsMask(week);
+  const weekDays = noExtraDay ? new Set(week.map((l) => l.day)) : null;
+  const owned = ctx.owned ?? [];
+  const lists = fit ? courseLists(data, ctx.profile) : null;
+  const fitsDays = (o) => !weekDays || (o.meetings.some((m) => m.day) && o.meetings.every((m) => !m.day || weekDays.has(m.day)));
   const rows = [];
   for (const [id, c] of Object.entries(data.courses)) {
     if (!c.groups.length && !c.noHours) continue;
+    if (fit && (c.noHours || !c.groups.length)) continue;
+    const status = mine && sameSem ? ctx.statuses?.[id] : null;
+    const open = mine && sameSem && OPEN.includes(status?.status);
+    const inSchedule = mine && sameSem && !!ctx.inSchedule?.has(id);
+    if (fit && (!open || inSchedule || !lists.relevant.has(id))) continue;
     const hit = textHits(id, c, text);
     if (!hit.any) continue;
     // the groups that satisfy the group-level criteria (day, hour, a lecturer or group-id hit); none asked: every option stays
     const wanted = day || hour || hit.groups;
     const ok = (g) => (!(day || hour) || meetsAt(g, day, hour)) && (!hit.groups || hit.groups.has(g.id));
     if (wanted && !c.groups.some(ok)) continue;
-    const status = mine && sameSem ? ctx.statuses?.[id] : null;
-    const open = mine && sameSem && OPEN.includes(status?.status);
-    const inSchedule = mine && sameSem && !!ctx.inSchedule?.has(id);
     const byId = new Map(c.groups.map((g) => [g.id, g]));
-    const others = week.filter((l) => l.course !== id);
     // an option stands for every registration alternative buildOptions folded into it (identical lectures: o.alts): a group id the query names may be one of
     // those, and then the option offered carries that group in place of the one it was built on
-    const options = buildOptions(c, { includeFull: true, split: !!ctx.split })
+    const buildCfg = fit ? { includeFull: false, allowFull: owned, split: !!ctx.split } : { includeFull: true, split: !!ctx.split };
+    const rawOptions = buildOptions(c, buildCfg)
       .flatMap((o) => {
         if (!wanted || o.groups.some((gid) => ok(byId.get(gid)))) return [o];
         const via = Object.entries(o.alts ?? {}).flatMap(([from, list]) => list.filter((a) => ok(byId.get(a))).map((a) => [from, a]))[0];
         return via ? [{ ...o, groups: o.groups.map((gid) => (gid === via[0] ? via[1] : gid)) }] : [];
       })
-      .map((o) => {
-        const clash = [...new Set(others.filter((l) => overlaps(meetingsMask([l]), o.mask)).map((l) => l.name ?? l.course))];
-        const full = o.groups.some((gid) => byId.get(gid).full && !(ctx.owned ?? []).includes(gid));
-        return {
-          ids: o.groups,
-          line: optionLine(o.meetings),
-          lecturer: [...new Set(o.groups.map((gid) => stripTitle(byId.get(gid).lecturer)).filter(Boolean))].join(', '),
-          fit: full ? 'full' : clash.length ? 'clash' : 'fits',
-          clash
-        };
+      .filter((o) => (!fit || o.meetings.some((m) => m.day)) && fitsDays(o));
+    const lecturerOf = (o) => [...new Set(o.groups.map((gid) => stripTitle(byId.get(gid).lecturer)).filter(Boolean))].join(', ');
+    if (fit) {
+      const surviving = [];
+      for (const o of rawOptions) {
+        if (overlaps(weekMask, o.mask)) continue;
+        const comp = fitCompanions(id, o, ctx, data, { weekDays, relevant: lists.relevant });
+        if (comp) surviving.push({ raw: o, withIds: comp.withIds });
+      }
+      if (!surviving.length) continue;
+      const options = surviving.map(({ raw: o, withIds }) => ({
+        ids: o.groups, line: optionLine(o.meetings), lecturer: lecturerOf(o), fit: 'fits', clash: [],
+        withIds, needs: needsText(withIds, data)
+      }));
+      rows.push({
+        id, name: c.name, code: id, credits: c.credits, noHours: false, open: true, inSchedule: false,
+        why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', options
       });
+      continue;
+    }
+    if (noExtraDay && !rawOptions.length) continue;
+    const others = inSchedule ? week.filter((l) => l.course !== id) : week;
+    const options = rawOptions.map((o) => {
+      const clash = [...new Set(others.filter((l) => overlaps(meetingsMask([l]), o.mask)).map((l) => l.name ?? l.course))];
+      const full = o.groups.some((gid) => byId.get(gid).full && !owned.includes(gid));
+      return { ids: o.groups, line: optionLine(o.meetings), lecturer: lecturerOf(o), fit: full ? 'full' : clash.length ? 'clash' : 'fits', clash };
+    });
     // a course (a conditional one, or a retake with the same requirement) that needs another in parallel: "הוספה" adds them all, see companions(). Closed,
     // with the reason, when a requirement has no course the student can take.
     const need = open ? status.missingParallel ?? [] : [];
     const found = need.length ? companions(id, ctx, data) : [];
     const withIds = found ?? [];
     const stuck = found ? [] : need.filter((alts) => !alts.some((x) => ctx.inSchedule?.has(x)));
-    const parallelWhy = stuck.length ? `דורש במקביל קורס שאי אפשר להירשם אליו עכשיו: ${stuck.map((alts) => alts.map((x) => data.courses[x]?.name ?? x).join(' או ')).join(', ')}` : '';
+    const parallelWhy = stuck.length
+      ? `דורש במקביל קורס שאי אפשר להירשם אליו עכשיו: ${stuck.map((alts) => alts.map((x) => data.courses[x]?.name ?? x).join(' או ')).join(', ')}`
+      : '';
     rows.push({
       id, name: c.name, code: id, credits: c.credits, noHours: !!c.noHours, open: open && !stuck.length, inSchedule,
       // what is already in the schedule needs no "passed" or "blocked" label: it is there
       why: mine && sameSem && !inSchedule ? (open ? parallelWhy : reasonOf(status, data)) : c.noHours ? NO_HOURS_TEXT : '',
-      withIds, needs: withIds.length ? `דורש במקביל: ${withIds.map((x) => data.courses[x]?.name ?? x).join(', ')}` : '',
+      withIds, needs: needsText(withIds, data),
       readOnly: !(mine && sameSem),
       readOnlyWhy: !mine ? 'לא בתוכנית שלך' : !sameSem ? `בסמסטר ${sem}׳` : '',
       options
