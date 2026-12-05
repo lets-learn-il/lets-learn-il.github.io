@@ -1,5 +1,5 @@
-// Design A declutter (docs/superpowers/specs/2026-11-22-design-a-declutter.md): what left the board and where it went. Every visit sets { design: 'a' }
-// unless a test says classic. No top-level await in a spec: node:test then hangs after the run.
+// Design A declutter (docs/superpowers/specs/2026-11-22-design-a-declutter.md): what left the board and where it went.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { STUDENT, DONE, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
@@ -12,7 +12,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '', design = 'a') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design });
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash);
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
 const label = (page) => page.locator('#altLabel').textContent();
 const SIZES = { desktop: 'desktop', phone: 'phone', 320: { width: 320, height: 640 } };
@@ -72,14 +72,6 @@ test('the live region announces the exam fact, and the facts that stay on screen
   assert.match(live, /נ״ז/);
 });
 
-test('classic keeps its chips and its three sentences', async (t) => {
-  const page = await visit(t, 'desktop', DONE, '', 'classic');
-  await weekReady(page);
-  assert.ok((await page.locator('#pills .pill').count()) >= 5, 'the chips');
-  assert.equal(await page.locator('#pills .a-details, #pills .a-facts').count(), 0);
-  assert.match(await page.locator('#pills').innerText(), /לוח הבחינות טרם פורסם/);
-});
-
 // the student whose year plan shows the year chip, the rank and the sentences that moved into "פרטים"
 test('a year plan: the year total, the rank and the "best found" sentence are in "פרטים", not in the line', async (t) => {
   const page = await visit(t, 'desktop', { ...DONE, 'afeka-sched-v1': JSON.stringify({ ...STUDENT, scope: 'year' }) });
@@ -106,9 +98,7 @@ for (const [name, size] of [['1280', 'desktop'], ['a phone on its side', { width
     assert.match(flat(await page.locator('.a-unofficial').innerText()), new RegExp(`^${LEGAL_SHORT} · ${STALE} · פרטים$`));
     assert.equal(await page.locator('#aStale .warn-text svg').count(), 1, 'the alert icon, not colour alone');
     assert.equal(await page.locator('#boardNote .a-warn-p').isVisible(), false, 'the phone line is not shown from 600px');
-    assert.equal(await page.locator('#disclaimer').innerText(), '', 'the full sentence left the board');
     assert.doesNotMatch(await page.locator('.a-unofficial').innerText(), /אפקה-נט|הכללים/, 'the registration pointer and the rules are in "פרטים"');
-    assert.equal(await page.locator('#meta').isVisible(), false, 'the data line is not in the strip any more');
   });
 }
 
@@ -286,13 +276,6 @@ for (const [name, size] of [['320', { width: 320, height: 640 }], ['375', 'phone
   });
 }
 
-test('classic keeps its teal sentence', async (t) => {
-  const page = await visit(t, 'desktop', DONE, '', 'classic');
-  await weekReady(page);
-  await page.locator('#semnote .notice', { hasText: 'התכנון של ב׳ מניח שעוברים את' }).first().waitFor({ timeout: 30000 });
-  assert.equal(await page.locator('#semnote .a-after, #aAfterA').count(), 0);
-});
-
 // ---- step 4: the controls (scope off the board, semester tabs in the bar, the sort in the column or in "פרטים") ----
 const idle = (page) => page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') === 'false', null, { timeout: 30000 });
 const order = (page, ids) =>
@@ -320,7 +303,7 @@ test('1440: the semester tabs are in the bar before the switcher and the share b
   assert.ok(await sort.isVisible());
   assert.equal(flat(await page.locator('#alts .a-sort .ctl-l').innerText()), 'לפי');
   assert.equal(await page.locator('.a-sort-d').isVisible(), false, 'not twice on a wide screen');
-  assert.equal(await page.locator('#showby').isVisible(), false, 'classic\'s slot stays empty');
+  assert.equal(await page.locator('#showby').isVisible(), false, 'the sort is not in the slot under the plan');
   const m = await page.evaluate(() => {
     const r = (s) => document.querySelector(s).getBoundingClientRect();
     return { tabs: r('#semtabs'), sw: r('#switcher'), share: r('.a-share') };
@@ -453,12 +436,12 @@ test('several left-out courses are one short line with the count and the credits
 
 test('the hours outside the wished ones: a short "פרטים" line with a "להפוך לחובה" link, not a line above the week', async (t) => {
   const page = await visit(t, 'desktop', MANY);
-  const line = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשת' });
+  const line = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשתם' });
   await line.waitFor({ state: 'attached', timeout: 60000 });
   await idle(page);
-  assert.equal(await page.locator('#week .notice', { hasText: 'מחוץ לשעות שביקשת' }).count(), 0, 'nothing above the week');
+  assert.equal(await page.locator('#week .notice', { hasText: 'מחוץ לשעות שביקשתם' }).count(), 0, 'nothing above the week');
   await page.locator('#pills .a-details > summary').click();
-  assert.match(flat(await line.innerText()), /^(כ-\d+ שעות|10 שעות או יותר) מחוץ לשעות שביקשת\. להפוך לחובה$/);
+  assert.match(flat(await line.innerText()), /^(כ-\d+ שעות|10 שעות או יותר) מחוץ לשעות שביקשתם\. להפוך לחובה$/);
   assert.equal(await line.locator('a').getAttribute('href'), '#prefs');
   assert.doesNotMatch(await line.innerText(), /אפשר להפוך את השעות לחובה/);
 });
@@ -469,16 +452,6 @@ const FEW = {
   ...DONE,
   'afeka-sched-v1': JSON.stringify({ ...STUDENT, choices: Object.fromEntries(FIXTURE_IDS.slice(0, 20).map((i) => [i, 'optional'])), constraints: { notBefore: '12:00' } })
 };
-test('classic keeps its long left-out and outside-hours sentences', async (t) => {
-  const page = await visit(t, 'desktop', FEW, '', 'classic');
-  await page.locator('#week .notice', { hasText: 'לא נכנסו לחלופה הזו' }).first().waitFor({ timeout: 60000 });
-  await idle(page);
-  // a finished search, not the one the time limit cut short
-  await page.waitForFunction(async () => !(await import('./ui-common.js')).ui.last?.partial, null, { timeout: 60000 });
-  assert.match(await page.locator('#week').innerText(), /במערכת הזו (כ-\d+ שעות שבועיות|10 שעות שבועיות או יותר) מחוץ לשעות הרצויות\. אפשר להפוך את השעות לחובה בהעדפות\./);
-  assert.match(flat(await page.locator('#week .notice', { hasText: 'לא נכנסו לחלופה הזו' }).first().innerText()), /^לא נכנסו לחלופה הזו \d+ קורסים, [\d.]+ נ״ז: .+\.$/, 'the whole sentence, as before');
-  assert.equal(await page.locator('#week .a-leftout, #week .a-which, #aLeftOut').count(), 0, 'nothing of design A');
-});
 
 // ---- step 6: the course card's status line, the toggletip and the citation behind "למה?" ----
 const card = (page, name) => page.locator('#side article.course', { has: page.locator('h3, .a-crs-name', { hasText: name }) }).first();
@@ -489,12 +462,13 @@ const coursesReady = async (page) => {
   await idle(page);
   await card(page, COURSE).locator('.a-ok').waitFor({ state: 'attached', timeout: 30000 });
 };
-// A real change of the card's course ("must": it was "maybe"), which redraws the whole tool: the card's node is replaced, then the search ends
+// A real change of the card's course (required courses now default to "must"), then the search ends.
 async function redraw(page) {
   await card(page, COURSE).evaluate((e) => (e.dataset.old = '1'));
-  await card(page, COURSE).locator('input[name^="mode-"][value="must"]').first().evaluate((e) => e.click());
+  const next = await card(page, COURSE).locator('input[name^="mode-"]:checked').first().inputValue() === 'must' ? 'optional' : 'must';
+  await card(page, COURSE).locator(`input[name^="mode-"][value="${next}"]`).first().evaluate((e) => e.click());
   await page.waitForFunction(() => !document.querySelector('#side article.course[data-old]') && document.querySelector('#side .a-crs-name'), null, { timeout: 30000 });
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('afeka-sched-v1')).choices['20816'] === 'must');
+  await page.waitForFunction((mode) => JSON.parse(localStorage.getItem('afeka-sched-v1')).choices['20816'] === mode, next);
   await idle(page);
 }
 
@@ -577,18 +551,6 @@ test('the semester select on the card sets the course\'s semester and comes back
   assert.equal(await stored(id), undefined, 'automatic again: the choice is removed');
 });
 
-test('classic keeps the card as it was: three semester buttons, tags, the full reason, the sentence on the page', async (t) => {
-  const page = await visit(t, 'desktop', DONE, '#courses', 'classic');
-  await page.locator('#side article.course').first().waitFor({ timeout: 30000 });
-  await idle(page);
-  const c = card(page, COURSE);
-  await c.locator('.tags .tag.ok', { hasText: 'במערכת' }).waitFor({ timeout: 30000 });
-  assert.equal(await c.locator('.sem-row').count(), 1);
-  assert.match(await c.locator('p.reason').innerText(), /\(קורס מקביל, תקנון 6\.2\.3\)/);
-  assert.equal(await page.locator('#side .a-tip-btn, #side .a-status, #side .a-which').count(), 0);
-  assert.match(await page.locator('#side > .hint').first().innerText(), /חובה: בכל מערכת\. אולי: רק אם משתלב טוב\. לא: לא בתכנון\./);
-});
-
 // ---- step 7: the registration list says the seat time once ----
 const STATE = /^\((פנוי|מלא|נשאר מקום אחד|נשארו \d+ מקומות)\)$/;
 test('the registration list says "המקומות נכונים ל-…" once, and each group only its state', async (t) => {
@@ -615,7 +577,7 @@ test('one listed group with a time of its own: the shared line goes, and every g
     const rows = [...document.querySelectorAll('#out .reglist li')];
     // one group of the first listed course, found by the id the row prints
     const row = rows[0], cid = row.querySelector('.hint').textContent.split(' · ')[0].trim();
-    const gid = row.querySelector('bdi').textContent.trim();
+    const gid = row.querySelector('p bdi').textContent.trim();
     const sem = ['א', 'ב', 'קיץ'].find((s) => app.sem[s]?.courses[cid]?.groups.some((g) => g.id === gid));
     const g = app.sem[sem].courses[cid].groups.find((x) => x.id === gid);
     g.fetchedAt = '2020-01-01T10:00:00Z';
@@ -633,17 +595,6 @@ test('one listed group with a time of its own: the shared line goes, and every g
   for (const s of all.filter((x) => x !== mine[0])) assert.ok(/נכון ל-/.test(s), `every other group keeps its time too: ${s}`);
 });
 
-test('classic keeps the time after every group', async (t) => {
-  const page = await visit(t, 'desktop', DONE, '', 'classic');
-  await weekReady(page);
-  await page.locator('[data-act="panel"][data-panel="reg"]').click();
-  await page.locator('#drawer .reglist').first().waitFor();
-  const all = (await page.locator('#drawer .reglist li p').allTextContents()).map((s) => flat(s));
-  assert.ok(all.length >= 2);
-  for (const s of all) assert.match(s, /\((פנוי|מלא|נשאר מקום אחד|נשארו \d+ מקומות) · נכון ל-(\d+\.\d+, )?\d\d:\d\d\)/, `each group says its time: ${s}`);
-  assert.equal([...flat(await page.locator('#drawer').innerText()).matchAll(/המקומות נכונים ל-/g)].length, 0);
-});
-
 // ---- step 8: the small ones ----
 test('the line under the name does not start with a separator', async (t) => {
   const page = await visit(t, 'desktop', DONE);
@@ -651,12 +602,9 @@ test('the line under the name does not start with a separator', async (t) => {
   const small = flat(await page.locator('#title small').textContent());
   assert.match(small, /^(שנה מלאה|סמסטר .׳) /, small);
   assert.doesNotMatch(small, /^·/);
-  const classic = await visit(t, 'desktop', DONE, '', 'classic');
-  await weekReady(classic);
-  assert.match(flat(await classic.locator('#title small').textContent()), /^· /, 'classic keeps its separator');
 });
 
-test('"מה חשוב לי": one label "לתכנן" over the scope, no "העדפות" and "תכנון" headings; classic keeps them', async (t) => {
+test('"מה חשוב לי": one label "לתכנן" over the scope, no "העדפות" and "תכנון" headings', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#prefs');
   await page.locator('#prefs input[name="scope"]').first().waitFor({ state: 'attached', timeout: 30000 });
   const heads = (await page.locator('#prefs h2, #prefs h3').allTextContents()).map(flat);
@@ -664,10 +612,6 @@ test('"מה חשוב לי": one label "לתכנן" over the scope, no "העדפ�
   assert.ok(!heads.includes('העדפות') && !heads.includes('תכנון'), `headings: ${heads}`);
   assert.equal(flat(await page.locator('#prefs legend', { hasText: 'לתכנן' }).first().innerText()), 'לתכנן');
   assert.equal(await page.locator('#prefs [aria-label="העדפות"]').count(), 1, 'the card keeps a name for assistive technology');
-  const classic = await visit(t, 'desktop', DONE, '#prefs', 'classic');
-  await classic.locator('#prefs input[name="scope"]').first().waitFor({ state: 'attached', timeout: 30000 });
-  const old = (await classic.locator('#prefs h2, #prefs h3').allTextContents()).map(flat);
-  assert.deepEqual(old.slice(0, 4), ['מה חשוב לי', 'העדפות', 'תכנון', 'מה חשוב לך?'], `classic: ${old}`);
 });
 
 test('"המצב שלי": the grade scale stays beside the input, profile help keeps its state and focus over a redraw', async (t) => {
@@ -692,10 +636,6 @@ test('"המצב שלי": the grade scale stays beside the input, profile help ke
   assert.equal(await page.locator('#meProfileHelp').isVisible(), false, 'closed by the keyboard');
   await page.evaluate(async () => (await import('./app.js')).refresh());
   assert.equal(await page.locator('#meProfileHelp').isVisible(), false, 'and a closed one stays closed');
-  const classic = await visit(t, 'desktop', DONE, '#me', 'classic');
-  const old = classic.locator('#me label.field', { hasText: 'ציון אנגלית' }).locator('.hint');
-  await old.waitFor({ timeout: 30000 });
-  assert.equal(flat(await old.innerText()), 'סולם 50–150. ריק אם לא ידוע. יש לכם כמה ציונים? בדקו מול המזכירות איזה מהם נחשב.');
 });
 
 // improve mode: the seeded schedule of edit-a.spec.mjs
@@ -727,16 +667,11 @@ test('improve mode, wide: the goal chips wrap in the column, none is clipped and
   }
 });
 
-test('improve mode: the reset of the proposals says "לבטל את כל השינויים", classic keeps its words', async (t) => {
+test('improve mode: the reset of the proposals says "לבטל את כל השינויים"', async (t) => {
   const page = await visit(t, 'desktop', IMPROVE, '#edit/changes');
   const reset = page.locator('[data-ed="restoreOriginal"]');
   await reset.waitFor({ timeout: 30000 });
   assert.equal(flat(await reset.innerText()), 'לבטל את כל השינויים');
-  const classic = await visit(t, 'desktop', IMPROVE, '#edit', 'classic');
-  await classic.locator('[data-ed="next"]').click();
-  const old = classic.locator('[data-ed="restoreOriginal"]');
-  await old.waitFor({ timeout: 30000 });
-  assert.equal(flat(await old.innerText()), 'חזרה למערכת המקורית');
 });
 
 // owner 11-24: a חברה ורוח course is taken in any year, so its list is open right after the studied years, not folded among the later lists

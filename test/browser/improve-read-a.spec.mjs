@@ -1,6 +1,6 @@
 // Improve mode in design A, the design lead's read-through of phase 2 (what it found, one test each): the loaded first screen shows the week and the one-line
 // heading, flat; a phone's sheet leaves room under its last control; the course search is rows with dividers, its field apart from the chips, "חזרה" at
-// the start; the empty card's download line is centred. Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
+// the start; the empty card's download line is centred. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DONE, XLSX, yedionXlsx, launch, visit as visitIn } from './helpers.mjs';
@@ -22,7 +22,7 @@ const EDIT = {
   ...DONE,
   'afeka-sched-v1-edit': JSON.stringify({ v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 }, registered: false, owned: [], original: BASE, baseline: BASE, movable: ['30003'], goal: { dayOff: 4 } })
 };
-const visit = (t, size, seed, hash, scheme = 'light') => visitIn(browser, t, size, seed, hash, scheme, false, false, { design: 'a' });
+const visit = (t, size, seed, hash, scheme = 'light') => visitIn(browser, t, size, seed, hash, scheme);
 const SIZES = [['1920', { width: 1920, height: 1080 }], ['1280', { width: 1280, height: 800 }], ['375', 'phone']];
 
 // the made-up yedion export of edit.spec: two courses (Tuesday and Wednesday)

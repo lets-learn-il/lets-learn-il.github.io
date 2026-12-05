@@ -1,13 +1,31 @@
 // The auto search: debounce, worker, "חפש עוד" budget.
-import { app, candidateMode, yearCourses, keepFocus, planningCls, summerPinned } from './app.js';
-import { gated, yearSearch, toast, focusWeek, $, ui, designOn } from './ui-common.js';
-import { renderView, hasAlternatives } from './ui-view.js';
+import { app, candidateMode, yearCourses, requiredCourses, keepFocus, planningCls, summerPinned } from './app.js';
+import { gated, yearSearch, toast, focusWeek, $, ui } from './ui-common.js';
+import { renderView, hasAlternatives, syncPlanIds } from './ui-view.js';
 import { altLabelText } from './ui-text.js';
 import { showWeights } from './solver-core.js';
+import { routeA } from './shell-routes.js';
 
 // ---------- search ----------
 export const MAX_MS = 12000; // "חפש עוד" doubles the time limit up to this
+let pageHidden = false, resumeRun = false;
+// A reload/navigation can leave the debounce or a module worker's fetch in flight (WebKit reports an access-control error).
+globalThis.addEventListener?.('pagehide', () => {
+  pageHidden = true;
+  resumeRun = ui.running;
+  cancelRun();
+});
+globalThis.addEventListener?.('pageshow', (e) => {
+  pageHidden = false;
+  if (e.persisted && resumeRun) scheduleRun(true);
+  else if (e.persisted && app.data && routeA(location.hash).mode === 'build') keepFocus(renderView);
+  resumeRun = false;
+});
 export function scheduleRun(again = false) {
+  if (pageHidden) {
+    resumeRun = true; // a data refresh may finish after pagehide; search when the cached page returns
+    return;
+  }
   if (!again) ui.moreMul = 1;
   clearTimeout(ui.timer);
   ui.probeWorker?.terminate();
@@ -37,9 +55,12 @@ export function cancelRun() {
   setBusy();
 }
 const candidates = () => {
-  const inSummer = summerPinned();
+  const inSummer = summerPinned(), required = new Set(requiredCourses()), statuses = planningCls().statuses;
   return Object.keys(app.data.courses)
-    .map((id) => ({ id, mode: inSummer.has(id) ? 'no' : candidateMode(id) }))
+    .map((id) => ({
+      id, mode: inSummer.has(id) ? 'no' : candidateMode(id),
+      soft: required.has(id) && !app.state.choices[id] && statuses[id]?.status !== 'retake'
+    }))
     .filter((x) => x.mode === 'must' || x.mode === 'optional');
 };
 function run() {
@@ -59,6 +80,16 @@ function run() {
             ? 'החיפוש השנתי הושלם: מוצגות החלופות הטובות ביותר שנמצאו'
             : 'החיפוש הושלם: נבדקו כל האפשרויות'
       );
+    if (location.hash === '#learn') {
+      syncPlanIds();
+      setBusy();
+      // Learn reads matchMedia at module load; keep non-browser consumers of this module DOM-free.
+      return import('./ui-learn.js').then(({ renderLearn }) => {
+        if (my !== ui.gen || location.hash !== '#learn') return;
+        renderLearn();
+        ui.onShown?.();
+      });
+    }
     const hadMore = document.activeElement?.dataset?.k === 'searchMore';
     keepFocus(renderView);
     // the search finished: the button is gone
@@ -83,13 +114,13 @@ function run() {
     if (my !== ui.gen) return;
     ui.last = { ...e.data, ms };
     ui.cur = 0;
-    done();
+    return done();
   };
   ui.worker.onerror = (e) => {
     if (my !== ui.gen) return;
     ui.runError = e.message || 'שגיאה לא ידועה';
     ui.last = null;
-    done();
+    return done();
   }; // the old plan no longer matches the settings
   ui.worker.postMessage(searchMessage(courses, app.state.constraints, ms));
 }
@@ -106,6 +137,7 @@ function searchMessage(courses, constraints, ms) {
         dataB: app.sem['ב'],
         state: { ...state, choices: { ...state.choices, ...Object.fromEntries([...summerPinned()].map((id) => [id, 'no'])) } },
         yearList: new Set(yearCourses()),
+        requiredList: new Set(requiredCourses()),
         pins: state.pins,
         constraints,
         weights,
@@ -118,6 +150,7 @@ function searchMessage(courses, constraints, ms) {
 // One more search at the cap + 1 (a year: per semester), for capLine in ui-view. The saved cap and the plan on the screen stay.
 // Any new search drops it (scheduleRun).
 export function probeCap() {
+  if (pageHidden) return;
   const { constraints } = app.state,
     cap = constraints.maxCredits + 1,
     ms = yearSearch() ? 3000 : 1500,
@@ -160,7 +193,7 @@ export function setBusy() {
   $('board').classList.toggle('is-busy', ui.running);
   $('board').setAttribute('aria-busy', String(ui.running));
   $('busy').hidden = $('coursesBusy').hidden = !ui.running; // step 2 has no board: its own indicator
-  // A: until the first search has an alternative to show, the switcher says it is computing, and says none again when a pending search is cancelled
+  // until the first search has an alternative to show, the switcher says it is computing, and says none again when a pending search is cancelled
   // (gating clears `running` after the board was drawn); renderView writes the label once results are in
-  if (designOn() && !hasAlternatives()) $('altLabel').textContent = altLabelText({ nAlt: 0, cur: 0, split: false, running: ui.running });
+  if (!hasAlternatives()) $('altLabel').textContent = altLabelText({ nAlt: 0, cur: 0, split: false, running: ui.running });
 }

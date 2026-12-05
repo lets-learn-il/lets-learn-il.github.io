@@ -310,8 +310,9 @@ function busyBlock(b, from) {
 
 // A lesson's old place: a dashed box, a plain div. The visible label is hidden from screen readers, which get the phrase with the hours.
 function ghostBlock(b, from) {
-  return `<div class="off ghost" style="--s:${toMin(b.start) - from * 60};--d:${toMin(b.end) - toMin(b.start)}"><span class="off-l" aria-hidden="true">היה כאן</span>
-    <span class="sr">היה כאן: ${esc(b.start)}–${esc(b.end)}</span></div>`;
+  const label = esc(b.label ?? 'היה כאן');
+  return `<div class="off ghost${b.cmp ? ' cmp' : ''}" style="--s:${toMin(b.start) - from * 60};--d:${toMin(b.end) - toMin(b.start)}">
+    <span class="off-l" aria-hidden="true">${label}</span><span class="sr">${label}: ${esc(b.start)}–${esc(b.end)}</span></div>`;
 }
 
 // Lessons that share time within one day: each gets a lane (l of n) among the ones it overlaps (directly or through a chain of overlaps); a lesson that

@@ -9,13 +9,6 @@ export const SITE = process.env.SITE_URL;
 export const launch = () =>
   playwright[process.env.BROWSER || 'webkit'].launch(process.env.BROWSER === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : undefined);
 export const SIZES = { phone: { width: 375, height: 812 }, desktop: { width: 1280, height: 800 } };
-// The design under test: 'a' (the A frame, the site's default since the flip) or 'classic'. visit() takes it as an explicit option; DESIGN in
-// the environment is only the default for a local rerun (DESIGN=classic runs the old layout), so a spec that needs one design passes { design }
-// and tests what it says even where CI sets only BROWSER.
-export const DESIGN = process.env.DESIGN || 'a';
-export const DESIGN_KEY = 'afeka-sched-v1-design';
-// the hash that shows the friends: the preferences page holds them in classic, A has a tool of its own
-export const friendsHash = (design = DESIGN) => (design === 'a' ? '#friends' : '#prefs');
 export const PASSED = [
   '10016',
   '30003',
@@ -73,14 +66,12 @@ export function gradeSheetPdf(lines) {
 // A new browser context (empty storage) at this size; `seed` is written into localStorage once, before the site's first script. print() is counted, not shown.
 // `size` is 'phone' or 'desktop', or a { width, height } of its own. `scheme` is the device's colour scheme (the site follows it). The outside-request and script-error checks run when the test ends.
 // The first-visit tour is marked seen, so it never stands between a test and the page; `withTour` leaves it unseen (tour.spec.mjs, and the axe run with its popover open).
-export const TOUR_SEEN = { 'afeka-sched-v1-tour': 'intro,plans,shell' }; // shell: design A's "what's new" (classic never reads it)
+export const TOUR_SEEN = { 'afeka-sched-v1-tour': 'intro,plans,shell' }; // shell: the "what's new" tour
 // The first-entry mode choice is answered ('build'), so the fresh-visit specs go from the terms straight to the track question; `withModeChoice` leaves it open (edit-shell.spec.mjs).
 export const MODE_BUILD = { 'afeka-sched-v1-mode': 'build' };
-// The last parameter, opts: { design: 'a' | 'classic' } (see DESIGN above).
-export async function visit(browser, t, size, seed = null, hash = '', scheme = 'light', withTour = false, withModeChoice = false, opts = {}) {
+export async function visit(browser, t, size, seed = null, hash = '', scheme = 'light', withTour = false, withModeChoice = false) {
   const viewport = typeof size === 'string' ? SIZES[size] : size,
-    phone = viewport.width < 600,
-    design = opts.design ?? DESIGN;
+    phone = viewport.width < 600;
   const context = await browser.newContext({
     viewport,
     isMobile: phone,
@@ -98,7 +89,7 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(
-    ({ items, tourSeen, mode, design }) => {
+    ({ items, tourSeen, mode }) => {
       navigator.clipboard.writeText = () => Promise.reject(new Error('no clipboard')); // the copy button then shows its text dialog
       window.__prints = 0;
       window.print = () => {
@@ -106,10 +97,10 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
       };
       if (!sessionStorage.getItem('__seeded')) {
         sessionStorage.setItem('__seeded', '1');
-        for (const [k, v] of Object.entries({ ...tourSeen, ...mode, ...design, ...items })) localStorage.setItem(k, v);
+        for (const [k, v] of Object.entries({ ...tourSeen, ...mode, ...items })) localStorage.setItem(k, v);
       }
     },
-    { items: seed, tourSeen: withTour ? null : TOUR_SEEN, mode: withModeChoice ? null : MODE_BUILD, design: design ? { [DESIGN_KEY]: design } : null }
+    { items: seed, tourSeen: withTour ? null : TOUR_SEEN, mode: withModeChoice ? null : MODE_BUILD }
   );
   t.after(async () => {
     await context.close();
@@ -120,8 +111,7 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
   return page;
 }
 
-export const onA = (page) => page.evaluate(() => document.documentElement.dataset.design === 'a');
-// Design A's first-run card (phase 3), as a visitor goes through it: the terms, the track (when there is a choice) and the year on step 1, then "המשך" on every
+// The first-run card (phase 3), as a visitor goes through it: the terms, the track (when there is a choice) and the year on step 1, then "המשך" on every
 // step until the card is gone. { program, year } are the choices; stopAfterStart leaves the pass at the step that follows step 1.
 export async function passFirstRun(page, { program = 30, year = 2, stopAfterStart = false } = {}) {
   await page.locator('[data-k="frTerms"]').waitFor({ state: 'visible', timeout: 30000 });
@@ -140,51 +130,37 @@ export async function passFirstRun(page, { program = 30, year = 2, stopAfterStar
 // the dock buttons of the A frame (ui-shell.js): the wishes tool is the old "prefs" step
 const DOCK = { me: 'me', courses: 'courses', prefs: 'wishes', friends: 'friends' };
 // Goes to a step the way a student does. view: 'me' | 'courses' | 'prefs' | 'friends' | 'plan'.
-// Classic clicks the step bar ('friends' lives on the prefs step there); A taps the dock button, and 'plan' closes the open tool.
+// The dock button, and 'plan' closes the open tool.
 export async function openStep(page, view) {
-  if (await onA(page)) {
-    if (view === 'plan') await page.evaluate(() => (location.hash = ''));
-    else await page.locator(`.dock [data-tool="${DOCK[view]}"]`).click();
-    return;
-  }
-  await page.locator(`nav.steps a[data-view="${view === 'friends' ? 'prefs' : view}"]`).click();
+  if (view === 'plan') await page.evaluate(() => (location.hash = ''));
+  else await page.locator(`.dock [data-tool="${DOCK[view]}"]`).click();
 }
-// The friends, by address (classic: the prefs page; A: the friends tool).
+// The friends tool, by address.
 export async function openFriends(page) {
-  await page.goto(SITE + friendsHash((await onA(page)) ? 'a' : ''));
+  await page.goto(SITE + '#friends');
 }
-// "סיכום ליועץ" and "רשימה להרשמה": classic opens a drawer from the header; A has one take-out tool (#out) that holds both, opened by its address.
+// "סיכום ליועץ" and "רשימה להרשמה": the take-out tool (#out) holds both, opened by its address.
 export async function openAdvisor(page) {
-  if (await onA(page)) {
-    await page.evaluate(() => (location.hash = '#out'));
-    await page.locator('#out .advisor-sum').waitFor();
-  } else await page.locator('#advisorBtn').click();
+  await page.evaluate(() => (location.hash = '#out'));
+  await page.locator('#out .advisor-sum').waitFor();
 }
 export async function openRegistration(page) {
-  if (await onA(page)) {
-    await page.evaluate(() => (location.hash = '#out'));
-    await page.locator('#out [data-act="copyReg"]').waitFor();
-  } else await page.locator('[data-act="panel"][data-panel="reg"]').click();
+  await page.evaluate(() => (location.hash = '#out'));
+  await page.locator('#out [data-act="copyReg"]').waitFor();
 }
-// where the opened summary or list is
-export const takeOutRoot = async (page) => ((await onA(page)) ? '#out' : '#drawer[open]');
-// The progress map: classic has a button in the header; A has it in the ☰ menu (the map opens over the menu).
+// The progress map: in the ☰ menu (the map opens over the menu).
 export async function openMap(page) {
-  if (await onA(page)) {
-    await page.locator('.menu-btn').click();
-    await page.locator('#drawer [data-act="openMap"]').click();
-  } else await page.locator('[data-act="openMap"]').click();
+  await page.locator('.menu-btn').click();
+  await page.locator('#drawer [data-act="openMap"]').click();
 }
 
-// Design A, a phone: the edit page's tool is a sheet over the week. These put the week in view, or the tool, whichever the next step needs; the lesson
-// buttons cannot be pressed under the sheet, nor the controls over a closed one. Classic and a wide screen: nothing to do.
+// A phone: the edit page's tool is a sheet over the week. These put the week in view, or the tool, whichever the next step needs; the lesson
+// buttons cannot be pressed under the sheet, nor the controls over a closed one. A wide screen: nothing to do.
 export async function editWeekView(page) {
-  if (!(await onA(page))) return;
   const x = page.locator('.edit-sheet-x');
   if (await x.isVisible()) await x.click();
 }
 export async function editToolView(page) {
-  if (!(await onA(page))) return;
   const stage = page.locator('.edit-stage[data-sheet="closed"]');
   if (await stage.count()) await page.locator('.dock [data-tool="changes"]').click();
 }

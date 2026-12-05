@@ -193,6 +193,38 @@ test('small cases: a shuffled course and group order gives the same set of timet
   }
   assert.ok(compared >= 10, `${compared} seeds with more than one plan`);
 });
+test('checkYear: required lists reach the solver and an empty diagnosed year is a failure', () => {
+  const dataA = mini(), dataB = { ...mini(), semester: 'ב' };
+  const seen = [];
+  const errors = checkYear('mini', dataA, dataB, {
+    solveYear: (args) => {
+      seen.push(args.requiredList);
+      return { results: [], partial: false, diagnosis: ['a made-up reason'] };
+    }
+  });
+  assert.ok(seen.length > 0);
+  for (const required of seen) assert.deepEqual([...required].sort(), ['A', 'B', 'C', 'N', 'P', 'Q', 'Q0', 'X'].sort());
+  assert.equal(errors.length, seen.length);
+  assert.ok(errors.every((e) => /no year plan.*required/.test(e)));
+});
+
+test('checkYear: a full A-only hard retake is impossible independently of required defaults', () => {
+  const dataA = mini();
+  dataA.startYear = dataA.year;
+  for (const g of dataA.courses.A.groups) g.full = true;
+  const dataB = structuredClone(dataA);
+  dataB.semester = 'ב';
+  dataB.courses.A.offered = false;
+  dataB.courses.A.groups = [];
+  const s = scenarios(dataA).find((s) => s.name === 'S3:A');
+  assert.ok(s, 'S3 makes A a retake');
+  const args = { dataA, dataB, ...s, constraints: DEFAULT.constraints, timeLimitMs: Infinity };
+  assert.equal(searchYear(args).results.length, 0);
+  assert.ok(searchYear({ ...args, constraints: { ...DEFAULT.constraints, includeFull: true } }).results.length);
+  assert.ok(searchYear({ ...args, state: { ...s.state, failed: {} } }).results.length);
+  assert.deepEqual(checkYear('full-retake', dataA, dataB), []);
+});
+
 test('the CLI runs the state suites (J2, J6, J7, J9-J12) and the small cases; the year checks reach S3', () => {
   for (const f of ['share', 'app', 'program-switch', 'ui-search', 'xss', 'grade-import', 'advisor', 'solver-props', 'check-real'])
     assert.ok(SUITES.includes(`test/${f}.test.mjs`), f);

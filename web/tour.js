@@ -21,27 +21,7 @@ export function markTour(part) {
 }
 
 // The stops: a selector (the first visible match is used) and the text, which Driver.js writes with innerHTML, so plain text only (tour.test.mjs).
-export const TOUR_INTRO = [
-  { sel: 'nav.steps', text: 'ארבעה שלבים, מימין לשמאל. אפשר לחזור לכל שלב בכל רגע.' },
-  { sel: '.steps a[data-view="me"]', text: 'המצב שלי: מסלול, שנה ומה כבר עברת. אפשר לייבא את גליון הציונים.' },
-  {
-    sel: '.steps a[data-view="me"]',
-    text: 'משנה ב׳ ומעלה, קורסי החובה של שנים קודמות מסומנים מראש כ״עברתי״. מסמנים מה לא עברת.',
-  },
-  { sel: '.steps a[data-view="courses"]', text: 'קורסים: מה ללמוד בסמסטר. מוצגים רק קורסים שפתוחים לך.' },
-  { sel: '.steps a[data-view="prefs"]', text: 'מה חשוב לי: יום פנוי, בלי חלונות, עם חברים, שעות התחלה וסיום.' },
-  { sel: '.steps a[data-view="plan"]', text: 'מערכות: עד 10 חלופות בלי התנגשויות. עוברים ביניהן בחיצים.' },
-  { sel: '.actions', text: 'מכאן: רשימה להרשמה, סיכום לפגישה עם היועץ, ושיתוף עם חברים.' },
-  { sel: '#tourBtn', text: 'אפשר לראות את הסיור שוב מכאן. זה כלי עזר לתכנון, ההרשמה עצמה באפקה-נט.' },
-];
-export const TOUR_PLANS = [
-  { sel: '#switcher', text: 'כל חלופה היא מערכת שלמה בלי התנגשויות. החיצים עוברים ביניהן.' },
-  { sel: '#week .blk', text: 'לחיצה על קבוצה מראה מרצה, מקומות פנויים ומתי זה נבדק.' },
-  { sel: '#advisorBtn', text: 'סיכום מסודר לפגישה עם היועץ: להדפסה או לשליחה.' },
-  { sel: '[data-act="panel"][data-panel="reg"]', text: 'רשימת הקבוצות להרשמה, וייצוא ליומן.' },
-];
-
-// Design A: the tabs, the tools in the dock, the menu. The board is always on screen, so its part is the second one.
+// The tabs, the tools in the dock, the menu. The board is always on screen, so its part is the second one.
 export const TOUR_INTRO_A = [
   { sel: '.a-top .modes', text: 'שני מצבים: לבנות מערכת חדשה, או לשפר מערכת שכבר יש לך.' },
   { sel: '.dock', text: 'הכלים נמצאים כאן. כל כלי נפתח ליד הלוח, ואפשר לעבור ביניהם בכל רגע.' },
@@ -52,7 +32,7 @@ export const TOUR_INTRO_A = [
   { sel: '.dock [data-tool="out"]', text: 'להוציא: רשימה להרשמה, סיכום לפגישה עם היועץ, ושיתוף וגיבוי.' },
   { sel: '.menu-btn', text: 'בתפריט: סיור, שאלות נפוצות, מפה, תנאי שימוש ומידע. זה כלי עזר לתכנון, ההרשמה עצמה באפקה-נט.' }
 ];
-// Design A, once, for a visitor who saw the old tour (or the new intro already): what changed, in three stops. Part `shell`.
+// Once, for a visitor who saw the old tour (or the new intro already): what changed, in three stops. Part `shell`.
 export const TOUR_NEW_A = [
   { sel: '.a-top .modes', text: 'חדש: הלוח תמיד על המסך. שתי הלשוניות למעלה: מערכת חדשה, או שיפור של מערכת שכבר יש לך.' },
   { sel: '.dock', text: 'חדש: הכלים כאן, וכל כלי נפתח ליד הלוח. המצב שלי, הקורסים וההעדפות נשארו כמו שהיו.' },
@@ -72,7 +52,6 @@ let afterTour = () => {};
 export const onTourEnd = (fn) => {
   afterTour = fn;
 };
-const onA = () => document.documentElement.dataset.design === 'a';
 
 // Runs a part (also the replay). A stop whose element is missing or hidden is skipped, so "1 מתוך N" counts the stops that are shown.
 // Not over an open dialog, not on the print page, not while another tour runs. Returns whether a tour started.
@@ -82,12 +61,10 @@ export async function startTour(part, home, still) {
   if (running || document.querySelector('dialog[open]') || document.documentElement.classList.contains('print-summary'))
     return false;
   running = true;
-  document.body.classList.add('touring'); // style.css: the plan buttons show on every step while a stop points at them
   const origin = document.activeElement;
   let keys;
   const end = () => {
     running = false;
-    document.body.classList.remove('touring');
     removeEventListener('keydown', keys, true);
   };
   try {
@@ -96,8 +73,7 @@ export async function startTour(part, home, still) {
       end(); // a dialog opened, or the board was covered, while the module loaded: not over it, and asked again when it closes
       return false;
     }
-    const A = onA();
-    const steps = (part === 'shell' ? TOUR_NEW_A : part === 'plans' ? (A ? TOUR_PLANS_A : TOUR_PLANS) : A ? TOUR_INTRO_A : TOUR_INTRO)
+    const steps = (part === 'shell' ? TOUR_NEW_A : part === 'plans' ? TOUR_PLANS_A : TOUR_INTRO_A)
       .map((s) => ({ element: find(s.sel), popover: { description: s.text, align: 'center' } }))
       .filter((s) => s.element);
     if (!steps.length) {
@@ -157,7 +133,7 @@ export async function startTour(part, home, still) {
     addEventListener('keydown', keys, true);
     tour.drive();
     markTour(part); // only once the tour is on screen: a failed start is asked again next time
-    if (part === 'intro' && A) markTour('shell'); // the full intro already says what the short one would
+    if (part === 'intro') markTour('shell'); // the full intro already says what the short one would
     return true;
   } catch {
     end();
@@ -166,18 +142,11 @@ export async function startTour(part, home, still) {
 }
 export const tourOnce = (part, home, still) => (tourSeen(part) ? false : startTour(part, home, still));
 
-// The intro waits for the gate to be done (ACT.acceptTerms asks, ui-plan.js renderAll answers when the step bar is on screen).
-let introDue = false;
-export const dueIntro = () => {
-  introDue = true;
-};
-// still to be shown after the gate; design A also offers it to a returning visitor who saw neither part, and holds the plans part back until it is
-// done (ui-plan.js). Classic: only a first visit's gate asks for it.
-// design A: someone who saw the intro (the old one too) and not yet "what's new"; the plans part waits for it
-export const shellPending = () => onA() && tourSeen('intro') && !tourSeen('shell');
-export const introPending = () => !tourSeen('intro') && (introDue || onA());
+// The intro waits for the gate to be done (ui-plan.js renderAll asks), also for a returning visitor who saw neither part; the plans part waits for it.
+// Someone who saw the intro (the old one too) and not yet "what's new": the plans part waits for that too.
+export const shellPending = () => tourSeen('intro') && !tourSeen('shell');
+export const introPending = () => !tourSeen('intro');
 export async function tourCheck(ready, home) {
-  if (!ready || !(introDue || onA())) return;
-  // refused (a dialog is open): still due at the next render
-  if (tourSeen('intro') || await startTour('intro', home)) introDue = false;
+  if (!ready || tourSeen('intro')) return;
+  await startTour('intro', home); // refused (a dialog is open): asked again at the next render
 }
