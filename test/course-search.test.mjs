@@ -161,7 +161,7 @@ test('the search view: a labelled search field, the chips, a polite count and no
   assert.equal(input.getAttribute('type'), 'search');
   assert.equal(input.getAttribute('placeholder'), 'קוד, שם או מרצה');
   assert.equal(root.querySelector('label[for="csText"]').text, 'חיפוש קורס');
-  assert.deepEqual(root.querySelectorAll('.cs-chips select').map((s) => s.getAttribute('data-ed-s')), ['day', 'hour', 'sem', 'program']);
+  assert.deepEqual(root.querySelectorAll('.cs-chips select').map((s) => s.getAttribute('data-ed-s')), ['kind', 'day', 'hour', 'sem', 'program']);
   const count = root.querySelector('#csCount');
   assert.equal(count.getAttribute('aria-live'), 'polite');
   assert.equal(count.text, NO_QUERY);
@@ -195,7 +195,7 @@ test('each course: a heading, its code and credits, options with their tag and t
   assert.match(full.querySelector('.tag.bad').text, /^מלא$/);
   const none = view({}, { list: [row({ options: [] })], more: false });
   assert.match(none.querySelector('.cs-course').text, /אין קבוצה פתוחה/);
-  assert.equal(none.querySelectorAll('button').length, 2 /* only the view's back and "סיור" buttons */);
+  assert.equal(none.querySelectorAll('.cs-course button').length, 0);
 });
 
 test('a conditional course says what it needs and its "הוספה" carries both; a closed or read-only row has no button, only its reason', () => {
