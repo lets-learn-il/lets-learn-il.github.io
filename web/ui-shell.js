@@ -7,6 +7,7 @@ import { icon } from './ui-grid.js';
 import { go } from './ui-view.js';
 import { renderOut } from './ui-drawer.js';
 import { goChanges } from './ui-edit.js';
+import { peekEdit } from './edit-state.js';
 import { renderMe } from './ui-me.js';
 import { dropAdvisorPdf } from './ui-advisor-pdf.js';
 import { $, ui, gated, termsOk, needsProgram, firstRunOn } from './ui-common.js';
@@ -290,7 +291,11 @@ export function applyShell() {
     // only the screen shown is pressed: with the record open it is the record's button, not the step's under it
     const pressed = improve && (tool === 'mine' || tool === 'changes') ? tool === step && !ui.overlay && (w || ui.editSheet !== false) : tool === panel;
     b.setAttribute('aria-pressed', String(pressed));
-    const off = broken || (lock && tool !== 'me') || (improve && tool === 'me' && (!app.state || locked()));
+    const off =
+      broken ||
+      (lock && tool !== 'me') ||
+      (improve && tool === 'me' && (!app.state || locked())) ||
+      (improve && tool === 'changes' && !peekEdit().baseline.length);
     off ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');
   }
   document.querySelector('.edit-stage')?.setAttribute('data-sheet', ui.editSheet === false ? 'closed' : 'open');

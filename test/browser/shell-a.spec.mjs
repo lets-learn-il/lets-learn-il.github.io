@@ -688,9 +688,99 @@ test('768px, a tool open: the sheet sits above the centred dock and does not ove
   assert.ok(m.panel.bottom <= m.dock.top + 0.5, JSON.stringify(m)); // no overlap, whichever engine rounds how
   assert.ok(Math.abs(m.dock.height - 64) <= 0.5, `the dock is exactly --a-dock tall: ${m.dock.height}`);
 });
-test('768px: the dock is centred and at most 560px wide', async (t) => {
+// 12-05 batch B: the tablet dock spans the window width while its visible tabs stay centred within 560px.
+test('768px: the dock spans the window width and its tabs are centred within 560px', async (t) => {
   const page = await visit(t, { width: 768, height: 1024 }, DONE);
   await page.locator('.dock').waitFor({ state: 'visible' });
-  const d = await page.evaluate(() => document.querySelector('.dock').getBoundingClientRect());
-  assert.ok(d.width <= 560 + 1 && Math.abs(d.left - (768 - d.right)) <= 1, JSON.stringify(d));
+  const m = await page.evaluate(() => {
+    const cw = document.documentElement.clientWidth;
+    const dock = document.querySelector('.dock').getBoundingClientRect().toJSON();
+    const rects = [...document.querySelectorAll('.dock .dk:not([hidden])')].map((b) => b.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left)), right = Math.max(...rects.map((r) => r.right));
+    return { cw, dock, tabs: { count: rects.length, left, right, width: right - left } };
+  });
+  assert.ok(m.tabs.count > 0, JSON.stringify(m));
+  assert.ok(Math.abs(m.dock.left) <= 1 && Math.abs(m.dock.right - m.cw) <= 1 && Math.abs(m.dock.width - m.cw) <= 1, JSON.stringify(m));
+  assert.ok(m.tabs.width <= 560 + 1 && Math.abs(m.tabs.left - (m.cw - m.tabs.right)) <= 1, JSON.stringify(m));
+});
+
+// V2.1 Task 3: board frames stay inset; shared Edit-page chrome keeps its existing radius.
+test('desktop frames: the tool column and the alternatives are 12px-round cards with a gutter', async (t) => {
+  const page = await visit(t, { width: 1280, height: 800 }, DONE, '#courses');
+  await weekReady(page);
+  await page.locator('#panel #courses').waitFor({ state: 'visible' });
+  await page.locator('#alts .rail-n').first().waitFor({ state: 'visible' });
+  await page.evaluate(() => document.fonts.ready);
+  const m = await page.evaluate(() => {
+    const dock = document.querySelector('.dock'), panel = document.querySelector('.a-panel'), alts = document.querySelector('.a-alts');
+    const ds = getComputedStyle(dock), ps = getComputedStyle(panel), as = getComputedStyle(alts);
+    return {
+      dockRadii: [ds.borderTopLeftRadius, ds.borderTopRightRadius],
+      panelRadii: [ps.borderBottomLeftRadius, ps.borderBottomRightRadius],
+      altsRadii: [as.borderTopLeftRadius, as.borderTopRightRadius, as.borderBottomLeftRadius, as.borderBottomRightRadius],
+      shadows: [ds.boxShadow, ps.boxShadow],
+      gap: panel.getBoundingClientRect().left - document.getElementById('board').getBoundingClientRect().right,
+      topGap: dock.getBoundingClientRect().top - document.getElementById('aStrip').getBoundingClientRect().bottom,
+      dockHeight: dock.getBoundingClientRect().height
+    };
+  });
+  assert.deepEqual(m.dockRadii, ['12px', '12px']);
+  assert.deepEqual(m.panelRadii, ['12px', '12px']);
+  assert.deepEqual(m.altsRadii, ['12px', '12px', '12px', '12px']);
+  assert.deepEqual(m.shadows, ['none', 'none']);
+  assert.ok(m.gap >= 12, `the tool and board have a gutter: ${m.gap}`);
+  assert.equal(m.topGap, 12, 'the dock starts 12px below the strip');
+  assert.equal(m.dockHeight, 52, 'the dock includes both borders in its 52px height');
+});
+
+test('desktop frames: a short window keeps the panel inside with its gutter', async (t) => {
+  const page = await visit(t, { width: 1280, height: 600 }, DONE, '#out');
+  await weekReady(page);
+  await page.locator('#panel #out').waitFor({ state: 'visible' });
+  await page.locator('#alts .rail-n').first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true');
+  await page.evaluate(() => document.fonts.ready);
+  const m = await page.evaluate(() => {
+    const panel = document.querySelector('.a-panel'), pb = document.getElementById('aPb');
+    pb.scrollTop = pb.scrollHeight;
+    const last = [...document.getElementById('out').children].filter((e) => e.checkVisibility()).at(-1);
+    return {
+      panel: panel.getBoundingClientRect(), rail: document.getElementById('alts').getBoundingClientRect(),
+      scroller: pb.getBoundingClientRect(), last: last.getBoundingClientRect(),
+      scrollTop: pb.scrollTop, height: innerHeight
+    };
+  });
+  assert.ok(m.panel.bottom <= m.height - 11, `panel ends with its gutter: ${m.panel.bottom}`);
+  assert.ok(m.rail.bottom <= m.height - 11, `rail ends with its gutter: ${m.rail.bottom}`);
+  assert.ok(m.scrollTop > 0, 'the panel content actually scrolls');
+  assert.ok(m.last.top >= m.scroller.top && m.last.bottom <= Math.min(m.scroller.bottom, m.height - 11),
+    `the last item is fully inside the scroller and window: ${JSON.stringify(m)}`);
+});
+
+test('desktop frames: 1080px wide, no page scroll sideways', async (t) => {
+  const page = await visit(t, { width: 1080, height: 800 }, DONE, '#courses');
+  await weekReady(page);
+  await page.locator('#panel #courses').waitFor({ state: 'visible' });
+  await page.locator('#alts [data-k="alts-fold"]').click();
+  await page.locator('#alts .alt-card').first().waitFor({ state: 'visible' });
+  const m = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
+    panelWidth: document.querySelector('.a-panel').getBoundingClientRect().width,
+    weekWidth: document.getElementById('week').getBoundingClientRect().width,
+    alts: document.querySelector('.a-alts').getBoundingClientRect(), altsCss: (({position, top, bottom, height, maxHeight}) => ({position, top, bottom, height, maxHeight}))(getComputedStyle(document.querySelector('.a-alts'))), altsClass: document.querySelector('.a-alts').className
+  }));
+  assert.ok(m.scrollWidth <= m.width, `no horizontal page scroll: ${JSON.stringify(m)}`);
+  // owner 12-05: thin 6px gutter and a 336px tool column at 1080-1279
+  assert.ok(Math.abs(m.panelWidth - 336) <= 1, `the tool column is 336px: ${m.panelWidth}`);
+  assert.ok(m.weekWidth >= 574, `#week width at 1080x800 is >= 574: ${m.weekWidth}`);
+  assert.equal(m.alts.width, 240, 'the open alternatives column is 240px');
+  assert.equal(m.alts.left, 6, 'the overlay has an inline-end gutter in RTL');
+  assert.equal(m.alts.bottom, 794, `the overlay has a bottom gutter: ${JSON.stringify(m)}`);
+});
+
+test('desktop frames: the edit page keeps its layout', async (t) => {
+  const page = await visit(t, { width: 1280, height: 800 }, DONE, '#edit');
+  await page.locator('#edit').waitFor({ state: 'visible' });
+  // Read before the frame CSS change: the desktop Edit dock already has border-radius:12px.
+  assert.equal(await page.locator('.dock').evaluate((e) => getComputedStyle(e).borderTopLeftRadius), '12px');
 });

@@ -271,6 +271,7 @@ input[type="time"]:focus-within { outline:2px solid var(--primary); outline-offs
 .btn.ghost { background:transparent; border-color:transparent; }
 .btn.ghost:hover { background:var(--surface-2); }
 .btn:disabled { opacity:.45; cursor:not-allowed; }
+:root:root[data-theme="dark"] .btn.primary:disabled { opacity:1; background:var(--surface-2); border-color:var(--border-strong); color:var(--text-3); }
 .btn[aria-disabled="true"] { opacity:.6; cursor:progress; } /* not disabled: that would throw keyboard focus away */
 .btn:active:not(:disabled) { background:var(--border); }
 .btn.primary:active:not(:disabled) { background:var(--primary-press); border-color:var(--primary-press); }
@@ -741,25 +742,27 @@ details[open] > summary::after { transform:rotate(-135deg); }
   gap:8px;
   margin-top:10px;
 }
-.daysel { display:none; gap:5px; margin-bottom:10px; }
+.daysel { display:none; gap:3px; margin-bottom:10px; }
 .daysel button {
   flex:1;
+  min-width:0;
   display:flex;
+  flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:4px;
-  min-height:var(--tap);
-  padding:0 2px;
+  gap:0;
+  min-height:max(44px, var(--tap));
+  padding:2px;
   border:1px solid var(--border);
   border-radius:999px;
   background:var(--surface);
   font-weight:500;
   cursor:pointer;
-  line-height:1.2;
+  line-height:1.15;
   transition:background-color var(--dur-1) ease, color var(--dur-1) ease;
 }
 .daysel button[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:var(--on-primary); }
-.daysel .free { font-size:var(--fs-xs); font-weight:400; }
+.daysel .free { font-size:10px; font-weight:400; line-height:1.1; }
 
 .wk { display:grid; grid-template-columns:48px repeat(var(--cols), minmax(0, 1fr)); }
 .wk-head { display:contents; }
@@ -1215,17 +1218,17 @@ button, summary, label, a { touch-action:manipulation; -webkit-tap-highlight-col
   .wk { grid-template-columns:48px minmax(0, 1fr); }
   .wk-head, .day:not(.on) { display:none; }
   .day.on { border-inline-end:1px solid var(--border); }
-  /* semester tabs and day selector stay reachable under the top bar */
-  #semtabs:not(:empty), #daysel {
+  /* day selector stays reachable under the top bar; semester tabs scroll with the board so they never overlap the summary disclosure */
+  #daysel {
     position:sticky;
+    top:calc(var(--bar-h) + var(--nav-h));
     z-index:4;
     padding:4px 0;
+    margin-bottom:8px;
     background:var(--surface);
   }
-  #semtabs:not(:empty) { top:var(--bar-h); }
+  #semtabs:not(:empty) { padding:4px 0; }
   #semtabs .seg { max-width:none; margin:0; }
-  .board:has(#semtabs:not(:empty)) { --nav-h:calc(var(--tap) + 8px); }
-  #daysel { top:calc(var(--bar-h) + var(--nav-h)); margin-bottom:8px; }
   /* summary pills: one swipeable row instead of a 290px wall */
   .board-top { margin-bottom:8px; min-height:0; align-items:center; }
   .pills {
@@ -2290,21 +2293,21 @@ body.gated .tour-btn { display:none; }
   --hover-veil:rgba(255,255,255,.06);
   --scrim:rgba(0,0,0,.6);
   --c0-bg:#132440;
-  --c0-fg:#5C8FE3;
+  --c0-fg:#93BCFF;
   --c1-bg:#36162B;
-  --c1-fg:#DC669F;
+  --c1-fg:#FFA1CA;
   --c2-bg:#0B2A25;
-  --c2-fg:#43A482;
+  --c2-fg:#62E2AD;
   --c3-bg:#352711;
-  --c3-fg:#CF8A23;
+  --c3-fg:#F5C46E;
   --c4-bg:#231B3F;
-  --c4-fg:#9E76E0;
+  --c4-fg:#BCA6FF;
   --c5-bg:#0B2A36;
-  --c5-fg:#359FBB;
+  --c5-fg:#66D6E8;
   --c6-bg:#371919;
-  --c6-fg:#DE6F64;
+  --c6-fg:#FFA49C;
   --c7-bg:#1D2B13;
-  --c7-fg:#78A238;
+  --c7-fg:#B4DC72;
 }
 
 /* ---- the frame (Task 2): top bar, status strip, stage with the board, the tool panel and the dock.
@@ -2616,6 +2619,27 @@ body.gated .tour-btn { display:none; }
     height:calc(100dvh - var(--a-head) - var(--a-dock-h));
     border-radius:0; box-shadow:none; border-inline-end:1px solid var(--border);
   }
+  /* Board-only inset frames: the shared Edit and Learn stage and first run keep their layout. */
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-stage {
+    --a-gut:12px;
+    padding-block:var(--a-gut);
+    padding-inline:max(var(--a-gut), calc((100% - var(--frame)) / 2));
+    column-gap:var(--a-gut); row-gap:0;
+  }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .dock {
+    top:calc(var(--a-head) + var(--a-gut)); height:var(--a-dock-h);
+    border:1px solid var(--border); border-radius:12px 12px 0 0; background:var(--surface); box-shadow:none;
+  }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .dk { min-height:calc(var(--a-dock-h) - 2px); }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-panel {
+    top:calc(var(--a-head) + var(--a-dock-h) + var(--a-gut));
+    height:calc(100dvh - var(--a-head) - var(--a-dock-h) - 2 * var(--a-gut));
+    border:1px solid var(--border); border-top:0; border-radius:0 0 12px 12px; overflow:auto; min-height:0;
+  }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-alts:not([hidden]) {
+    top:calc(var(--a-head) + var(--a-gut)); max-height:calc(100dvh - var(--a-head) - 2 * var(--a-gut));
+    border:1px solid var(--border); border-radius:12px; align-self:start;
+  }
   :root:root .a-grip, :root:root .a-ph { display:none; }
   /* the bar: semester tabs, switcher, share (declutter step 4), spread over the row; each keeps its own width and the row wraps when the three do not fit
      (a narrow board at 1080px). The sort is in the alternatives column from here, not in "פרטים". */
@@ -2640,15 +2664,13 @@ body.gated .tour-btn { display:none; }
   :root:root .edit-tool .goals { flex-wrap:wrap; overflow:visible; padding:0; margin:0 0 6px; }
   :root:root .edit-tool .goals > .chip { flex:none; max-width:100%; white-space:nowrap; }
 }
-/* a tablet (600 to 1079px): the dock at the bottom is centred and at most 560px wide, not stretched across the page */
+/* a tablet (600 to 1079px): the dock spans the full width under open sheets while its buttons stay centred within 560px */
 @media (min-width:600px) and (max-width:1079px) {
-  :root:root .dock { inset-inline:max(0px, calc((100% - 560px) / 2)); }
+  :root:root .dock { padding-inline:max(0px, calc((100% - 560px) / 2)); }
 }
-/* below 1080px A's header scrolls away, so what sticks starts at the very top: the phone's semester switcher at 0, the day selector and the week's day headers
-   right under it (--nav-h: its height below 760px, else 0). the base rules put them under the old sticky bar (--bar-h, 52px), and on an iPhone a strip of
-   the page scrolled past above them */
+/* below 1080px A's header scrolls away, so what sticks starts at the very top: the day selector and the week's day headers at --nav-h (0px).
+   the base rules put them under the old sticky bar (--bar-h, 52px), and on an iPhone a strip of the page scrolled past above them */
 @media (max-width:1079px) {
-  :root:root #semtabs:not(:empty) { top:0; }
   :root:root #daysel, :root:root .wk-head > * { top:var(--nav-h); }
 }
 /* the frame (system design §1): from 1080px the content never gets wider than --frame (build) or --frame-edit (improve) and is centred; the header and
@@ -2671,6 +2693,7 @@ body.gated .tour-btn { display:none; }
   /* the alternatives column folds to a 64px rail (system design, owner-7); the switcher's arrows stay the main way between alternatives */
   :root:root .a-stage.has-alts.alts-rail { grid-template-columns:400px minmax(0, 1fr) 64px; }
   :root:root .alts-rail .a-alts:not([hidden]) { padding:8px; }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .alts-rail .a-alts:not([hidden]) { padding:7px; }
 }
 :root:root .col-h { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); margin-bottom:var(--sp-2); }
 :root:root .col-h .col-t { margin:0; }
@@ -2695,6 +2718,10 @@ body.gated .tour-btn { display:none; }
   :root:root .a-stage { grid-template-columns:360px minmax(0, 1fr); }
   :root:root .a-stage.has-alts { grid-template-columns:360px minmax(0, 1fr) 240px; }
   :root:root .a-stage.has-alts.alts-rail { grid-template-columns:360px minmax(0, 1fr) 64px; }
+  /* owner 12-05: thin 6px gutter and a 336px tool column at 1080-1279 */
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-stage { --a-gut:6px; grid-template-columns:336px minmax(0, 1fr); }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-stage.has-alts { grid-template-columns:336px minmax(0, 1fr) 240px; }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-stage.has-alts.alts-rail { grid-template-columns:336px minmax(0, 1fr) 64px; }
 }
 @media (max-width:359px) { :root:root .dk { font-size:10px; } :root:root .a-top { padding-inline:8px; } }
 /* a landscape phone is 375px tall: the dock becomes a rail on the inline-start edge and the tool a full-height panel beside it */
@@ -2702,7 +2729,7 @@ body.gated .tour-btn { display:none; }
   :root:root body:has(.a-shell) { --a-dock:0px; padding-inline-start:76px; }
   :root:root .dock {
     top:0; bottom:0; inset-inline:0 auto; width:76px; grid-template-columns:1fr; grid-template-rows:repeat(5, 1fr);
-    box-shadow:none; border-inline-end:1px solid var(--border); padding-bottom:0;
+    box-shadow:none; border-inline-end:1px solid var(--border); padding:0;
   }
   :root:root .dk { min-height:var(--tap); }
   :root:root .a-scrim { bottom:0; inset-inline-start:76px; }
@@ -2733,6 +2760,11 @@ body.gated .tour-btn { display:none; }
   :root:root .a-alts.alts-over:not([hidden]) {
     position:fixed; top:var(--a-head); bottom:0; max-height:none; inset-inline-end:0; width:280px; z-index:12; padding:12px;
     box-shadow:var(--shadow-sheet); border:1px solid var(--border);
+  }
+  :root:root body:not([data-view="edit"], [data-view="learn"], .first-run) .a-alts.alts-over:not([hidden]) {
+    inset-inline-end:var(--a-gut); top:calc(var(--a-head) + var(--a-gut)); bottom:var(--a-gut); max-height:none;
+    padding:12px; border:1px solid var(--border); border-radius:12px;
+    align-self:stretch; /* the column's align-self:start made the fixed box content-tall (top and bottom ignored): it fills the window between them */
   }
 }
 @media (min-width:1080px) and (max-width:1279px) {
@@ -2913,7 +2945,9 @@ body.gated .tour-btn { display:none; }
 :root:root body.first-run .a-stage.a-stage.a-stage { display:none; }
 :root:root body.first-run .a-top .modes, :root:root body.first-run .a-top .menu-btn { display:none; }
 :root:root body.first-run:has(.a-shell) { padding-bottom:0; padding-inline-start:0; }
-:root:root:has(body.first-run) { scroll-padding-bottom:calc(var(--fr-foot-h, 96px) + var(--sp-4)); }
+/* 12-05 batch B: keep focused controls clear of the sticky first-run foot in Chromium and WebKit */
+:root:root:has(body.first-run) { scroll-padding-block-end:calc(var(--fr-foot-h, 96px) + var(--sp-4)); }
+:root:root .a-fr-body :is(input, select, textarea, button, a, summary), :root:root dialog.a-fr-dlg .a-pass-row input { scroll-margin-block-end:var(--sp-4); }
 :root:root .a-fr-card {
   width:min(640px, 100%); margin-inline:auto; padding:var(--sp-6) var(--sp-6) 0; background:var(--surface); border-radius:16px; box-shadow:var(--shadow-card);
 }
@@ -2978,6 +3012,7 @@ body.gated .tour-btn { display:none; }
 :root:root .a-pass-row span { min-width:0; overflow-wrap:anywhere; }
 :root:root dialog.a-fr-dlg {
   width:min(640px, 100%); max-width:100%; max-height:100dvh; margin:auto; padding:0; border:0; background:transparent; overflow:auto;
+  scroll-padding-block-end:calc(var(--fr-foot-h, 96px) + var(--sp-4));
 }
 :root:root dialog.a-fr-dlg::backdrop { background:var(--scrim); }
 :root:root dialog.a-fr-dlg .a-fr-card { margin:var(--sp-4) auto; }
