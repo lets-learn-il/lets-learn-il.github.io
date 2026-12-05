@@ -7,10 +7,11 @@
 //               sem: the record's semester, week: the shown week's lessons, inSchedule: Set of course ids in it, statuses: classify() of `data[sem]`,
 //               registered, owned: the groups of the registered schedule, split: the build page's option, profile: optional student profile }
 //     query = { text, day, hour, sem, program, fit, noExtraDay, kind }   program: 'mine' (default) or the foreign program's id
-//   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, group, options: [{ ids, line, lecturer, fit, clash }] }]
+//   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, group, examClash,
+//     options: [{ ids, line, lecturer, fit, clash }] }]
 //     fit: 'fits' (no part clashes with the week, the course itself left out) | 'clash' (names in `clash`) | 'full' (a part is full)
 //   empty: nothing was asked (no text, day, hour, fit, noExtraDay or kind): no list, the caller says how to ask.
-import { buildOptions, meetingsMask, merge, overlaps } from './solver-core.js';
+import { buildOptions, meetingsMask, merge, overlaps, sittingKeys } from './solver-core.js';
 import { NO_HOURS_TEXT, specLists, studyYear, validSpecs } from './rules.js';
 
 export const MAX_RESULTS = 30;
@@ -201,6 +202,52 @@ function fitRank(id, lists) {
   return { group: 'other', rank: 3, subRank: 0 };
 }
 
+// First-sitting exam dates of the courses currently displayed on the week board (date -> course id -> name).
+// Membership comes solely from `week`, never `inSchedule`; displayed group ids resolve first, falling back to primaries.
+function scheduleExamMap(week, baseData) {
+  const map = new Map();
+  if (!baseData?.examsPublished || !baseData.courses) return map;
+  const byCourse = new Map();
+  for (const l of week) {
+    if (!l?.course) continue;
+    const cid = String(l.course);
+    let entry = byCourse.get(cid);
+    if (!entry) byCourse.set(cid, entry = { gids: new Set(), name: l.name });
+    if (l.group) entry.gids.add(l.group);
+  }
+  for (const [cid, { gids, name }] of byCourse) {
+    const c = baseData.courses[cid];
+    if (!c?.groups?.length) continue;
+    const byId = new Map(c.groups.map((g) => [g.id, g]));
+    const matched = [...gids].map((gid) => byId.get(gid)).filter(Boolean);
+    const groups = matched.length ? matched : c.groups.filter((g) => g.primary);
+    const label = c.name ?? name ?? cid;
+    for (const g of groups) {
+      for (const date of sittingKeys(g.exams ?? [], 'forbid')) {
+        if (!date) continue;
+        let onDate = map.get(date);
+        if (!onDate) map.set(date, onDate = new Map());
+        onDate.set(cid, label);
+      }
+    }
+  }
+  return map;
+}
+
+function examClashOf(id, course, rawOptions, examMap) {
+  if (!examMap.size) return [];
+  const dates = rawOptions.length
+    ? rawOptions.flatMap((o) => o.exams ?? sittingKeys(o.allExams ?? [], 'forbid'))
+    : (course.groups ?? []).filter((g) => g.primary).flatMap((g) => sittingKeys(g.exams ?? [], 'forbid'));
+  const names = new Set();
+  for (const date of dates) {
+    const onDate = examMap.get(date);
+    if (!onDate) continue;
+    for (const [cid, name] of onDate) if (cid !== id) names.add(name);
+  }
+  return [...names];
+}
+
 export function searchCourses(ctx, query = {}) {
   const fit = !!query.fit, noExtraDay = !!query.noExtraDay, kind = query.kind || '';
   const text = (query.text ?? '').trim(), day = query.day || null, hour = query.hour || null;
@@ -215,6 +262,10 @@ export function searchCourses(ctx, query = {}) {
   const weekDays = noExtraDay ? new Set(week.map((l) => l.day)) : null;
   const owned = ctx.owned ?? [];
   const lists = fit || kind ? courseLists(data, ctx.profile) : null;
+  const baseData = ctx.data?.[ctx.sem];
+  const examMap = sameSem && data.examsPublished && baseData?.examsPublished
+    ? scheduleExamMap(week, baseData)
+    : new Map();
   const fitsDays = (o) => !weekDays || (o.meetings.some((m) => m.day) && o.meetings.every((m) => !m.day || weekDays.has(m.day)));
   const rows = [];
   for (const [id, c] of Object.entries(data.courses)) {
@@ -251,6 +302,7 @@ export function searchCourses(ctx, query = {}) {
         if (comp) surviving.push({ raw: o, withIds: comp.withIds });
       }
       if (!surviving.length) continue;
+      const examClash = examClashOf(id, c, surviving.map((x) => x.raw), examMap);
       const options = surviving.map(({ raw: o, withIds }) => ({
         ids: o.groups, line: optionLine(o.meetings), lecturer: lecturerOf(o), fit: 'fits', clash: [],
         withIds, needs: needsText(withIds, data)
@@ -260,12 +312,13 @@ export function searchCourses(ctx, query = {}) {
         rank, subRank,
         row: {
           id, name: c.name, code: id, credits: c.credits, noHours: false, open: true, inSchedule: false,
-          why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', group, options
+          why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', group, examClash, options
         }
       });
       continue;
     }
     if (noExtraDay && !rawOptions.length) continue;
+    const examClash = examClashOf(id, c, rawOptions, examMap);
     const others = inSchedule ? week.filter((l) => l.course !== id) : week;
     const options = rawOptions.map((o) => {
       const clash = [...new Set(others.filter((l) => overlaps(meetingsMask([l]), o.mask)).map((l) => l.name ?? l.course))];
@@ -289,6 +342,7 @@ export function searchCourses(ctx, query = {}) {
       readOnly: !(mine && sameSem),
       readOnlyWhy: !mine ? 'לא בתוכנית שלך' : !sameSem ? `בסמסטר ${sem}׳` : '',
       group: null,
+      examClash,
       options
     });
   }

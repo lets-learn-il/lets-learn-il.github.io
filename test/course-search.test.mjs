@@ -1032,3 +1032,143 @@ test('final year no-specializations and evening fifth year', () => {
   assert.equal(searchCourses(c5, { fit: true }).nextYear, null);
   assert.equal(find(searchCourses(c5, { fit: true, text: '30134' }), '30134').group, 'currentOrEarlier');
 });
+
+// ---- exam information from the displayed week (Task A4) ----
+const examOf = (kind, moed, date, time = '09:00') => ({ kind, moed, date, time });
+const examData = ({ examsPublished = true, extra77010 = [], extraCourses = {} } = {}) => ({
+  examsPublished,
+  ...withLists({
+    77010: fitCourse('מבוא לאלגברה', [
+      fitGroup('277701001', 2, '08:00', '10:00', {
+        exams: [
+          examOf('בחינה', 1, '2027-01-24', '09:00'),
+          examOf('בוחן', 1, '2026-12-13', '09:00'),
+          examOf('בחינה', 2, '2027-02-14', '09:00')
+        ]
+      }),
+      ...extra77010
+    ]),
+    77011: fitCourse('מבוא לפיזיקה', [
+      fitGroup('277701101', 3, '10:00', '12:00', { exams: [examOf('בחינה', 1, '2027-01-24', '14:00')] })
+    ]),
+    77012: fitCourse('רק בוחן ומועד ב', [
+      fitGroup('277701201', 4, '10:00', '12:00', {
+        exams: [
+          examOf('בוחן', 1, '2026-12-13', '10:00'),
+          examOf('בחינה', 1, '2027-02-14', '09:00')
+        ]
+      })
+    ]),
+    77013: fitCourse('תוספת ממתינה', [
+      fitGroup('277701301', 5, '10:00', '12:00', { exams: [examOf('בחינה', 1, '2027-02-14', '14:00')] })
+    ]),
+    ...extraCourses
+  })
+});
+const examLesson = (course, name, group, day, start, end) => ({ course, name, group, day, start, end, room: '' });
+const week77010 = (over = {}) => ({ ...examLesson('77010', 'מבוא לאלגברה', '277701001', 2, '08:00', '10:00'), ...over });
+const week77013 = () => examLesson('77013', 'תוספת ממתינה', '277701301', 5, '10:00', '12:00');
+const examCtx = ({ examsPublished = true, extra77010 = [], extraCourses = {}, dataB = null, ...over } = {}) => {
+  const d = examData({ examsPublished, extra77010, extraCourses });
+  const statuses = Object.fromEntries(Object.keys(d.courses).map((id) => [id, { status: 'available', reasons: [] }]));
+  return synthCtx(d, statuses, {
+    data: { 'א': d, ...(dataB ? { 'ב': dataB } : {}) },
+    week: [week77010()],
+    inSchedule: new Set(['77010']),
+    ...over
+  });
+};
+
+test('first-sitting same-day exams are info only', () => {
+  const c = examCtx();
+  const r = searchCourses(c, { fit: true });
+  assert.deepEqual(find(r, '77011').examClash, ['מבוא לאלגברה']);
+  assert.equal(find(r, '77011').options[0].fit, 'fits');
+  assert.equal(find(r, '77011').open, true);
+
+  const ord = searchCourses(c, { text: '77011' });
+  assert.deepEqual(find(ord, '77011').examClash, ['מבוא לאלגברה']);
+  assert.equal(find(ord, '77011').options[0].fit, 'fits');
+  assert.equal(find(ord, '77011').open, true);
+});
+
+test('midterms second sittings self and unpublished stay silent', () => {
+  const c = examCtx();
+  const r = searchCourses(c, { fit: true });
+  assert.deepEqual(find(r, '77012').examClash, []);
+
+  const self = find(searchCourses(c, { text: '77010' }), '77010');
+  assert.ok(self);
+  assert.deepEqual(self.examClash, []);
+
+  const unpub = examCtx({ examsPublished: false });
+  assert.deepEqual(find(searchCourses(unpub, { fit: true }), '77011').examClash, []);
+  assert.deepEqual(find(searchCourses(unpub, { text: '77011' }), '77011').examClash, []);
+
+  const foreignUnpub = examCtx({ foreign: { 'א': examData({ examsPublished: false }) } });
+  assert.deepEqual(find(searchCourses(foreignUnpub, { text: '77011', program: 10 }), '77011').examClash, []);
+
+  const baseUnpub = examCtx({ examsPublished: false, foreign: { 'א': examData({ examsPublished: true }) } });
+  assert.deepEqual(find(searchCourses(baseUnpub, { text: '77011', program: 10 }), '77011').examClash, []);
+});
+
+test('pending additions absent from board create no phantom hint', () => {
+  const pending = searchCourses(examCtx({ week: [week77010()], inSchedule: new Set(['77010', '77013']) }), { fit: true });
+  assert.deepEqual(find(pending, '77012').examClash, []);
+
+  const onBoard = searchCourses(examCtx({ week: [week77010(), week77013()], inSchedule: new Set(['77010', '77013']) }), { fit: true });
+  assert.deepEqual(find(onBoard, '77012').examClash, ['תוספת ממתינה']);
+});
+
+test('displayed baseline survives pending removal and fixed fallback works', () => {
+  const removed = searchCourses(examCtx({ week: [week77010()], inSchedule: new Set() }), { fit: true });
+  assert.deepEqual(find(removed, '77011').examClash, ['מבוא לאלגברה']);
+
+  const fixedNull = searchCourses(examCtx({ week: [week77010({ group: null })] }), { fit: true });
+  assert.deepEqual(find(fixedNull, '77011').examClash, ['מבוא לאלגברה']);
+
+  const unmatched = searchCourses(examCtx({ week: [week77010({ group: '277701099' })] }), { fit: true });
+  assert.deepEqual(find(unmatched, '77011').examClash, ['מבוא לאלגברה']);
+
+  const secondPrimary = fitGroup('277701002', 2, '14:00', '16:00', { exams: [examOf('בחינה', 1, '2027-02-14', '09:00')] });
+  const shownFirst = searchCourses(examCtx({ extra77010: [secondPrimary], week: [week77010({ group: '277701001' })] }), { fit: true });
+  assert.deepEqual(find(shownFirst, '77011').examClash, ['מבוא לאלגברה']);
+  assert.deepEqual(find(shownFirst, '77012').examClash, []);
+
+  const shownSecond = searchCourses(
+    examCtx({ extra77010: [secondPrimary], week: [week77010({ group: '277701002', start: '14:00', end: '16:00' })] }),
+    { fit: true }
+  );
+  assert.deepEqual(find(shownSecond, '77011').examClash, []);
+  assert.deepEqual(find(shownSecond, '77012').examClash, ['מבוא לאלגברה']);
+
+  const dup = searchCourses(
+    examCtx({ week: [week77010(), week77010({ day: 2, start: '12:00', end: '13:00' })] }),
+    { fit: true }
+  );
+  assert.deepEqual(find(dup, '77011').examClash, ['מבוא לאלגברה']);
+
+  const semB = find(searchCourses(examCtx({ dataB: examData() }), { text: '77011', sem: 'ב' }), '77011');
+  assert.ok(semB?.readOnly);
+  assert.deepEqual(semB.examClash, []);
+
+  const survivingOnly = searchCourses(examCtx({
+    extraCourses: {
+      77014: fitCourse('שתי אפשרויות', [
+        fitGroup('277701401', 2, '08:00', '10:00', { exams: [examOf('בחינה', 1, '2027-01-24', '14:00')] }),
+        fitGroup('277701402', 3, '14:00', '16:00', { exams: [examOf('בחינה', 1, '2027-01-30', '14:00')] })
+      ])
+    }
+  }), { fit: true });
+  assert.deepEqual(find(survivingOnly, '77014').examClash, []);
+
+  const noOptOrd = find(searchCourses(examCtx({
+    extraCourses: {
+      77015: fitCourse('בלי אפשרות', [
+        fitGroup('277701501', 3, '16:00', '18:00', { type: 'סופי-הרצאה+תרגול', exams: [examOf('בחינה', 1, '2027-01-24', '14:00')] })
+      ])
+    }
+  }), { text: '77015' }), '77015');
+  assert.deepEqual(noOptOrd.options, []);
+  assert.deepEqual(noOptOrd.examClash, ['מבוא לאלגברה']);
+});
