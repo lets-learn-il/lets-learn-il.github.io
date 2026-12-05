@@ -1221,6 +1221,33 @@ const pick = async (page, k) => {
 };
 const planned = async (page) => Number(/\d+/.exec(await page.locator('.a-fr-sub').textContent())[0]);
 
+test('step 3 says the list is the program\'s required courses and that others are added in the build', async (t) => {
+  for (const [year, lead] of [
+    [2, 'אלה קורסי החובה של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.'],
+    [3, 'אלה קורסי החובה וההתמחות של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.']
+  ]) {
+    // a record with year 1 passed (STUDENT), so year 2 and 3 both have courses to suggest
+    const page = await visit(t, 'desktop', mid(3, year));
+    await page.locator('.a-fr-card[data-step="courses"] .a-crs').first().waitFor({ timeout: 30000 });
+    assert.deepEqual(await page.locator('.a-fr-card .a-fr-line').allTextContents(), [
+      lead,
+      'קורסים אחרים מוסיפים אחר כך, בבניית המערכת, בכלי ״קורסים״.',
+      'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.'
+    ], `year ${year}: the list and where to add other courses`);
+  }
+});
+
+test('step 3 with no suggested courses shows the empty hint without the lead or legend', async (t) => {
+  const page = await visit(t, 'desktop', {
+    ...mid(3),
+    'afeka-sched-v1': JSON.stringify({ ...STUDENT, passed: await courseIds() })
+  });
+  await page.locator('.a-fr-card[data-step="courses"]').waitFor({ timeout: 30000 });
+  assert.equal(await page.locator('.a-fr-card .a-fr-line').count(), 0);
+  assert.equal(await page.locator('.a-fr-card .a-crs').count(), 0);
+  assert.equal(await page.locator('.a-fr-card').getByText('אין קורסים להצעה. אפשר להוסיף קורסים אחר כך, בכלי ״קורסים״.', { exact: true }).isVisible(), true);
+});
+
 test('step 3: the rows are the site\'s suggestion, each its name, credits and the three-way choice; "המשך" without a touch stores nothing', async (t) => {
   const page = await atStep(t, 'courses');
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'אילו קורסים בסמסטר?');
@@ -1366,19 +1393,15 @@ test('step 4 at 375: the card has no sideways scroll and every control is 44px',
   assert.equal(m.small, 0);
 });
 
-test('step 5: add a friend by a link or the editor, "הקישור שלי" is under "עוד", there is no "אין לי חברים", and the button builds the schedule', async (t) => {
+test('step 5: add a friend by a link or the editor, no "הקישור שלי" before a schedule exists, no "אין לי חברים", and the button builds the schedule', async (t) => {
   const link = await makeLink(t, 'friend');
   const page = await atStep(t, 'friends');
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'רוצה ללמוד עם חברים?');
   assert.equal((await page.locator('[data-k="frNext"]').textContent()).trim(), 'לבנות מערכת');
   assert.doesNotMatch(await page.locator('.a-fr-card').innerText(), /אין לי חברים/);
-  assert.equal(await page.locator('.a-fr-card details').evaluate((d) => d.open), false);
-  assert.ok(!(await page.locator('.a-fr-card').getByText('העתק את הקישור שלי').isVisible()), 'my link is folded');
-  await page.locator('.a-fr-card details > summary').click();
-  await page.locator('.a-fr-card').getByText('העתק את הקישור שלי').waitFor({ state: 'visible' });
-  await page.locator('[data-k="frMyName"]').fill('דנה');
-  await page.locator('[data-k="frMyName"]').blur();
-  assert.equal((await rec(page)).name, 'דנה');
+  assert.equal(await page.locator('.a-fr-card details').count(), 0, 'nothing folded: my link waits for a schedule');
+  assert.doesNotMatch(await page.locator('.a-fr-card').innerText(), /הקישור שלי/);
+  assert.equal(await page.locator('[data-k="frCopyMine"], [data-k="frShareOut"], [data-k="frMyName"]').count(), 0);
   // not a link: said in the card, nothing added
   await page.locator('#frFriendUrl').fill('abc');
   await page.locator('#frFriendUrl').press('Enter');
@@ -1400,6 +1423,11 @@ test('step 5: add a friend by a link or the editor, "הקישור שלי" is und
   await page.locator('.a-fr-friend [data-act="removeFriend"]').click();
   assert.equal(await page.locator('.a-fr-friend').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'frFriendsH', 'focus goes to the friends\' heading');
+  await page.locator('[data-k="frNext"]').click();
+  await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate(() => (location.hash = '#friends'));
+  await page.locator('#friends').waitFor({ state: 'visible' });
+  await page.locator('#friends').getByText('הקישור שלי', { exact: true }).waitFor({ state: 'attached' });
 });
 
 test('a friend\'s link on a first visit waits in step 5 as "<name> שיתף/ה מערכת · הוספה", survives a reload, and "הוספה" adds the friend', async (t) => {

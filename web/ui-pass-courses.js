@@ -2,7 +2,7 @@
 // חובה / אולי / לא; what the course tool adds per course (what it opens, "זמין בתנאי", "למה?", the semester) sits under the row's "עוד" (a native <details>
 // that keeps its open state across a redraw). "המשך" without a touch keeps the site's suggestion: nothing is stored until a choice is made.
 import { app, esc, candidateMode, planningCls, yearCourses } from './app.js';
-import { modeFor } from './rules.js';
+import { modeFor, studyYear } from './rules.js';
 import { unlockCounts } from './solver-core.js';
 import { splitReason } from './ui-text.js';
 import { yearPickOf } from './ui-side.js';
@@ -74,9 +74,14 @@ export function stepThreeHtml() {
     ids = stepThreeIds(),
     unlocks = unlockCounts(app.data, doneIds(pc)),
     n = ids.filter(planned).length;
-  const body = ids.length
-    ? `<ul class="plain a-crs-list">${ids.map((id) => row(id, pc, unlocks)).join('')}</ul>`
-    : '<p class="hint">אין קורסים להצעה. אפשר להוסיף קורסים אחר כך, בכלי ״קורסים״.</p>';
-  return `<p class="a-fr-line">חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.</p>
-    <h3 class="a-fr-sub">בתכנון (${n})</h3>${body}`;
+  if (!ids.length) return '<p class="hint">אין קורסים להצעה. אפשר להוסיף קורסים אחר כך, בכלי ״קורסים״.</p>';
+  const lead =
+    studyYear(app.data, app.state) >= 3
+      ? 'אלה קורסי החובה וההתמחות של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.'
+      : 'אלה קורסי החובה של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.';
+  return `<p class="a-fr-line">${lead}</p>
+    <p class="a-fr-line">קורסים אחרים מוסיפים אחר כך, בבניית המערכת, בכלי ״קורסים״.</p>
+    <p class="a-fr-line">חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.</p>
+    <h3 class="a-fr-sub">בתכנון (${n})</h3>
+    <ul class="plain a-crs-list">${ids.map((id) => row(id, pc, unlocks)).join('')}</ul>`;
 }
