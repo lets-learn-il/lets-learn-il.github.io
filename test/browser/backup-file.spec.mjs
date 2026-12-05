@@ -32,6 +32,8 @@ const toast = async (page, text) => {
   assert.equal(await page.locator('#toast').isVisible(), true);
 };
 const saved = (page, key) => page.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
+// the first search redraws #out and writes yearIds when it ends: act and compare only after it (CI WebKit 2026-12-05)
+const idle = (page) => page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') === 'false', null, { timeout: 30000 });
 const accept = (page) => page.locator('dialog[open]').getByRole('button', { name: 'שחזר גיבוי', exact: true }).click();
 async function restored(page) {
   await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key))?.name === 'גיבוי', KEY);
@@ -43,6 +45,7 @@ async function restored(page) {
 
 test('save downloads the complete envelope; drawer load asks and restores record and slots', async (t) => {
   const page = await visit(t, { ...DONE, [KEY]: JSON.stringify(main()), [EDIT]: JSON.stringify(edit()) });
+  await idle(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#out [data-act="backupFile"]').click({ timeout: 3000 })]);
   assert.match(download.suggestedFilename(), /^afeka-sched-backup-\d{4}-\d{2}-\d{2}\.json$/);
   const text = await readFile(await download.path(), 'utf8'), obj = JSON.parse(text);
@@ -103,6 +106,7 @@ test('large file with five full slots loads beyond both ordinary link limits', a
 test('invalid files toast errors, leave state alone and allow choosing the same file again', async (t) => {
   const page = await visit(t);
   await page.locator('#out [data-act="backupLoad"]').waitFor({ timeout: 3000 });
+  await idle(page);
   const before = await saved(page, KEY);
   for (const [text, error] of [['nope', 'זה לא קובץ גיבוי של האתר'], [JSON.stringify({ kind: 'x' }), 'זה לא קובץ גיבוי של האתר'],
     [envelope('#b=@@@'), 'קובץ הגיבוי פגום'], [envelope('#b=@@@'), 'קובץ הגיבוי פגום'],
