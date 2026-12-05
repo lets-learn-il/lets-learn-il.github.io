@@ -16,6 +16,7 @@ import {
   seg,
   courseRowA,
   details,
+  keepFolds,
   heb,
   nameHtml,
   listTitle,
@@ -115,6 +116,8 @@ function cardA({ id, c, s, mode, where, inAlt, out, dropped, dropWhy, why, inSum
 }
 
 export function renderSide(res) {
+  // a query opens matching groups temporarily; keep only the rows while it is typed
+  keepFolds($('side'), 'courses', !ui.courseQuery?.trim());
   const ids = listIds(),
     pc = planningCls(),
     st = (id) => status(id, pc),
