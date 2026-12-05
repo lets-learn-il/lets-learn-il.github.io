@@ -1,21 +1,23 @@
 // The improve page's course search (phase 2, Task F). Pure, no DOM: a query (text, day, hour, semester, program) becomes up to 30 courses, each with the
 // options the site can really register (buildOptions: a lecture with its required tutorial or lab) and, per option, whether it fits the shown week.
 //
-//   searchCourses(ctx, query) -> { list, more, empty }
+//   searchCourses(ctx, query) -> { list, more, empty } (empty) | { list, more, empty: false, grouped, nextYear }
 //     ctx   = { data: { [sem]: dataset }  the student's program, every loaded semester
 //               foreign: { [sem]: dataset } | null  another program's files (read only)
 //               sem: the record's semester, week: the shown week's lessons, inSchedule: Set of course ids in it, statuses: classify() of `data[sem]`,
 //               registered, owned: the groups of the registered schedule, split: the build page's option, profile: optional student profile }
 //     query = { text, day, hour, sem, program, fit, noExtraDay, kind }   program: 'mine' (default) or the foreign program's id
-//   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, options: [{ ids, line, lecturer, fit, clash }] }]
+//   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, group, options: [{ ids, line, lecturer, fit, clash }] }]
 //     fit: 'fits' (no part clashes with the week, the course itself left out) | 'clash' (names in `clash`) | 'full' (a part is full)
 //   empty: nothing was asked (no text, day, hour, fit, noExtraDay or kind): no list, the caller says how to ask.
 import { buildOptions, meetingsMask, merge, overlaps } from './solver-core.js';
-import { NO_HOURS_TEXT, specLists, validSpecs } from './rules.js';
+import { NO_HOURS_TEXT, specLists, studyYear, validSpecs } from './rules.js';
 
 export const MAX_RESULTS = 30;
 const DAY = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 const OPEN = ['retake', 'available', 'afterA', 'conditional']; // the statuses a course can be taken in (rules.js classify)
+const YEAR_NUM = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5 };
+const YEAR_LIST_RE = /חובה שנה ([א-ה])['׳]/;
 
 // A lecturer's name without its title ("ד״ר", "גב׳", "מר", "פרופ׳"): the titles do not count in a search.
 export const stripTitle = (name) => (name ?? '').replace(/^(?:(?:ד["״]ר|גב['׳]|מר|פרופ(?:['׳.]|סור)?)\.?\s+)+/, '').trim();
@@ -136,21 +138,67 @@ export function fitCompanions(id, rootOption, ctx, data, { weekDays = null, rele
 const needsText = (ids, data) => (ids.length ? `דורש במקביל: ${ids.map((x) => data.courses[x]?.name ?? x).join(', ')}` : '');
 
 // Courses that count toward an applicable degree requirement list: non-specialization lists plus chosen specializations,
-// or all own-program specialization lists while no valid specialization is chosen (same convention as map-layout.js).
+// or all own-program specialization lists while no valid specialization is chosen (same convention as map-layout.js),
+// along with year-required, specialization, humanities and English membership sets.
 export function courseLists(data, profile = {}) {
-  const specs = validSpecs(data, profile?.specs);
-  const sp = specLists(data, specs);
-  const lists = data?.lists ?? [];
-  const relevant = new Set();
-  const add = (id) => { if (data?.courses?.[id]) relevant.add(id); };
-  for (const l of lists) if (!sp.all.has(l.code)) for (const id of l.courses ?? []) add(id);
-  if (specs.length) {
-    for (const id of sp.mandatory) add(id);
-    for (const id of sp.elective) add(id);
-  } else {
-    for (const l of lists) if (sp.all.has(l.code)) for (const id of l.courses ?? []) add(id);
+  const courses = data?.courses ?? {}, lists = data?.lists ?? [];
+  const specs = validSpecs(data ?? {}, profile?.specs);
+  const sp = specLists(data ?? {}, specs);
+  const relevant = new Set(), currentOrEarlier = new Set(), nextYear = new Set();
+  const humanities = new Set(), english = new Set();
+  const addTo = (set, ids) => { for (const id of ids ?? []) if (courses[id]) set.add(id); };
+  let maxListYear = 0;
+  for (const l of lists) {
+    const m = (l.name ?? '').match(YEAR_LIST_RE);
+    if (m) maxListYear = Math.max(maxListYear, YEAR_NUM[m[1]]);
   }
-  return { relevant };
+  const maxYear = maxListYear >= 2 ? maxListYear : 4;
+  const rawYear = data ? studyYear(data, { profile }) : NaN;
+  const year = Number.isInteger(rawYear) && rawYear >= 1 ? Math.min(maxYear, rawYear) : null;
+  const nextYearNum = year && year < maxYear ? year + 1 : null;
+  for (const l of lists) {
+    const name = l.name ?? '';
+    if (!sp.all.has(l.code)) addTo(relevant, l.courses);
+    if (name.includes('לימודי חברה ורוח')) addTo(humanities, l.courses);
+    if (name.includes('לימודי אנגלית')) addTo(english, l.courses);
+    const m = name.match(YEAR_LIST_RE);
+    if (m && year) {
+      const ly = YEAR_NUM[m[1]];
+      if (ly <= year) addTo(currentOrEarlier, l.courses);
+      else if (ly === nextYearNum) addTo(nextYear, l.courses);
+    }
+  }
+  if (specs.length) {
+    addTo(relevant, sp.mandatory);
+    addTo(relevant, sp.elective);
+  } else {
+    for (const l of lists) if (sp.all.has(l.code)) addTo(relevant, l.courses);
+  }
+  return {
+    relevant, currentOrEarlier, nextYear,
+    specMandatory: sp.mandatory, specElective: sp.elective,
+    humanities, english, nextYearNum
+  };
+}
+
+function matchesKind(id, kind, lists) {
+  if (!kind) return true;
+  if (kind === 'no-english') return !lists.english.has(id);
+  if (kind === 'no-humanities') return !lists.humanities.has(id);
+  if (kind === 'no-both') return !lists.english.has(id) && !lists.humanities.has(id);
+  if (kind === 'only-humanities') return lists.humanities.has(id);
+  if (kind === 'only-english') return lists.english.has(id);
+  return true;
+}
+
+function fitRank(id, lists) {
+  if (lists.currentOrEarlier.has(id)) return { group: 'currentOrEarlier', rank: 0, subRank: 0 };
+  if (lists.nextYear.has(id)) return { group: 'nextYear', rank: 1, subRank: 0 };
+  if (lists.specMandatory.has(id)) return { group: 'spec', rank: 2, subRank: 0 };
+  if (lists.specElective.has(id)) return { group: 'spec', rank: 2, subRank: 1 };
+  if (lists.humanities.has(id)) return { group: 'humanities', rank: 4, subRank: 0 };
+  if (lists.english.has(id)) return { group: 'english', rank: 5, subRank: 0 };
+  return { group: 'other', rank: 3, subRank: 0 };
 }
 
 export function searchCourses(ctx, query = {}) {
@@ -160,13 +208,13 @@ export function searchCourses(ctx, query = {}) {
   const sem = fit ? ctx.sem : (query.sem ?? ctx.sem);
   const mine = fit ? true : (!query.program || query.program === 'mine');
   const data = (mine ? ctx.data : ctx.foreign)?.[sem];
-  if (!data) return { list: [], more: false, empty: false };
+  if (!data) return { list: [], more: false, empty: false, grouped: fit, nextYear: null };
   const sameSem = sem === ctx.sem;
   const week = (ctx.week ?? []).filter((l) => l.day);
   const weekMask = meetingsMask(week);
   const weekDays = noExtraDay ? new Set(week.map((l) => l.day)) : null;
   const owned = ctx.owned ?? [];
-  const lists = fit ? courseLists(data, ctx.profile) : null;
+  const lists = fit || kind ? courseLists(data, ctx.profile) : null;
   const fitsDays = (o) => !weekDays || (o.meetings.some((m) => m.day) && o.meetings.every((m) => !m.day || weekDays.has(m.day)));
   const rows = [];
   for (const [id, c] of Object.entries(data.courses)) {
@@ -176,6 +224,7 @@ export function searchCourses(ctx, query = {}) {
     const open = mine && sameSem && OPEN.includes(status?.status);
     const inSchedule = mine && sameSem && !!ctx.inSchedule?.has(id);
     if (fit && (!open || inSchedule || !lists.relevant.has(id))) continue;
+    if (kind && !matchesKind(id, kind, lists)) continue;
     const hit = textHits(id, c, text);
     if (!hit.any) continue;
     // the groups that satisfy the group-level criteria (day, hour, a lecturer or group-id hit); none asked: every option stays
@@ -206,9 +255,13 @@ export function searchCourses(ctx, query = {}) {
         ids: o.groups, line: optionLine(o.meetings), lecturer: lecturerOf(o), fit: 'fits', clash: [],
         withIds, needs: needsText(withIds, data)
       }));
+      const { group, rank, subRank } = fitRank(id, lists);
       rows.push({
-        id, name: c.name, code: id, credits: c.credits, noHours: false, open: true, inSchedule: false,
-        why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', options
+        rank, subRank,
+        row: {
+          id, name: c.name, code: id, credits: c.credits, noHours: false, open: true, inSchedule: false,
+          why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', group, options
+        }
       });
       continue;
     }
@@ -235,9 +288,20 @@ export function searchCourses(ctx, query = {}) {
       withIds, needs: needsText(withIds, data),
       readOnly: !(mine && sameSem),
       readOnlyWhy: !mine ? 'לא בתוכנית שלך' : !sameSem ? `בסמסטר ${sem}׳` : '',
+      group: null,
       options
     });
   }
+  if (fit) {
+    rows.sort((a, b) => a.rank - b.rank || a.subRank - b.subRank || a.row.name.localeCompare(b.row.name, 'he'));
+    return {
+      list: rows.slice(0, MAX_RESULTS).map((x) => x.row),
+      more: rows.length > MAX_RESULTS,
+      empty: false,
+      grouped: true,
+      nextYear: lists.nextYearNum
+    };
+  }
   rows.sort((a, b) => Number(b.open) - Number(a.open) || a.name.localeCompare(b.name, 'he'));
-  return { list: rows.slice(0, MAX_RESULTS), more: rows.length > MAX_RESULTS, empty: false };
+  return { list: rows.slice(0, MAX_RESULTS), more: rows.length > MAX_RESULTS, empty: false, grouped: false, nextYear: null };
 }

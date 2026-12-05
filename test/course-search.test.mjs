@@ -732,3 +732,303 @@ test('each option projects its own companions', () => {
   assert.equal(row.needs, '');
   assert.deepEqual(row.withIds, []);
 });
+
+// ---- degree type filter and six-group ranking (Task A3) ----
+test('owner ranking puts earlier and current required before next', () => {
+  const profile = { year: 2, amirnet: 120, specs: ['vehicle'] };
+  const passed = ['10016', '30003', '30127', '30135', '30137', '90901', '90905'];
+  const statuses = classify(A, { passed, failed: {}, exempt: [], profile }).statuses;
+  const c = ctx({ week: [], inSchedule: new Set(), statuses, profile });
+
+  const groupOf = (id) => find(searchCourses(c, { fit: true, text: id }), id)?.group;
+  assert.equal(groupOf('90902'), 'currentOrEarlier');
+  assert.equal(groupOf('30112'), 'currentOrEarlier');
+  assert.equal(groupOf('30321'), 'nextYear');
+  assert.equal(groupOf('30343'), 'spec');
+  assert.equal(groupOf('30353'), 'spec');
+  assert.equal(groupOf('30357'), 'spec');
+  assert.equal(groupOf('80919'), 'humanities');
+  assert.equal(groupOf('6003'), 'english');
+
+  const all = searchCourses(c, { fit: true });
+  assert.equal(all.grouped, true);
+  assert.equal(all.nextYear, 3);
+  const idx = (id) => all.list.findIndex((x) => x.id === id);
+  assert.ok(idx('90902') >= 0 && idx('30112') >= 0 && idx('30321') >= 0);
+  assert.ok(idx('90902') < idx('30321') && idx('30112') < idx('30321'));
+  assert.ok(idx('30321') < idx('30343'));
+  assert.ok(idx('30343') < idx('30353') && idx('30343') < idx('30357'));
+  assert.ok(idx('30353') < idx('80919') && idx('30357') < idx('80919'));
+  assert.ok(idx('80919') < idx('6003'));
+
+  const ord = searchCourses(c, { text: '30112' });
+  assert.equal(ord.grouped, false);
+  assert.equal(ord.nextYear, null);
+  assert.equal(find(ord, '30112').group, null);
+
+  assert.equal(find(searchCourses(c, { fit: true, text: '30003' }), '30003'), undefined, 'done course absent');
+  assert.equal(find(searchCourses({ ...c, inSchedule: new Set(['90902']) }, { fit: true, text: '90902' }), '90902'), undefined, 'scheduled course absent');
+  const blockedStatuses = classify(A, { passed: passed.filter((id) => id !== '90901'), failed: {}, exempt: [], profile }).statuses;
+  assert.equal(blockedStatuses['30112'].status, 'blocked');
+  assert.equal(find(searchCourses({ ...c, statuses: blockedStatuses }, { fit: true, text: '30112' }), '30112'), undefined, 'blocked course absent');
+});
+
+test('relevance excludes unlisted unchosen-only and honors shared lists', () => {
+  const data = {
+    year: 2027,
+    startYear: 2026,
+    specRule: { pick: 1, alone: [] },
+    specializations: [
+      { id: 'alpha', name: 'התמחות א', mandatory: 101, elective: 102 },
+      { id: 'beta', name: 'התמחות ב', mandatory: 201, elective: 202 }
+    ],
+    lists: [
+      { code: 1, name: "קורסי חובה שנה א'", courses: [] },
+      { code: 2, name: "קורסי חובה שנה ב'", courses: [] },
+      { code: 10, name: 'חטיבת יזמות', courses: ['77992'] },
+      { code: 101, name: 'התמחות א-חובה', courses: ['77993'] },
+      { code: 102, name: 'התמחות א-בחירה', courses: [] },
+      { code: 201, name: 'התמחות ב-חובה', courses: ['77991', '77992'] },
+      { code: 202, name: 'התמחות ב-בחירה', courses: [] }
+    ],
+    courses: {
+      77990: fitCourse('לא ברשימות', [fitGroup('277799001', 3, '10:00', '11:00')]),
+      77991: fitCourse('רק התמחות אחרת', [fitGroup('277799101', 3, '11:00', '12:00')]),
+      77992: fitCourse('משותף לרשימה כללית', [fitGroup('277799201', 3, '12:00', '13:00')]),
+      77993: fitCourse('התמחות נבחרת', [fitGroup('277799301', 3, '13:00', '14:00')])
+    }
+  };
+  const statuses = Object.fromEntries(Object.keys(data.courses).map((id) => [id, { status: 'available', reasons: [] }]));
+
+  const chosen = searchCourses(synthCtx(data, statuses, { week: [], profile: { year: 2, specs: ['alpha'] } }), { fit: true });
+  assert.equal(find(chosen, '77990'), undefined);
+  assert.equal(find(chosen, '77991'), undefined);
+  assert.equal(find(chosen, '77992')?.group, 'other');
+  assert.equal(find(chosen, '77993')?.group, 'spec');
+
+  const noChoice = searchCourses(synthCtx(data, statuses, { week: [], profile: { year: 2, specs: [] } }), { fit: true });
+  assert.equal(find(noChoice, '77990'), undefined);
+  assert.equal(find(noChoice, '77991')?.group, 'other');
+  assert.equal(find(noChoice, '77992')?.group, 'other');
+  assert.equal(find(noChoice, '77993')?.group, 'other');
+
+  assert.equal(courseLists(A, { year: 2, specs: ['vehicle'] }).specMandatory.has('30343'), true);
+  assert.equal(courseLists(A, { year: 2, specs: ['solid', 'flow'] }).relevant.has('30343'), false);
+  assert.equal(courseLists(A, { year: 2, specs: [] }).relevant.has('30343'), true);
+
+  const unknownYear = courseLists({ lists: data.lists, courses: data.courses, specializations: data.specializations, specRule: data.specRule }, { specs: ['alpha'] });
+  assert.equal(unknownYear.currentOrEarlier.size, 0);
+  assert.equal(unknownYear.nextYear.size, 0);
+  assert.equal(unknownYear.nextYearNum, null);
+  assert.equal(unknownYear.relevant.has('77993'), true);
+});
+
+test('kind matches real list identities across programs', () => {
+  const profile = { year: 2, amirnet: 120 };
+  for (const [label, ds, humCode, engCode] of [['A', A, 30901, 60004], ['OTHER', OTHER, 10901, 60002]]) {
+    const humList = new Set(ds.lists.find((l) => l.code === humCode).courses.filter((id) => ds.courses[id]));
+    const engList = new Set(ds.lists.find((l) => l.code === engCode).courses.filter((id) => ds.courses[id]));
+    const lists = courseLists(ds, profile);
+    assert.deepEqual(lists.humanities, humList, `${label} humanities set`);
+    assert.deepEqual(lists.english, engList, `${label} english set`);
+
+    const statuses = classify(ds, { passed: [], failed: {}, exempt: [], profile }).statuses;
+    const c = { data: { 'א': ds }, foreign: null, sem: 'א', week: [], inSchedule: new Set(), statuses, registered: false, owned: [], split: false, profile };
+
+    const onlyHum = searchCourses(c, { fit: true, kind: 'only-humanities' });
+    assert.ok(onlyHum.list.length > 0, `${label} only-humanities nonempty`);
+    assert.ok(onlyHum.list.every((x) => lists.humanities.has(x.id) && x.group === 'humanities'));
+
+    const onlyEng = searchCourses(c, { fit: true, kind: 'only-english' });
+    assert.ok(onlyEng.list.length > 0, `${label} only-english nonempty`);
+    assert.ok(onlyEng.list.every((x) => lists.english.has(x.id) && x.group === 'english'));
+    if (label === 'A') assert.ok(find(onlyEng, '6003'), 'A fit with amirnet 120 + only-english includes 6003');
+
+    const noEng = searchCourses(c, { fit: true, kind: 'no-english' });
+    assert.ok(noEng.list.length > 0);
+    assert.ok(noEng.list.every((x) => !lists.english.has(x.id)));
+    assert.equal(find(searchCourses(c, { fit: true, kind: 'no-english', text: '6003' }), '6003'), undefined);
+
+    const noHum = searchCourses(c, { fit: true, kind: 'no-humanities' });
+    assert.ok(noHum.list.length > 0);
+    assert.ok(noHum.list.every((x) => !lists.humanities.has(x.id)));
+    assert.equal(find(searchCourses(c, { fit: true, kind: 'no-humanities', text: '80919' }), '80919'), undefined);
+
+    const noBoth = searchCourses(c, { fit: true, kind: 'no-both' });
+    assert.ok(noBoth.list.length > 0);
+    assert.ok(noBoth.list.every((x) => !lists.english.has(x.id) && !lists.humanities.has(x.id)));
+    assert.equal(find(searchCourses(c, { fit: true, kind: 'no-both', text: '6003' }), '6003'), undefined);
+    assert.equal(find(searchCourses(c, { fit: true, kind: 'no-both', text: '80919' }), '80919'), undefined);
+
+    const ordEng = searchCourses(c, { kind: 'only-english' });
+    assert.equal(ordEng.grouped, false);
+    assert.ok(ordEng.list.length > 0 && ordEng.list.every((x) => lists.english.has(x.id) && x.group === null));
+    assert.equal(find(searchCourses(c, { text: '80919', kind: 'no-humanities' }), '80919'), undefined);
+  }
+});
+
+test('36 eligible courses prove exact subgroup order cap and more', () => {
+  const firstTen = ['71001', '71002', '71101', '71102', '71201', '71202', '71301', '71302', '71401', '71402'];
+  const humIds = Array.from({ length: 24 }, (_, i) => String(72001 + i));
+  const specs = { year: 2, specs: ['s1'] };
+
+  const baseEntries = [
+    ['73002', 'אנגלית 02'],
+    ['73001', 'אנגלית 01'],
+    ...humIds.slice().reverse().map((id) => [id, `רוח ${String(Number(id) - 72000).padStart(2, '0')}`]),
+    ['71302', 'ב בחירה'],
+    ['71301', 'א בחירה'],
+    ['71402', 'ב נוסף'],
+    ['71401', 'א נוסף'],
+    ['71202', 'ת ליבה'],
+    ['71201', 'ז ליבה'],
+    ['71102', 'ב חובה הבאה'],
+    ['71101', 'א חובה הבאה'],
+    ['71002', 'ב חובה נוכחית'],
+    ['71001', 'א חובה קודמת']
+  ];
+  const makeFixture = ({ extraCourses = {}, extraLists = {}, extraStatuses = {}, week = [] } = {}) => {
+    const courses = {
+      ...Object.fromEntries(baseEntries.map(([id, name]) => [id, fitCourse(name, [fitGroup(`27${id}01`, 3, '10:00', '11:00')])])),
+      ...extraCourses
+    };
+    const data = {
+      year: 2027,
+      startYear: 2026,
+      specRule: { pick: 1, alone: [] },
+      specializations: [{ id: 's1', name: 'התמחות א', mandatory: 105, elective: 106 }],
+      lists: [
+        { code: 101, name: "קורסי חובה שנה א'", courses: ['71001', ...(extraLists[101] ?? [])] },
+        { code: 102, name: "קורסי חובה שנה ב'", courses: ['71002', ...(extraLists[102] ?? [])] },
+        { code: 103, name: "קורסי חובה שנה ג'", courses: ['71101', '71102', ...(extraLists[103] ?? [])] },
+        { code: 104, name: "קורסי חובה שנה ד'", courses: ['71401', '71402', ...(extraLists[104] ?? [])] },
+        { code: 105, name: 'התמחות א-חובה', courses: ['71201', '71202', ...(extraLists[105] ?? [])] },
+        { code: 106, name: 'התמחות א-בחירה', courses: ['71301', '71302', ...(extraLists[106] ?? [])] },
+        { code: 107, name: 'קורסי יחידה ללימודי חברה ורוח', courses: [...humIds, ...(extraLists[107] ?? [])] },
+        { code: 108, name: 'קורסי חובה לימודי אנגלית', courses: ['73001', '73002', ...(extraLists[108] ?? [])] }
+      ],
+      courses
+    };
+    const statuses = {
+      ...Object.fromEntries(Object.keys(courses).map((id) => [id, { status: 'available', reasons: [] }])),
+      ...extraStatuses
+    };
+    return synthCtx(data, statuses, { week, profile: specs });
+  };
+
+  const assertExact = (c) => {
+    const base = searchCourses(c, { fit: true });
+    const hum = searchCourses(c, { fit: true, kind: 'only-humanities' });
+    const eng = searchCourses(c, { fit: true, kind: 'only-english' });
+    const neither = searchCourses(c, { fit: true, kind: 'no-both' });
+    assert.deepEqual(base.list.map((x) => x.id), [...firstTen, ...humIds.slice(0, 20)]);
+    assert.equal(base.list.length, 30);
+    assert.equal(base.more, true);
+    assert.equal(base.grouped, true);
+    assert.equal(base.nextYear, 3);
+    const groupOrder = ['currentOrEarlier', 'nextYear', 'spec', 'other', 'humanities', 'english'];
+    assert.deepEqual(groupOrder.map((g) => base.list.filter((x) => x.group === g).length), [2, 2, 4, 2, 20, 0]);
+    assert.deepEqual(hum.list.map((x) => x.id), humIds);
+    assert.equal(hum.list.length, 24);
+    assert.equal(hum.more, false);
+    assert.deepEqual(eng.list.map((x) => x.id), ['73001', '73002']);
+    assert.equal(eng.more, false);
+    assert.deepEqual(neither.list.map((x) => x.id), firstTen);
+    assert.equal(neither.more, false);
+    return base;
+  };
+
+  assertExact(makeFixture());
+
+  const withDecoys = makeFixture({
+    week: [{ course: '77999', name: 'חוסם יום ב', day: 2, start: '08:00', end: '09:00', room: '' }],
+    extraCourses: {
+      70901: fitCourse('א דמי חסום 1', [fitGroup('277090101', 3, '10:00', '11:00')]),
+      70902: fitCourse('א דמי חסום 2', [fitGroup('277090201', 3, '10:00', '11:00')]),
+      70903: fitCourse('א דמי מלא 1', [fitGroup('277090301', 3, '10:00', '11:00', { full: true })]),
+      70904: fitCourse('א דמי מלא 2', [fitGroup('277090401', 3, '10:00', '11:00', { full: true })]),
+      70905: fitCourse('א דמי מתנגש 1', [fitGroup('277090501', 2, '08:00', '09:00')]),
+      70906: fitCourse('א דמי מתנגש 2', [fitGroup('277090601', 2, '08:00', '09:00')]),
+      70907: fitCourse('א דמי לא ברשימה 1', [fitGroup('277090701', 3, '10:00', '11:00')]),
+      70908: fitCourse('א דמי לא ברשימה 2', [fitGroup('277090801', 3, '10:00', '11:00')])
+    },
+    extraLists: {
+      101: ['70901', '70903'],
+      102: ['70905'],
+      107: ['70902', '70906'],
+      108: ['70904']
+    },
+    extraStatuses: {
+      70901: { status: 'blocked', reasons: [] },
+      70902: { status: 'blocked', reasons: [] }
+    }
+  });
+  assertExact(withDecoys);
+
+  const overlapBase = searchCourses(makeFixture({
+    extraLists: {
+      103: ['71001'],
+      105: ['71001', '71101'],
+      106: ['71201'],
+      107: ['71001', '71101', '71201'],
+      108: ['71001', '71301', '72001']
+    }
+  }), { fit: true });
+  assert.deepEqual(overlapBase.list.map((x) => x.id), [...firstTen, ...humIds.slice(0, 20)]);
+  assert.equal(overlapBase.list.length, 30);
+  assert.equal(overlapBase.more, true);
+  assert.equal(new Set(overlapBase.list.map((x) => x.id)).size, overlapBase.list.length);
+  assert.equal(find(overlapBase, '71001').group, 'currentOrEarlier');
+  assert.equal(find(overlapBase, '71101').group, 'nextYear');
+  assert.equal(find(overlapBase, '71201').group, 'spec');
+  assert.equal(find(overlapBase, '71301').group, 'spec');
+  assert.equal(find(overlapBase, '72001').group, 'humanities');
+
+  const nameOrder = searchCourses(makeFixture({
+    extraCourses: {
+      71299: fitCourse('א ליבה', [fitGroup('277129901', 3, '10:00', '11:00')]),
+      72999: fitCourse('א רוח', [fitGroup('277299901', 3, '10:00', '11:00')])
+    },
+    extraLists: {
+      105: ['71299'],
+      107: ['72999']
+    }
+  }), { fit: true });
+  assert.deepEqual(
+    nameOrder.list.filter((x) => x.group === 'spec').map((x) => x.id),
+    ['71299', '71201', '71202', '71301', '71302']
+  );
+  assert.deepEqual(
+    nameOrder.list.filter((x) => x.group === 'humanities').map((x) => x.id),
+    ['72999', ...humIds.slice(0, 18)]
+  );
+});
+
+test('final year no-specializations and evening fifth year', () => {
+  const CS11 = real('2027-1/11-2027.json');
+  const DS19 = real('2027-1/19-2026.json');
+  const E32 = real('2027-1/32-2024.json');
+  const makeCtx = (ds, year) => {
+    const profile = { year, amirnet: 120 };
+    const statuses = classify(ds, { passed: [], failed: {}, exempt: [], profile }).statuses;
+    return { data: { 'א': ds }, foreign: null, sem: 'א', week: [], inSchedule: new Set(), statuses, registered: false, owned: [], split: false, profile };
+  };
+
+  for (const ds of [CS11, DS19]) {
+    const r = searchCourses(makeCtx(ds, 3), { fit: true });
+    assert.equal(r.grouped, true);
+    assert.equal(r.nextYear, null);
+    assert.ok(r.list.length > 0);
+    assert.ok(!r.list.some((x) => x.group === 'nextYear' || x.group === 'spec'));
+  }
+
+  const c4 = makeCtx(E32, 4);
+  const r4 = searchCourses(c4, { fit: true });
+  assert.equal(r4.grouped, true);
+  assert.equal(r4.nextYear, 5);
+  assert.equal(find(searchCourses(c4, { fit: true, text: '30134' }), '30134').group, 'nextYear');
+
+  const c5 = makeCtx(E32, 5);
+  assert.equal(searchCourses(c5, { fit: true }).nextYear, null);
+  assert.equal(find(searchCourses(c5, { fit: true, text: '30134' }), '30134').group, 'currentOrEarlier');
+});
