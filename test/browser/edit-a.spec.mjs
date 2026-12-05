@@ -157,8 +157,12 @@ test('the dock of improve mode: the two screens and the record, the build tools 
 test('the changes button with no schedule loaded says so, and stays on the first screen', async (t) => {
   const page = await visit(t, 'desktop', { ...DONE }, '#edit');
   await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
-  await dock(page, 'changes').click();
-  await page.locator('#edMsg').filter({ hasText: 'טענו מערכת' }).waitFor();
+  const changes = dock(page, 'changes'), reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
+  assert.equal(await changes.isDisabled(), true);
+  assert.equal(await changes.getAttribute('aria-label'), reason);
+  assert.equal(await changes.getAttribute('title'), reason);
+  await changes.focus();
+  await page.keyboard.press('Enter');
   assert.equal(new URL(page.url()).hash, '#edit');
 });
 
@@ -371,10 +375,14 @@ test('the changes button leaves the record open when the changes screen cannot o
   await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
   await dock(page, 'me').click();
   await page.locator('#panel #me').waitFor({ state: 'visible' });
-  await dock(page, 'changes').click(); // no schedule loaded: it stays here and says so
-  await page.locator('#edMsg').filter({ hasText: 'טענו מערכת' }).waitFor();
+  const changes = dock(page, 'changes'), reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
+  assert.equal(await changes.isDisabled(), true);
+  assert.equal(await changes.getAttribute('aria-label'), reason);
+  assert.equal(await changes.getAttribute('title'), reason);
+  await changes.focus();
+  await page.keyboard.press('Enter');
   assert.equal(new URL(page.url()).hash, '#edit');
-  assert.equal(await page.locator('#panel').isVisible(), false, 'the record closed with the press, as the shell and its state agree');
+  assert.equal(await page.locator('#panel #me').isVisible(), true, 'the disabled button leaves the record open');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => location.hash), '#edit', 'Escape does not navigate');
 });

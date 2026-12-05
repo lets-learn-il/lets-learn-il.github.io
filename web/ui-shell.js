@@ -297,6 +297,14 @@ export function applyShell() {
       (improve && tool === 'me' && (!app.state || locked())) ||
       (improve && tool === 'changes' && !peekEdit().baseline.length);
     off ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');
+    if (improve && tool === 'changes' && !peekEdit().baseline.length) {
+      const reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
+      b.setAttribute('aria-label', reason);
+      b.setAttribute('title', reason);
+    } else {
+      b.removeAttribute('aria-label');
+      b.removeAttribute('title');
+    }
   }
   document.querySelector('.edit-stage')?.setAttribute('data-sheet', ui.editSheet === false ? 'closed' : 'open');
   const board = document.querySelector('.edit-board');
@@ -351,6 +359,7 @@ export function routeScroll(reason) {
 // Improve mode's dock: a step button goes to its screen, or opens and closes the sheet when it is the screen shown (a phone); the record is an overlay.
 export function openImprove(name, opener) {
   if (!termsOk() || app.loadFailed || !app.state) return;
+  if (name === 'changes' && !peekEdit().baseline.length) return;
   ui.toolOpener = opener ?? null;
   if (name === 'me') {
     if (locked()) return;

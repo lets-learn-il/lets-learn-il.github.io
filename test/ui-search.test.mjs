@@ -28,6 +28,7 @@ globalThis.document = {
   body: { dataset: { view: 'plan' } }
 };
 const made = [];
+const lifecycle = new Map();
 globalThis.Worker = class {
   constructor() {
     made.push(this);
@@ -35,7 +36,7 @@ globalThis.Worker = class {
   postMessage(m) {
     this.sent = m;
   }
-  terminate() {}
+  terminate() { this.terminated = true; }
 };
 Object.assign(globalThis, {
   matchMedia: () => ({ matches: false, addEventListener() {} }),
@@ -43,7 +44,7 @@ Object.assign(globalThis, {
   innerHeight: 800,
   scrollBy() {},
   scrollTo() {},
-  addEventListener() {}
+  addEventListener(name, fn) { lifecycle.set(name, fn); }
 });
 globalThis.location = { hash: '' };
 // a returning student: the terms accepted and the first-run pass over, so the search is not held back
@@ -57,6 +58,31 @@ const { ui } = await import('../web/ui-common.js');
 const { scheduleRun } = await import('../web/ui-search.js');
 const { CHG } = await import('../web/ui-actions.js');
 const started = () => new Promise((r) => setTimeout(r, 350)); // the 300 ms debounce is over: run() made its worker
+
+test('saved year course order is stable across visits regardless of solver traversal order', async (t) => {
+  const { syncPlanIds } = await import('../web/ui-view.js');
+  const storage = globalThis.localStorage, saved = new Map();
+  globalThis.localStorage = { ...storage, setItem: (k, v) => saved.set(k, v) };
+  t.after(() => { globalThis.localStorage = storage; });
+  app.sem = { 'א': mini(), 'ב': mini(), 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 2 } });
+  ui.running = false;
+  ui.cur = 0;
+  const first = { a: { courses: ['10336', '30112'] }, b: { courses: ['30136', '20816'] } };
+  const again = { a: { courses: ['30136', '10336', '30112'] }, b: { courses: ['20816'] } };
+  for (const result of [first, again]) {
+    ui.last = { results: [result] };
+    const before = JSON.stringify(result);
+    assert.deepEqual(syncPlanIds(), [...result.a.courses, ...result.b.courses], 'the display keeps semester order');
+    assert.equal(JSON.stringify(result), before, 'drawing never reorders the solver result');
+    if (result === first) {
+      saved.set('first', saved.get('afeka-sched-v1'));
+      app.state = normalize(JSON.parse(saved.get('first'))); // a second visit
+    }
+  }
+  assert.equal(saved.get('afeka-sched-v1'), saved.get('first'), 'identical course sets write identical storage');
+  ui.last = null;
+});
 
 test('ui-search: an answer or an error from a superseded worker is ignored', async () => {
   app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
@@ -367,4 +393,129 @@ test('a search completed on #learn saves the year and redraws Learn without show
   assert.equal(document.getElementById('board')['aria-busy'], 'false');
   assert.equal(document.getElementById('alts').hidden, true);
   assert.equal(shownCount, 1, 'an open progress map still follows the result');
+});
+
+test('page teardown cancels a debounced search and prevents late refreshes from starting workers', async (t) => {
+  t.after(() => lifecycle.get('pageshow')?.({ persisted: false }));
+  app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 1 }, scope: 'א' });
+  ui.last = null;
+  refresh();
+  const count = made.length;
+  scheduleRun();
+  lifecycle.get('pagehide')?.();
+  scheduleRun(); // an outstanding data refresh finishes after pagehide
+  await started();
+  assert.equal(made.length, count);
+  assert.equal(ui.running, false);
+});
+
+test('page teardown terminates workers, ignores their replies and resumes an interrupted cached page', async (t) => {
+  t.after(() => lifecycle.get('pageshow')?.({ persisted: false }));
+  app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 1 }, scope: 'א' });
+  ui.last = null;
+  refresh();
+  scheduleRun();
+  await started();
+  const worker = made.at(-1), count = made.length;
+  lifecycle.get('pagehide')?.();
+  assert.equal(worker.terminated, true);
+  worker.onmessage({ data: { results: [{ courses: ['A'] }] } });
+  assert.equal(ui.running, false);
+  assert.equal(ui.last, null, 'a terminated worker cannot render into the outgoing document');
+  lifecycle.get('pageshow')({ persisted: true });
+  await started();
+  assert.equal(made.length, count + 1);
+  made.at(-1).onmessage({ data: { results: [] } });
+  lifecycle.get('pagehide')();
+  lifecycle.get('pageshow')({ persisted: true });
+  await started();
+  assert.equal(made.length, count + 1, 'a completed search needs no restart');
+});
+
+test('bfcache restore redraws a completed cap preview without an inert Apply button', async (t) => {
+  const { renderView } = await import('../web/ui-view.js');
+  const { probeCap } = await import('../web/ui-search.js');
+  const get = document.getElementById, pills = el();
+  document.getElementById = (id) => id === 'pills' ? pills : get(id);
+  t.after(() => {
+    document.getElementById = get;
+    lifecycle.get('pageshow')({ persisted: false });
+  });
+  app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 1 }, scope: 'א' });
+  app.state.constraints.maxCredits = 9;
+  refresh();
+  const result = { courses: ['A'], groups: ['A2'], exams: [], split: [], score: 0, breakdown: {}, alts: {}, explanation: '' };
+  ui.last = { results: [result], partial: false, diagnosis: [], ms: 1500 };
+  ui.running = false;
+  ui.cur = 0;
+  renderView();
+  probeCap();
+  made.at(-1).onmessage({ data: {
+    results: [{ ...result, courses: ['A', 'Q0'], groups: ['A2', 'Q01'] }], partial: false, diagnosis: []
+  } });
+  assert.match(pills.innerHTML, /data-act="capApply"/, 'the completed preview offers Apply before navigation');
+  lifecycle.get('pagehide')();
+  lifecycle.get('pageshow')({ persisted: true });
+  assert.doesNotMatch(pills.innerHTML, /data-act="capApply"/, 'the invalidated preview cannot offer an inert Apply');
+  assert.match(pills.innerHTML, /data-act="capProbe"/, 'the restored page offers a fresh probe');
+});
+
+test('bfcache restore keeps the interrupted Search More budget multiplier', async (t) => {
+  t.after(() => {
+    lifecycle.get('pagehide')();
+    lifecycle.get('pageshow')({ persisted: false });
+  });
+  app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 1 }, scope: 'א' });
+  ui.last = null;
+  refresh();
+  ui.moreMul = 4;
+  scheduleRun(true);
+  await started();
+  const worker = made.at(-1);
+  assert.equal(worker.sent.timeLimitMs, 6000);
+  lifecycle.get('pagehide')();
+  lifecycle.get('pageshow')({ persisted: true });
+  await started();
+  assert.notEqual(made.at(-1), worker, 'the interrupted search restarts');
+  assert.equal(made.at(-1).sent.timeLimitMs, 6000, 'Search More resumes with its extended budget');
+  assert.equal(ui.moreMul, 4);
+});
+
+test('bfcache restore on #learn leaves alternatives hidden', (t) => {
+  const get = document.getElementById, alts = el(), hash = location.hash;
+  document.getElementById = (id) => id === 'alts' ? alts : get(id);
+  t.after(() => {
+    document.getElementById = get;
+    location.hash = hash;
+    lifecycle.get('pageshow')({ persisted: false });
+  });
+  app.sem = { 'א': mini(), 'ב': null, 'קיץ': null };
+  app.state = normalize({ v: 1, programSet: true, passed: [], profile: { year: 1 }, scope: 'א' });
+  refresh();
+  ui.last = { results: [{ courses: ['A'], groups: ['A2'], exams: [], split: [], score: 0, breakdown: {}, alts: {}, explanation: '' }] };
+  ui.cur = 0;
+  ui.running = false;
+  location.hash = '#learn';
+  alts.hidden = true;
+  lifecycle.get('pagehide')();
+  lifecycle.get('pageshow')({ persisted: true });
+  assert.equal(alts.hidden, true);
+});
+
+test('bfcache restore with app.data null does not throw', (t) => {
+  const data = app.data, hash = location.hash;
+  t.after(() => {
+    app.data = data;
+    location.hash = hash;
+    lifecycle.get('pageshow')({ persisted: false });
+  });
+  location.hash = '';
+  app.data = null;
+  ui.running = false;
+  lifecycle.get('pagehide')();
+  assert.doesNotThrow(() => lifecycle.get('pageshow')({ persisted: true }));
 });

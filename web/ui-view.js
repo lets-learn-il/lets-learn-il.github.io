@@ -299,7 +299,8 @@ export function syncPlanIds() {
   const ids = raw && !none ? resCourses(raw) : [];
   if (summerScope()) app.summerIds = ids;
   else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
-    state.yearIds = ids;
+    // This is a course set for summer prerequisites; solver traversal and semester placement do not define its order.
+    state.yearIds = [...ids].sort();
     save();
   } // summer is planned on top of the last shown year; a single-semester plan is a year only without a ב׳ file
   app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]);

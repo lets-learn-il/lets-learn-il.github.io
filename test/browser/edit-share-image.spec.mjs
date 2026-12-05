@@ -71,7 +71,7 @@ test('phone: with a proposal, the button follows "שמור הצעה" and sends o
   assert.equal(s.type, 'image/png');
   assert.ok(s.size > 20000, `size ${s.size}`);
   assert.equal(s.url, null, 'the link goes inside the text');
-  assert.match(s.text, /שיתף\/ה איתך מערכת שעות: http.*#f=/);
+  assert.match(s.text, /המערכת של חבר: http.*#f=/);
   const groups = await linkGroups(page, s.text);
   assert.ok(groups.every((g) => !g.startsWith('fixed:')));
   // the link is the proposal shown: saving it makes those groups the schedule
@@ -135,7 +135,7 @@ test('phone: a week of fixed lessons only goes with no link', async (t) => {
   const [s] = await shares(page);
   assert.equal(s.type, 'image/png');
   assert.ok(!s.text.includes('#f='), s.text);
-  assert.match(s.text, /שיתף\/ה איתך מערכת שעות:$/);
+  assert.match(s.text, /המערכת של חבר:$/);
 });
 
 test('desktop without file sharing: the PNG downloads and the link is copied (the dialog, as the test page has no clipboard)', async (t) => {

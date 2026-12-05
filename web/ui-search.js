@@ -4,10 +4,28 @@ import { gated, yearSearch, toast, focusWeek, $, ui } from './ui-common.js';
 import { renderView, hasAlternatives, syncPlanIds } from './ui-view.js';
 import { altLabelText } from './ui-text.js';
 import { showWeights } from './solver-core.js';
+import { routeA } from './shell-routes.js';
 
 // ---------- search ----------
 export const MAX_MS = 12000; // "חפש עוד" doubles the time limit up to this
+let pageHidden = false, resumeRun = false;
+// A reload/navigation can leave the debounce or a module worker's fetch in flight (WebKit reports an access-control error).
+globalThis.addEventListener?.('pagehide', () => {
+  pageHidden = true;
+  resumeRun = ui.running;
+  cancelRun();
+});
+globalThis.addEventListener?.('pageshow', (e) => {
+  pageHidden = false;
+  if (e.persisted && resumeRun) scheduleRun(true);
+  else if (e.persisted && app.data && routeA(location.hash).mode === 'build') keepFocus(renderView);
+  resumeRun = false;
+});
 export function scheduleRun(again = false) {
+  if (pageHidden) {
+    resumeRun = true; // a data refresh may finish after pagehide; search when the cached page returns
+    return;
+  }
   if (!again) ui.moreMul = 1;
   clearTimeout(ui.timer);
   ui.probeWorker?.terminate();
@@ -132,6 +150,7 @@ function searchMessage(courses, constraints, ms) {
 // One more search at the cap + 1 (a year: per semester), for capLine in ui-view. The saved cap and the plan on the screen stay.
 // Any new search drops it (scheduleRun).
 export function probeCap() {
+  if (pageHidden) return;
   const { constraints } = app.state,
     cap = constraints.maxCredits + 1,
     ms = yearSearch() ? 3000 : 1500,

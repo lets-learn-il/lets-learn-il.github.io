@@ -462,12 +462,13 @@ const coursesReady = async (page) => {
   await idle(page);
   await card(page, COURSE).locator('.a-ok').waitFor({ state: 'attached', timeout: 30000 });
 };
-// A real change of the card's course ("must": it was "maybe"), which redraws the whole tool: the card's node is replaced, then the search ends
+// A real change of the card's course (required courses now default to "must"), then the search ends.
 async function redraw(page) {
   await card(page, COURSE).evaluate((e) => (e.dataset.old = '1'));
-  await card(page, COURSE).locator('input[name^="mode-"][value="must"]').first().evaluate((e) => e.click());
+  const next = await card(page, COURSE).locator('input[name^="mode-"]:checked').first().inputValue() === 'must' ? 'optional' : 'must';
+  await card(page, COURSE).locator(`input[name^="mode-"][value="${next}"]`).first().evaluate((e) => e.click());
   await page.waitForFunction(() => !document.querySelector('#side article.course[data-old]') && document.querySelector('#side .a-crs-name'), null, { timeout: 30000 });
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('afeka-sched-v1')).choices['20816'] === 'must');
+  await page.waitForFunction((mode) => JSON.parse(localStorage.getItem('afeka-sched-v1')).choices['20816'] === mode, next);
   await idle(page);
 }
 
