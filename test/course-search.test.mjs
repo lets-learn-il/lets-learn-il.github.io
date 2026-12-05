@@ -1,7 +1,8 @@
 // The improve page's course search (web/course-search.js): pure, on the frozen real data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { searchCourses, stripTitle, optionLine, MAX_RESULTS, matches } from '../web/course-search.js';
+import { searchCourses, stripTitle, optionLine, MAX_RESULTS, matches, fitCompanions } from '../web/course-search.js';
+import { buildOptions } from '../web/solver-core.js';
 import { classify } from '../web/rules.js';
 import { real } from './fixtures/real.mjs';
 
@@ -297,4 +298,257 @@ test('matches shares improve search code, name and lecturer matching, including 
   const many = Array.from({ length: MAX_RESULTS + 15 }, (_, i) => ({ code: String(i), name: 'בדיקה', groups: [] }));
   assert.equal(many.filter((x) => matches(x, 'בדיקה')).length, MAX_RESULTS + 15);
   assert.equal(matches({ code: '123', name: 'בלי קבוצות', groups: [] }, '123'), true, 'also courses with no teaching groups');
+});
+
+// ---- fitCompanions (Task A1) ----
+const fitGroup = (id, day, start, end, extra = {}) => ({
+  id, type: 'סופי-הרצאה', primary: true, lecturer: 'מר בדיקה', full: false, semester: 'א', linked: [],
+  meetings: [{ day, start, end, room: '' }], exams: [], ...extra
+});
+const fitCourse = (name, groups) => ({ name, credits: 3, offered: true, prereqs: [], groups });
+const fitWeek = [{ course: '77999', name: 'במערכת', day: 3, start: '08:00', end: '09:00', room: '' }];
+const fitCtx = (statuses, extra = {}) => ({
+  week: fitWeek, inSchedule: new Set(), statuses, registered: false, owned: [], split: false, ...extra
+});
+
+test('repeated real requirements share one assignment', () => {
+  const parallel = OTHER.courses['10225'].prereqs.filter((p) => p.kind === 'מקביל');
+  assert.equal(parallel.length, 3);
+  assert.ok(parallel.every((p) => p.anyOf.some((a) => a.id === '10208')));
+  const data = {
+    courses: {
+      10225: fitCourse(OTHER.courses['10225'].name, [fitGroup('271022501', 3, '10:00', '11:00')]),
+      10208: fitCourse(OTHER.courses['10208'].name, [fitGroup('271020801', 3, '12:00', '13:00')])
+    }
+  };
+  const statuses = {
+    10225: { status: 'conditional', reasons: [], missingParallel: parallel.map((p) => p.anyOf.map((a) => a.id).filter(Boolean)) },
+    10208: { status: 'available', reasons: [] }
+  };
+  assert.deepEqual(statuses['10225'].missingParallel, [['10208'], ['10208'], ['10208']]);
+  const rootOpt = buildOptions(data.courses['10225'])[0];
+  const result = fitCompanions('10225', rootOpt, fitCtx(statuses), data, { weekDays: new Set([3]), relevant: new Set(['10225', '10208']) });
+  assert.deepEqual(result.withIds, ['10208']);
+  assert.equal(result.selected.size, 2);
+  assert.deepEqual(result.selected.get('10208').groups, ['271020801']);
+});
+
+test('shared nested companion is reused', () => {
+  const data = {
+    courses: {
+      77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]),
+      77002: fitCourse('מקביל א', [fitGroup('277700201', 3, '11:00', '12:00')]),
+      77003: fitCourse('מקביל ב', [fitGroup('277700301', 3, '12:00', '13:00')]),
+      77004: fitCourse('מקביל משותף', [fitGroup('277700401', 3, '13:00', '14:00')])
+    }
+  };
+  const statuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002'], ['77003']] },
+    77002: { status: 'conditional', reasons: [], missingParallel: [['77004']] },
+    77003: { status: 'conditional', reasons: [], missingParallel: [['77004']] },
+    77004: { status: 'available', reasons: [] }
+  };
+  const relevant = new Set(['77001', '77002', '77003', '77004']);
+  const result = fitCompanions('77001', buildOptions(data.courses['77001'])[0], fitCtx(statuses), data, { weekDays: new Set([3]), relevant });
+  assert.deepEqual(result.withIds, ['77002', '77003', '77004']);
+  assert.equal(result.selected.size, 4);
+});
+
+test('backtracks across alternatives and options', () => {
+  const make = (g2, g4) => ({
+    courses: {
+      77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]),
+      77002: fitCourse('חלופה א', g2),
+      77003: fitCourse('חובה שנייה', [fitGroup('277700301', 3, '11:00', '12:00')]),
+      ...(g4 && { 77004: fitCourse('חלופה ב', g4) })
+    }
+  });
+  const statuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002', '77004'], ['77003']] },
+    77002: { status: 'available', reasons: [] },
+    77003: { status: 'available', reasons: [] },
+    77004: { status: 'available', reasons: [] }
+  };
+  const relevant = new Set(['77001', '77002', '77003', '77004']);
+  const run = (d) => fitCompanions('77001', buildOptions(d.courses['77001'])[0], fitCtx(statuses), d, { weekDays: new Set([3]), relevant });
+
+  const twoOpts = run(make([fitGroup('277700201', 3, '11:00', '12:00'), fitGroup('277700202', 3, '12:00', '13:00')], [fitGroup('277700401', 3, '13:00', '14:00')]));
+  assert.deepEqual(twoOpts.selected.get('77002').groups, ['277700202']);
+  assert.deepEqual(twoOpts.withIds, ['77002', '77003']);
+
+  const altBackup = run(make([fitGroup('277700201', 3, '11:00', '12:00')], [fitGroup('277700401', 3, '13:00', '14:00')]));
+  assert.deepEqual(altBackup.withIds, ['77004', '77003']);
+  assert.deepEqual(altBackup.selected.get('77004').groups, ['277700401']);
+
+  const none = run(make([fitGroup('277700201', 3, '11:00', '12:00')], null));
+  assert.equal(none, null);
+});
+
+test('root week and sibling overlap reject', () => {
+  const relevant = new Set(['77001', '77002', '77003', '77004']);
+  const run = (courses, statuses) => {
+    const data = { courses: { 77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]), ...courses } };
+    return fitCompanions('77001', buildOptions(data.courses['77001'])[0], fitCtx(statuses), data, { weekDays: new Set([3]), relevant });
+  };
+
+  assert.equal(run(
+    { 77002: fitCourse('מתנגש בשורש', [fitGroup('277700201', 3, '10:00', '11:00')]) },
+    { 77001: { status: 'conditional', reasons: [], missingParallel: [['77002']] }, 77002: { status: 'available', reasons: [] } }
+  ), null);
+
+  assert.equal(run(
+    { 77002: fitCourse('מתנגש בשבוע', [fitGroup('277700201', 3, '08:00', '09:00')]) },
+    { 77001: { status: 'conditional', reasons: [], missingParallel: [['77002']] }, 77002: { status: 'available', reasons: [] } }
+  ), null);
+
+  assert.equal(run(
+    {
+      77002: fitCourse('מקביל א', [fitGroup('277700201', 3, '12:00', '13:00')]),
+      77003: fitCourse('מקביל ב', [fitGroup('277700301', 3, '12:00', '13:00')])
+    },
+    {
+      77001: { status: 'conditional', reasons: [], missingParallel: [['77002'], ['77003']] },
+      77002: { status: 'available', reasons: [] },
+      77003: { status: 'available', reasons: [] }
+    }
+  ), null);
+
+  const recovered = run(
+    {
+      77002: fitCourse('ענף נכשל', [fitGroup('277700201', 3, '12:00', '13:00')]),
+      77004: fitCourse('מקביל נכשל', [fitGroup('277700401', 3, '10:00', '11:00')]),
+      77003: fitCourse('ענף תקין', [fitGroup('277700301', 3, '12:00', '13:00')])
+    },
+    {
+      77001: { status: 'conditional', reasons: [], missingParallel: [['77002', '77003']] },
+      77002: { status: 'conditional', reasons: [], missingParallel: [['77004']] },
+      77004: { status: 'available', reasons: [] },
+      77003: { status: 'available', reasons: [] }
+    }
+  );
+  assert.deepEqual(recovered.withIds, ['77003']);
+  assert.equal(recovered.selected.size, 2);
+  assert.equal(recovered.selected.has('77002'), false);
+});
+
+test('full and extra-day companion parts reject', () => {
+  const relevant = new Set(['77001', '77002']);
+  const statuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002']] },
+    77002: { status: 'available', reasons: [] }
+  };
+  const makeData = (groups) => ({
+    courses: {
+      77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]),
+      77002: fitCourse('מקביל', groups)
+    }
+  });
+
+  const fullData = makeData([fitGroup('277700201', 3, '12:00', '13:00', { full: true })]);
+  const rootOpt = buildOptions(fullData.courses['77001'])[0];
+  assert.equal(fitCompanions('77001', rootOpt, fitCtx(statuses, { registered: false, owned: [] }), fullData, { weekDays: new Set([3]), relevant }), null);
+  const ownedOk = fitCompanions('77001', rootOpt, fitCtx(statuses, { registered: false, owned: ['277700201'] }), fullData, { weekDays: new Set([3]), relevant });
+  assert.deepEqual(ownedOk.withIds, ['77002']);
+
+  const fullLabData = makeData([
+    fitGroup('277700201', 3, '12:00', '13:00', { type: 'סופי-הרצאה+מעבדה', linked: ['277700201/1'] }),
+    fitGroup('277700201/1', 3, '13:00', '14:00', { type: 'מעבדה', primary: false, full: true })
+  ]);
+  assert.equal(fitCompanions('77001', rootOpt, fitCtx(statuses), fullLabData, { weekDays: new Set([3]), relevant }), null);
+
+  const day5Data = makeData([fitGroup('277700201', 5, '12:00', '13:00')]);
+  assert.equal(fitCompanions('77001', rootOpt, fitCtx(statuses), day5Data, { weekDays: new Set([3]), relevant }), null);
+  const anyDay = fitCompanions('77001', rootOpt, fitCtx(statuses), day5Data, { weekDays: null, relevant });
+  assert.deepEqual(anyDay.withIds, ['77002']);
+
+  const day5LabData = makeData([
+    fitGroup('277700201', 3, '12:00', '13:00', { type: 'סופי-הרצאה+מעבדה', linked: ['277700201/1'] }),
+    fitGroup('277700201/1', 5, '13:00', '14:00', { type: 'מעבדה', primary: false })
+  ]);
+  assert.equal(fitCompanions('77001', rootOpt, fitCtx(statuses), day5LabData, { weekDays: new Set([3]), relevant }), null);
+});
+
+test('scheduled cycles and deep obligations terminate', () => {
+  const twoData = {
+    courses: {
+      77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]),
+      77002: fitCourse('מקביל', [fitGroup('277700201', 3, '11:00', '12:00')])
+    }
+  };
+  const rootOpt = buildOptions(twoData.courses['77001'])[0];
+
+  const schedStatuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002'], ['77002']] },
+    77002: { status: 'available', reasons: [] }
+  };
+  const sched = fitCompanions('77001', rootOpt, fitCtx(schedStatuses, { inSchedule: new Set(['77002']) }), twoData, {
+    weekDays: new Set([3]), relevant: new Set(['77001', '77002'])
+  });
+  assert.deepEqual(sched.withIds, []);
+  assert.equal(sched.selected.size, 1);
+
+  const cycleStatuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002']] },
+    77002: { status: 'conditional', reasons: [], missingParallel: [['77001']] }
+  };
+  const cyc = fitCompanions('77001', rootOpt, fitCtx(cycleStatuses), twoData, {
+    weekDays: new Set([3]), relevant: new Set(['77001', '77002'])
+  });
+  assert.deepEqual(cyc.withIds, ['77002']);
+  assert.equal(cyc.selected.size, 2);
+
+  const ids = ['77001', '77002', '77003', '77004', '77005', '77006'];
+  const chainData = {
+    courses: Object.fromEntries(ids.map((cid, i) => {
+      const h = 10 + i;
+      return [cid, fitCourse(`שרשרת ${i + 1}`, [fitGroup(`27${cid}01`, 3, `${h}:00`, `${h + 1}:00`)])];
+    }))
+  };
+  const chainStatuses = (lastStatus) => Object.fromEntries(ids.map((cid, i) => [
+    cid,
+    i < ids.length - 1
+      ? { status: 'conditional', reasons: [], missingParallel: [[ids[i + 1]]] }
+      : { status: lastStatus, reasons: [] }
+  ]));
+  const chainRelevant = new Set(ids);
+  const chainRoot = buildOptions(chainData.courses['77001'])[0];
+
+  assert.equal(fitCompanions('77001', chainRoot, fitCtx(chainStatuses('blocked')), chainData, {
+    weekDays: new Set([3]), relevant: chainRelevant
+  }), null);
+  const chainOk = fitCompanions('77001', chainRoot, fitCtx(chainStatuses('available')), chainData, {
+    weekDays: new Set([3]), relevant: chainRelevant
+  });
+  assert.deepEqual(chainOk.withIds, ['77002', '77003', '77004', '77005', '77006']);
+  assert.equal(chainOk.selected.size, 6);
+});
+
+test('irrelevant companions cannot enter', () => {
+  const data = {
+    courses: {
+      77001: fitCourse('שורש', [fitGroup('277700101', 3, '10:00', '11:00')]),
+      77002: fitCourse('לא רלוונטי', [fitGroup('277700201', 3, '12:00', '13:00')]),
+      77003: fitCourse('רלוונטי', [fitGroup('277700301', 3, '12:00', '13:00')])
+    }
+  };
+  const rootOpt = buildOptions(data.courses['77001'])[0];
+
+  const soleStatuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002']] },
+    77002: { status: 'available', reasons: [] }
+  };
+  assert.equal(fitCompanions('77001', rootOpt, fitCtx(soleStatuses), data, {
+    weekDays: new Set([3]), relevant: new Set(['77001'])
+  }), null);
+
+  const altStatuses = {
+    77001: { status: 'conditional', reasons: [], missingParallel: [['77002', '77003']] },
+    77002: { status: 'available', reasons: [] },
+    77003: { status: 'available', reasons: [] }
+  };
+  const ok = fitCompanions('77001', rootOpt, fitCtx(altStatuses), data, {
+    weekDays: new Set([3]), relevant: new Set(['77001', '77003'])
+  });
+  assert.deepEqual(ok.withIds, ['77003']);
+  assert.equal(ok.selected.size, 2);
 });

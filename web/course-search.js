@@ -10,7 +10,7 @@
 //   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, options: [{ ids, line, lecturer, fit, clash }] }]
 //     fit: 'fits' (no part clashes with the week, the course itself left out) | 'clash' (names in `clash`) | 'full' (a part is full)
 //   empty: nothing was asked (no text, day or hour): no list, the caller says how to ask.
-import { buildOptions, meetingsMask, overlaps } from './solver-core.js';
+import { buildOptions, meetingsMask, merge, overlaps } from './solver-core.js';
 import { NO_HOURS_TEXT } from './rules.js';
 
 export const MAX_RESULTS = 30;
@@ -94,6 +94,43 @@ function companions(id, ctx, data, seen = new Set([id]), depth = 0) {
     out.push(pick, ...deeper);
   }
   return [...new Set(out)];
+}
+
+// Complete parallel-companion assignment for fit mode: backtracks jointly over obligations, alternatives and buildOptions so every
+// new companion fits the displayed week, root option, siblings, owned-full rules, optional day set and applicable degree lists.
+export function fitCompanions(id, rootOption, ctx, data, { weekDays = null, relevant } = {}) {
+  const inSchedule = ctx.inSchedule ?? new Set();
+  const owned = ctx.owned ?? [], split = !!ctx.split;
+  const reqsOf = (cid) => (ctx.statuses?.[cid]?.missingParallel ?? []).map((alternatives) => ({ ownerId: cid, alternatives }));
+  const optCache = new Map();
+  const optionsOf = (cid) => {
+    if (!optCache.has(cid)) {
+      const c = data.courses[cid];
+      const opts = c?.groups.length
+        ? buildOptions(c, { includeFull: false, allowFull: owned, split })
+          .filter((o) => o.meetings.some((m) => m.day) && (!weekDays || o.meetings.every((m) => !m.day || weekDays.has(m.day))))
+        : [];
+      optCache.set(cid, opts);
+    }
+    return optCache.get(cid);
+  };
+  const solve = (selected, withIds, mask, pending) => {
+    if (!pending.length) return { withIds, selected };
+    const [head, ...rest] = pending;
+    if (head.alternatives.some((x) => inSchedule.has(x) || selected.has(x))) return solve(selected, withIds, mask, rest);
+    for (const alt of new Set(head.alternatives)) {
+      if (!relevant?.has(alt) || !OPEN.includes(ctx.statuses?.[alt]?.status)) continue;
+      for (const opt of optionsOf(alt)) {
+        if (overlaps(mask, opt.mask)) continue;
+        const nextSelected = new Map(selected);
+        nextSelected.set(alt, opt);
+        const found = solve(nextSelected, [...withIds, alt], merge(mask, opt.mask), [...rest, ...reqsOf(alt)]);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return solve(new Map([[id, rootOption]]), [], merge(meetingsMask(ctx.week ?? []), rootOption.mask), reqsOf(id));
 }
 
 export function searchCourses(ctx, query) {
