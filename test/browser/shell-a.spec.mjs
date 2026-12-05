@@ -186,16 +186,16 @@ for (const width of [320, 1280])
     await page.waitForFunction(() => document.activeElement?.classList.contains('menu-btn'));
   });
 
-// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, ten closed questions, the support address in the last, back to its row
+// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, thirteen closed questions, the support address in the last, back to its row
 for (const width of [320, 1280])
-  test(`${width}: the menu's questions page: ten closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
+  test(`${width}: the menu's questions page: thirteen closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
     const page = await visit(t, { width, height: 900 }, DONE);
     await weekReady(page);
     await page.locator('.menu-btn').click();
     await page.locator('#drawer [data-k="menu-faq"]').click();
     assert.equal(await page.locator('#drawerTitle').textContent(), 'שאלות נפוצות');
     const qs = page.locator('#drawer .faq details');
-    assert.equal(await qs.count(), 10);
+    assert.equal(await qs.count(), 13);
     assert.deepEqual(await qs.evaluateAll((ds) => ds.filter((d) => d.open).length), 0);
     for (const sum of await page.locator('#drawer .faq summary').all()) assert.ok((await sum.boundingBox()).height >= 44);
     await page.locator('#drawer .faq summary').first().click();

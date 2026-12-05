@@ -268,7 +268,9 @@ export const ACT = {
   tour() {
     // the replay is in ☰; the menu closes first, and the tour returns to the ☰ button
     const d = $('drawer'),
-      start = () => startTour('intro', () => document.querySelector('.menu-btn'));
+      view = document.body.dataset.view,
+      part = view === 'learn' ? 'learn' : view === 'edit' ? 'edit' : 'intro',
+      start = () => startTour(part, () => document.querySelector('.menu-btn'));
     if (d.open) {
       d.addEventListener('close', () => setTimeout(start), { once: true });
       d.close();

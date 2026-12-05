@@ -1,5 +1,5 @@
-// The first-visit tour (owner's request): Driver.js, hosted in vendor/driver/, two parts. `intro` walks the step bar once, after the gate (the terms, the track
-// and the study year) is done; `plans` explains the board the first time step 4 shows an alternative. The replay button "סיור באתר" runs `intro` again.
+// The first-visit tour (owner's request): Driver.js, hosted in vendor/driver/. `intro` walks the build frame once, after the gate (the terms, the track
+// and the study year) is done; `plans` explains the board the first time an alternative is shown; `learn` and `edit` walk those tabs when replayed from ☰.
 // Seen parts are kept in localStorage; when it throws, the in-memory set still keeps a part from showing twice in one page load.
 export const TOUR_KEY = 'afeka-sched-v1-tour';
 const seen = new Set();
@@ -21,30 +21,60 @@ export function markTour(part) {
 }
 
 // The stops: a selector (the first visible match is used) and the text, which Driver.js writes with innerHTML, so plain text only (tour.test.mjs).
-// The tabs, the tools in the dock, the menu. The board is always on screen, so its part is the second one.
+// The tabs, the tools in the dock, the menu. The board has its own part (`plans`); Learn and Edit have context-specific sets (`learn`, `edit`).
 export const TOUR_INTRO_A = [
-  { sel: '.a-top .modes', text: 'שני מצבים: לבנות מערכת חדשה, או לשפר מערכת שכבר יש לך.' },
+  { sel: '.a-top .modes', text: 'שלוש לשוניות: לבנות מערכת חדשה, לשפר מערכת קיימת ולמידה. בלמידה מתכננים את תקופת המבחנים.' },
   { sel: '.dock', text: 'הכלים נמצאים כאן. כל כלי נפתח ליד הלוח, ואפשר לעבור ביניהם בכל רגע.' },
   { sel: '.dock [data-tool="me"]', text: 'המצב שלי: מסלול, שנה ומה כבר עברת. אפשר לייבא את גליון הציונים.' },
   { sel: '.dock [data-tool="me"]', text: 'משנה ב׳ ומעלה, קורסי החובה של שנים קודמות מסומנים מראש כ״עברתי״. מסמנים מה לא עברת.' },
-  { sel: '.dock [data-tool="courses"]', text: 'קורסים: מה ללמוד בסמסטר. מוצגים רק קורסים שפתוחים לך.' },
+  { sel: '.dock [data-tool="courses"]', text: 'קורסים: מה ללמוד בסמסטר. קורסי חובה זמינים מסומנים מראש כ״חובה״, ואפשר לשנות ל״אולי״ או ל״לא״.' },
   { sel: '.dock [data-tool="wishes"]', text: 'מה חשוב לי: יום פנוי, בלי חלונות, עם חברים, שעות התחלה וסיום.' },
-  { sel: '.dock [data-tool="out"]', text: 'להוציא: רשימה להרשמה, סיכום לפגישה עם היועץ, ושיתוף וגיבוי.' },
+  {
+    sel: '.dock [data-tool="out"]',
+    text: 'להוציא: רשימה להרשמה, סיכום ליועץ ושיתוף. שומרים וטוענים קובץ גיבוי במכשיר אחר; נתוני הלמידה אינם כלולים.'
+  },
   { sel: '.menu-btn', text: 'בתפריט: סיור, שאלות נפוצות, מפה, תנאי שימוש ומידע. זה כלי עזר לתכנון, ההרשמה עצמה באפקה-נט.' }
 ];
 // Once, for a visitor who saw the old tour (or the new intro already): what changed, in three stops. Part `shell`.
 export const TOUR_NEW_A = [
-  { sel: '.a-top .modes', text: 'חדש: הלוח תמיד על המסך. שתי הלשוניות למעלה: מערכת חדשה, או שיפור של מערכת שכבר יש לך.' },
-  { sel: '.dock', text: 'חדש: הכלים כאן, וכל כלי נפתח ליד הלוח. המצב שלי, הקורסים וההעדפות נשארו כמו שהיו.' },
-  { sel: '.dock [data-tool="out"]', text: 'חדש: ״להוציא״ מחזיק את רשימת ההרשמה, הסיכום ליועץ והשיתוף. הסיור המלא נמצא בתפריט.' }
+  { sel: '.a-top .modes', text: 'חדש: שלוש לשוניות: מערכת חדשה, שיפור מערכת קיימת ולמידה. בלמידה מתכננים את תקופת המבחנים.' },
+  { sel: '.dock', text: 'חדש: הכלים כאן, וכל כלי נפתח ליד הלוח. קורסי חובה זמינים מסומנים מראש כ״חובה״, ואפשר לשנות ל״אולי״ או ל״לא״.' },
+  {
+    sel: '.dock [data-tool="out"]',
+    text: 'חדש: ב״להוציא״ שומרים קובץ גיבוי וטוענים במכשיר אחר (בלי נתוני הלמידה), לצד רשימה להרשמה וסיכום ליועץ. הסיור המלא בתפריט.'
+  }
 ];
 export const TOUR_PLANS_A = [
   { sel: '#switcher', text: 'כל חלופה היא מערכת שלמה בלי התנגשויות. החיצים עוברים ביניהן, ובטלפון גם החלקה על הלוח.' },
   { sel: '#week .blk', text: 'לחיצה על קבוצה מראה מרצה, מקומות פנויים ומתי זה נבדק.' },
-  { sel: '.dock [data-tool="out"]', text: 'להוציא: רשימה להרשמה, סיכום לפגישה עם היועץ, ושיתוף.' }
+  {
+    sel: '.dock [data-tool="out"]',
+    text: 'להוציא: רשימה להרשמה, סיכום ליועץ ושיתוף. שומרים קובץ גיבוי וטוענים אותו במכשיר אחר; נתוני הלמידה אינם כלולים.'
+  }
 ];
+// Learn tab (`#learn`): only elements visible on that screen are shown.
+export const TOUR_LEARN_A = [
+  { sel: '.a-top [data-mode="learn"]', text: 'בלמידה מתכננים מבחנים ומוצאים הוראות למטלות Moodle ביומן.' },
+  { sel: '#learnMoodle .learn-moodle-sum', text: 'כאן ההוראות להצגת מטלות Moodle ביומן. את הכתובת האישית מוסיפים ביומן שלכם.' },
+  { sel: '#learnExams .learn-options', text: 'בוחרים מועד א׳, מועד ב׳ או דחייה, ובודקים התנגשויות והשלכות.' },
+  { sel: '#learnPlan', text: 'אפשר להזיז בלוקים, לסמן בוצע ולנעול ימים. הלוח נשמר במכשיר הזה בלבד.' },
+  { sel: '[data-act="learnExport"]', text: 'מייצאים ליומן נפרד. אחרי שינוי, מוחקים את הייבוא הקודם ומייבאים מחדש.' }
+];
+// Improve tab (`#edit`, `#edit/changes`): registered-schedule tracking (S1) and saved schedules (S2); missing targets are skipped.
+export const TOUR_EDIT_A = [
+  { sel: '.a-top [data-mode="edit"]', text: 'בשיפור מערכת קיימת טוענים מערכת ומבקשים הצעות לשינויים.' },
+  { sel: '.edit-reg', text: 'אם המערכת כבר רשומה במכללה, מסמנים זאת. בביקורים הבאים מוצגים שינויים בקבוצות מאז השמירה.' },
+  { sel: '[data-act="changesSeen"]', text: '״ראיתי״ מאשר את השינויים ומעדכן את נקודת ההשוואה.' },
+  { sel: '.ed-slots', text: 'שומרים עד חמש מערכות בשמות, משווים ביניהן ועוברים למערכת שמורה.' },
+  { sel: '.menu-btn', text: 'בתפריט: סיור, שאלות נפוצות, מפה, תנאי שימוש ומידע. זה כלי עזר לתכנון, ההרשמה עצמה באפקה-נט.' }
+];
+const PARTS = { intro: TOUR_INTRO_A, shell: TOUR_NEW_A, plans: TOUR_PLANS_A, learn: TOUR_LEARN_A, edit: TOUR_EDIT_A };
 
-const shown = (el) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0);
+const shown = (el) => {
+  if (el.checkVisibility ? !el.checkVisibility() : !el.getClientRects().length) return false;
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+};
 // a phone shows one day of the week: the first block on screen, not the first in the page
 const find = (sel) => [...document.querySelectorAll(sel)].find(shown);
 let running = false;
@@ -73,7 +103,7 @@ export async function startTour(part, home, still) {
       end(); // a dialog opened, or the board was covered, while the module loaded: not over it, and asked again when it closes
       return false;
     }
-    const steps = (part === 'shell' ? TOUR_NEW_A : part === 'plans' ? TOUR_PLANS_A : TOUR_INTRO_A)
+    const steps = (PARTS[part] ?? TOUR_INTRO_A)
       .map((s) => ({ element: find(s.sel), popover: { description: s.text, align: 'center' } }))
       .filter((s) => s.element);
     if (!steps.length) {

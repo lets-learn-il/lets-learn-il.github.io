@@ -2,8 +2,17 @@
 // part starts once on the first alternatives screen (the first-run flow and its intro are in first-run-a.spec.mjs). The other specs mark the tour seen (helpers.mjs TOUR_SEEN).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIZES, DONE, TOUR_SEEN, openStep, visit as visitIn, launch } from './helpers.mjs';
-import { TOUR_PLANS_A as PLANS, TOUR_KEY } from '../../web/tour.js';
+import { readFileSync } from 'node:fs';
+import { SIZES, DONE, STUDENT, TOUR_SEEN, openStep, visit as visitIn, launch } from './helpers.mjs';
+import {
+  TOUR_INTRO_A as INTRO,
+  TOUR_PLANS_A as PLANS,
+  TOUR_LEARN_A as LEARN,
+  TOUR_EDIT_A as EDIT,
+  TOUR_KEY
+} from '../../web/tour.js';
+import { EDIT_KEY, emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
+import { takeSnap } from '../../web/changes.js';
 
 const INTRO_SEEN = 'intro,shell'; // the intro also counts as "what's new" seen
 // by keyboard: a ring on the popover's button is the keyboard's (a mouse press leaves no :focus-visible)
@@ -33,7 +42,7 @@ const nothingFor = async (page, ms = 700) => {
   await page.waitForTimeout(ms);
   assert.equal(await page.locator(POP).count(), 0, 'no tour');
 };
-// Next through every stop: returns the text of each, checks the counter and the last button.
+// Next through every stop: returns the text of each, checks visibility, the counter and the last button.
 async function walk(page) {
   const texts = [];
   for (let i = 1; ; i++) {
@@ -41,6 +50,12 @@ async function walk(page) {
       (n) => document.querySelector('.driver-popover-progress-text')?.textContent.startsWith(`${n} מתוך`),
       i
     );
+    const visible = await page.evaluate(() => {
+      const el = document.querySelector('.driver-active-element');
+      const r = el?.getBoundingClientRect();
+      return !!el && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) && r.width > 0 && r.height > 0;
+    });
+    assert.equal(visible, true, `stop ${i} targets a visible element`);
     texts.push(await page.locator('.driver-popover-description').innerText());
     const total = Number((await progress(page)).split(' ').pop());
     if (i === total) break;
@@ -51,6 +66,16 @@ async function walk(page) {
   await closed(page);
   return texts;
 }
+
+const realSemA = () => JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
+const registeredEdit = (data, { changed = false } = {}) => {
+  const edit = loadSchedule(emptyEdit(), lessonsOf(['273000302', '273000302/1'], data), datasetOf(data, STUDENT), true);
+  if (!changed) return edit;
+  const snap = takeSnap(edit, data);
+  const first = snap.groups['273000302'].meets[0];
+  first.start = first.start === '07:00' ? '07:30' : '07:00';
+  return { ...edit, snap };
+};
 
 for (const size of Object.keys(SIZES)) {
   const visit = (t, seed, hash) => visitIn(browser, t, size, seed, hash, 'light', true);
@@ -168,5 +193,77 @@ for (const size of Object.keys(SIZES)) {
     await page.reload();
     await weekReady(page);
     await nothingFor(page);
+  });
+
+  test(`${size}: replaying the intro tour walks all updated build stops`, async (t) => {
+    const page = await visit(t, { ...DONE, ...TOUR_SEEN });
+    await weekReady(page);
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      INTRO.map((s) => s.text)
+    );
+  });
+
+  test(`${size}: the learn tour skips missing targets when empty and walks all stops when exams exist`, async (t) => {
+    const empty = await visit(t, TOUR_SEEN, '#learn');
+    await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
+    await replayTour(empty);
+    await opened(empty);
+    assert.deepEqual(await walk(empty), [LEARN[0].text, LEARN[1].text]);
+    assert.match(await stored(empty), /learn/);
+
+    const data = realSemA();
+    data.courses['30003'].credits = 2;
+    data.courses['30003'].groups.forEach((g) => {
+      g.exams = [
+        { kind: 'בחינה', moed: 1, date: '2027-01-29', time: '09:00' },
+        { kind: 'בחינה', moed: 2, date: '2027-02-15', time: '09:00' }
+      ];
+    });
+    const record = { ...STUDENT, scope: 'א', passed: STUDENT.passed.filter((id) => id !== '30003') };
+    const edit = registeredEdit(data);
+    const page = await visit(
+      t,
+      { ...DONE, ...TOUR_SEEN, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit) },
+      '#learn'
+    );
+    await page.locator('#learnExams').waitFor({ timeout: 30000 });
+    await page.clock.setFixedTime(new Date('2027-01-23T12:00:00+02:00'));
+    await page.context().route('**/data/afeka/2027-1/30-2026.json', (r) =>
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+    );
+    await page.reload();
+    await page.locator('#learnExams .learn-options').first().waitFor({ timeout: 30000 });
+    await page.locator('#learnPlan [data-learn-action="done"]').first().waitFor({ timeout: 30000 });
+    await page.locator('[data-act="learnExport"]').waitFor({ timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      LEARN.map((s) => s.text)
+    );
+  });
+
+  test(`${size}: the edit tour covers registered-change notices and saved schedules on visible targets only`, async (t) => {
+    const data = realSemA();
+    const edit = registeredEdit(data, { changed: true });
+    const seed = { ...DONE, ...TOUR_SEEN, [EDIT_KEY]: JSON.stringify(edit) };
+
+    const stepOne = await visit(t, seed, '#edit');
+    await stepOne.locator('.edit-reg').waitFor({ timeout: 30000 });
+    await stepOne.locator('[data-act="changesSeen"]').waitFor({ timeout: 30000 });
+    await replayTour(stepOne);
+    await opened(stepOne);
+    assert.deepEqual(await walk(stepOne), [EDIT[0].text, EDIT[1].text, EDIT[2].text, EDIT[4].text]);
+    assert.match(await stored(stepOne), /edit/);
+
+    const stepTwo = await visit(t, seed, '#edit/changes');
+    await stepTwo.locator('.ed-slots').waitFor({ timeout: 30000 });
+    await stepTwo.locator('[data-act="changesSeen"]').waitFor({ timeout: 30000 });
+    await replayTour(stepTwo);
+    await opened(stepTwo);
+    assert.deepEqual(await walk(stepTwo), [EDIT[0].text, EDIT[2].text, EDIT[3].text, EDIT[4].text]);
   });
 }

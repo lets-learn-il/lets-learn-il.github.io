@@ -33,7 +33,7 @@ test('A menu: a list of five ordered rows, four hidden chevrons, erase last and 
   assert.equal(root.querySelector('.theme-btn'), null);
 });
 
-test('A questions page: ten closed questions with a back button, the support address escaped in the last, the removal request without one', (t) => {
+test('A questions page: thirteen closed questions with a back button, the support address escaped in the last, the removal request without one', (t) => {
   const drawer = withDesign(t, 'a'),
     keep = app.settings,
     panel = ui.panel;
@@ -48,7 +48,7 @@ test('A questions page: ten closed questions with a back button, the support add
     qs = root.querySelectorAll('.faq details');
   assert.equal(root.querySelector('#drawerTitle').text, 'שאלות נפוצות');
   assert.ok(root.querySelector('.dr-head [data-act="menu"][aria-label="חזרה לתפריט"]'));
-  assert.equal(qs.length, 10);
+  assert.equal(qs.length, 13);
   assert.equal(qs.filter((d) => d.hasAttribute('open')).length, 0);
   assert.ok(qs.at(-1).querySelector('a[href^="mailto:"]'));
   assert.ok(!drawer.innerHTML.includes('a"b') && !drawer.innerHTML.includes('<c>'), 'the address is escaped');
