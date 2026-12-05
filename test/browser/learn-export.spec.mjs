@@ -105,7 +105,7 @@ test('download includes displayed blocks and stable UIDs', async t => {
   assert.ok(firstEvent && secondEvent, 'the moved local ID keeps its UID');
   assert.notEqual(firstEvent.match(/^DTSTART.*$/m)[0], secondEvent.match(/^DTSTART.*$/m)[0]);
   assert.equal(events(second.text).length, new Set((await saved(page)).blocks.map(b => b.id)).size);
-  await page.getByRole('slider').locator('xpath=ancestor::fieldset[1]').getByLabel('לדחות', { exact: true }).check();
+  await page.locator('fieldset.learn-course').first().getByLabel('לדחות', { exact: true }).check();
   assert.equal((await saved(page)).blocks.filter(b => !b.done).length, 0);
   // A genuinely empty plan has no completed history either.
   const empty = await visitIn(browser, t, 'desktop', DONE, '#learn'); await ready(empty);

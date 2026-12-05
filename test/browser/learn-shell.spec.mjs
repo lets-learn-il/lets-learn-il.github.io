@@ -113,7 +113,7 @@ test('source projection is refreshed on entry and refresh without searching', as
       original: [{ course: '30003', name: c.name, type: g.type ?? 'הרצאה', group: g.id, day: 4, start: '14:00', end: '15:50' }] });
     refresh();
   });
-  await page.locator('#learnExams .learn-courses').waitFor();
+  await page.locator('#learnExams').getByText('המבחנים מתוך: המערכת הרשומה.').waitFor();
   assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
   assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
   await page.locator('[data-k="tab-edit"]').click();
@@ -194,6 +194,8 @@ test('Moodle guide has every verified label and no URL input', async t => {
 test('device panels and FAQ are keyboard usable', async t => {
   const page = await visit(browser, t, 'phone', null, '#learn');
   await ready(page);
+  await page.locator('[data-k="sum-learn-moodle"]').focus();
+  await page.keyboard.press('Enter');
   for (const device of ['android', 'iphone', 'google']) {
     const radio = page.locator(`[data-learn-device="${device}"]`);
     await radio.focus();
@@ -228,6 +230,9 @@ for (const width of [320, 768, 769, 1280]) for (const scheme of ['light', 'dark'
   test(`third tab and guide fit ${width}px in ${scheme}`, async t => {
     const page = await visit(browser, t, { width, height: 800 }, null, '#learn', scheme);
     await ready(page);
+    // Open the folded guide with the keyboard: a mouse click would turn off :focus-visible for the focus check below.
+    await page.locator('[data-k="sum-learn-moodle"]').focus();
+    await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     for (const el of await page.locator('.modes a, #learnExams a, #learn .seg label span, #learn summary').all()) {
       const box = await el.boundingBox();

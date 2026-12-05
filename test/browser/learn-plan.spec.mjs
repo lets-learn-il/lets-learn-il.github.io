@@ -15,7 +15,9 @@ const real = sem => JSON.parse(readFileSync(new URL(`../fixtures/real/2027-${sem
 const exam = (moed, date, time = '09:00') => ({ kind: 'בחינה', moed, date, time });
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), LEARN_KEY);
 const need = (page, name) => page.getByRole('slider', { name: `כמה זמן להשקיע ב${name}?`, exact: true });
-const course = (page, name) => need(page, name).locator('xpath=ancestor::fieldset[1]');
+const course = (page, name) => page.locator('fieldset.learn-course').filter({
+  has: page.locator(':scope > legend', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+});
 const done = (page, id) => page.locator(`[data-learn-action="done"][data-learn-id="${id}"]`);
 const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
 const enter = async page => { await page.locator('[data-k="tab-learn"]').click(); await ready(page); };
@@ -194,10 +196,10 @@ test('weights start date Saturday and manual need replan', async t => {
     data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, '2027-01-31'), exam(2, '2027-02-15')]; });
   } });
   await need(page, names[0]).waitFor();
-  assert.equal(await page.getByLabel(/יום עם (שיעורים|לימודים)/).inputValue(), '1');
-  assert.equal(await page.getByLabel(/ימים? (רגילים|רגיל|בלי לימודים)/).inputValue(), '3');
-  assert.equal(await page.getByLabel(/שישי/).inputValue(), '2');
-  assert.equal(await page.getByLabel(/שבת/).isChecked(), false);
+  assert.equal(await page.getByRole('spinbutton', { name: /יום עם (שיעורים|לימודים)/ }).inputValue(), '1');
+  assert.equal(await page.getByRole('spinbutton', { name: /ימים? (רגילים|רגיל|בלי לימודים)/ }).inputValue(), '3');
+  assert.equal(await page.getByRole('spinbutton', { name: 'שישי' }).inputValue(), '2');
+  assert.equal(await page.getByRole('checkbox', { name: /שבת/ }).isChecked(), false);
   const teaching = (await saved(page)).blocks.filter(b => b.date <= '2027-01-22');
   assert.ok(teaching.length && teaching.every(b => b.period === 'evening'));
   assert.ok(Object.values(Object.groupBy(teaching, b => b.date)).every(bs => bs.length <= 1));
@@ -211,7 +213,7 @@ test('weights start date Saturday and manual need replan', async t => {
   const beforeStart = new Set((await saved(page)).blocks.map(b => b.id));
   await start.fill('2027-01-24'); await start.dispatchEvent('change');
   await changed(page, st => st.start === '2027-01-24');
-  await page.getByLabel(/שבת/).check();
+  await page.getByRole('checkbox', { name: /שבת/ }).check();
   await changed(page, st => st.saturday);
   await slide(page, names[1], 10);
   let state = await saved(page);
@@ -225,11 +227,11 @@ test('weights start date Saturday and manual need replan', async t => {
   }
   const before = await saved(page);
   await start.fill(''); await start.dispatchEvent('change');
-  const ordinary = page.getByLabel(/ימים? (רגילים|רגיל|בלי לימודים)/);
+  const ordinary = page.getByRole('spinbutton', { name: /ימים? (רגילים|רגיל|בלי לימודים)/ });
   await ordinary.evaluate(el => { el.value = '4'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.getByLabel(/יום עם (שיעורים|לימודים)/).evaluate(el => { el.value = '2'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.getByRole('spinbutton', { name: /יום עם (שיעורים|לימודים)/ }).evaluate(el => { el.value = '2'; el.dispatchEvent(new Event('change', { bubbles: true })); });
   assert.deepEqual(await saved(page), before, 'invalid date and capacity keep the last valid plan');
-  await page.getByLabel(/שבת/).uncheck(); await changed(page, st => !st.saturday);
+  await page.getByRole('checkbox', { name: /שבת/ }).uncheck(); await changed(page, st => !st.saturday);
   state = await saved(page);
   assert.ok(state.blocks.every(b => new Date(`${b.date}T00:00:00Z`).getUTCDay() !== 6));
   await page.evaluate(async () => {
@@ -714,7 +716,8 @@ test('local persistence and diagnostics copy', async t => {
   assert.equal(await page.getByText('הלוח נשמר במכשיר הזה בלבד.', { exact: true }).isVisible(), true);
   assert.equal(await page.getByText('חומרי לימוד לפי קורס: בקרוב.', { exact: true }).count(), 1);
   const before = await saved(page);
-  const faq = page.locator('#learnMoodle details').filter({ has: page.getByText('שאלות ותקלות', { exact: true }) });
+  await page.locator('#learnMoodle [data-k="sum-learn-moodle"]').click();
+  const faq = page.locator('#learnMoodle [data-key="learn-faq"]');
   await faq.locator('summary').click();
   await page.locator('[data-learn-view="list"]').click();
   await page.locator('label:has([data-learn-device="android"])').click();
