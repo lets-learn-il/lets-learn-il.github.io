@@ -12,8 +12,7 @@ import {
   summerScope,
   waitingOnEarlier,
   planningCls,
-  summerPinned,
-  setEditSaveFailed
+  summerPinned
 } from './app.js';
 import { progress, studyYear, passedWarnings, afterANotes, afterAGroups, afterAText, afterAShort } from './rules.js';
 import { approvedOn } from './settings.js';
@@ -36,9 +35,13 @@ import {
   semResult,
   resCourses,
   resGroups,
-  yearTotals
+  yearTotals,
+  reportHref
 } from './ui-grid.js';
 import {
+  approvedText,
+  toolName,
+  freshness,
   freshnessA,
   staleShortA,
   altLabelText,
@@ -59,10 +62,13 @@ import {
   leftOutShort,
   outsideHoursShort,
   closeExamLines,
+  outsideHoursText,
   RULES_UNAPPROVED
 } from './ui-text.js';
 import {
+  SCOPE,
   semTabs,
+  scopeOf,
   PHONE,
   heb,
   colors,
@@ -78,44 +84,62 @@ import {
   yearSearch,
   $,
   ui,
+  designOn,
   altsShown,
-  firstRunOn,
   altsOverlay
 } from './ui-common.js';
 import { MAX_MS, setBusy } from './ui-search.js';
 import { renderSide } from './ui-side.js';
 import { renderDrawer, renderOut } from './ui-drawer.js';
-import { getEdit, peekEdit, setEdit, saveEdit } from './edit-state.js';
-import { prepareChanges, changesSince, changesNoticeHtml, comparisonData } from './changes.js';
 
 // ---------- top bar and banners ----------
+// The footer link "דיווח על טעות": only when settings.json gives an address; its mailto names the page, so a step change refreshes it too.
+export function renderReport() {
+  const report = reportHref();
+  $('report').hidden = !report;
+  if (report) $('reportLink').href = report;
+}
 export function renderTop() {
   const progs = app.catalog.programs,
     // named only when there is a choice and it was made
     prog = progs.length > 1 && !needsProgram() ? progs.find((p) => p.id === app.data.program)?.name : null;
   $('title').innerHTML =
-    `המערכת שלי <small>${app.data.semester === 'שנה' ? 'שנה מלאה' : `סמסטר ${esc(app.data.semester)}׳`} ${hebYear(app.data.year)}${
+    `המערכת שלי <small>${designOn() ? '' : '· '}${app.data.semester === 'שנה' ? 'שנה מלאה' : `סמסטר ${esc(app.data.semester)}׳`} ${hebYear(app.data.year)}${
       prog ? ` · ${esc(heb(prog))}` : ''
     }</small>`;
-  // the strip says only that the data is old, when it is (icon, words and colour); the whole sentence and the rules are in "פרטים" and in מידע
-  const stale = staleShortA(boardStatus(), app.data.fetchedAt);
-  if ($('aStale')) {
-    $('aStale').hidden = !stale;
-    $('aStale').innerHTML = stale ? ` · <span class="warn-text">${icon('alert')} ${esc(stale)}</span>` : '';
-  }
+  // The exams-not-published note lives in the summary pills only; the header keeps the freshness line.
+  const f = freshness(boardStatus(), app.data.fetchedAt),
+    approved = approvedOn(app.settings, app.data.program, app.data.startYear);
+  // the footer link to the counselling page, only when settings.json gives one
+  $('counsel').hidden = !app.settings.counselingUrl;
+  if (app.settings.counselingUrl) $('counselLink').href = app.settings.counselingUrl;
+  renderReport();
+  if (designOn()) {
+    // A: the strip says only that the data is old, when it is (icon, words and colour); the whole sentence and the rules are in "פרטים" and in מידע
+    const stale = staleShortA(boardStatus(), app.data.fetchedAt);
+    if ($('aStale')) {
+      $('aStale').hidden = !stale;
+      $('aStale').innerHTML = stale ? ` · <span class="warn-text">${icon('alert')} ${esc(stale)}</span>` : '';
+    }
+  } else $('meta').innerHTML = esc(f.text) + (approved ? ` · ${esc(approvedText(approved))}` : '');
 }
 
-// What qualifies every plan on this page, at any width. Written only on a change, so a screen reader is not told again.
+// What qualifies every plan on this page, at any width: a phone hides the header's #meta. Written only on a change, so a screen reader is not told again.
 function renderBoardNote() {
-  const approved = approvedOn(app.settings, app.data.program, app.data.startYear),
+  const f = freshness(boardStatus(), app.data.fetchedAt),
+    approved = approvedOn(app.settings, app.data.program, app.data.startYear),
     warned = passedWarnings(app.data, app.state).length;
-  // from 600px the strip says the data is old; on a phone this line, right above the week, says it (the rest of what qualifies the plan is in "פרטים"
+  // A: from 600px the strip says the data is old; on a phone this line, right above the week, says it (the rest of what qualifies the plan is in "פרטים"
   // and in ☰ "מידע")
-  const stale = staleShortA(boardStatus(), app.data.fetchedAt);
+  const A = designOn(),
+    stale = A ? staleShortA(boardStatus(), app.data.fetchedAt) : '';
   const html = [
-    stale && `<span class="a-warn-line"><span class="warn-text">${icon('alert')} ${esc(stale)}</span></span>`,
+    A
+      ? stale && `<span class="a-warn-line"><span class="warn-text">${icon('alert')} ${esc(stale)}</span></span>`
+      : f.stale && `<span class="warn-text">${icon('alert')} ${esc(f.text)}</span>`,
     !approved && app.data.verified === false && '<span class="warn-text">הנתונים של התוכנית הזו עוד לא נבדקו מול תוכנית הלימודים הרשמית.</span>',
-    warned && `קורסים שסומנו כעברתי בלי דרישת הקדם שלהם: ${warned}. <a href="#me">פרטים ב״המצב שלי״</a>`
+    !A && !approved && `${RULES_UNAPPROVED} בדקו מול היועץ לפני ההרשמה.`,
+    warned && `קורסים שסומנו כעברתי בלי דרישת הקדם שלהם: ${warned}. <a href="#me">פרטים ב${toolName('me')}</a>`
   ]
     .filter(Boolean)
     .map((line) => `<p class="hint${line.startsWith('<span class="a-warn-line">') ? ' a-warn-p' : ''}">${line}</p>`)
@@ -138,36 +162,13 @@ export const noticeHtml = (a) =>
   (a.otherTab
     ? `<div class="banner err" role="alert">${icon('alert')}<span class="grow">הנתונים השתנו בלשונית אחרת, ושינויים כאן כבר לא נשמרים.</span>
         <button type="button" class="btn ghost" data-act="reloadPage">טען מחדש</button></div>`
-    : '') +
-  (!a.changesHidden && a.data ? changesHtmlOf(a) : '');
-const changesHtmlOf = (a) => {
-  const edit = peekEdit(), data = comparisonData(edit, a);
-  return changesNoticeHtml(changesSince(edit, data, a.state), edit, data);
-};
+    : '');
 export function renderNotice() {
-  const view = peekEdit(), edit = view.registered ? getEdit() : view;
-  const next = prepareChanges(edit, comparisonData(edit, app), app.state);
-  if (next !== edit) {
-    setEdit(next);
-    if (!app.otherTab) setEditSaveFailed(!saveEdit(next));
-  }
   const html = noticeHtml(app);
   // written only on a change: a role=alert region replaced on every refresh is announced again each time
   if ($('notice').dataset.text === html) return;
   $('notice').dataset.text = html;
   $('notice').innerHTML = html;
-}
-
-const regLineHidden = () => {
-  try { return app.regLineHidden || localStorage.getItem('afeka-sched-v1-regline') === '1'; }
-  catch { return app.regLineHidden; }
-};
-function regLineHtml() {
-  const edit = peekEdit();
-  if ((edit.registered && edit.original.length) || !(app.state.pins.length || app.state.yearIds.length) || firstRunOn() || regLineHidden()) return '';
-  return `<div class="banner" role="status"><span class="grow">נרשמתם? טענו את המערכת מאפקה-נט ונודיע על שינויים</span>
-    <button type="button" class="btn" data-act="regLineLoad">לטעינה</button>
-    <button type="button" class="btn icon-btn ghost" data-act="regLineHide" aria-label="סגור הודעה">${icon('x')}</button></div>`;
 }
 
 // Design A, before any course is planned: where to begin, one tap each (it is gone with the first result, the message it replaces is the same one)
@@ -194,7 +195,6 @@ export function renderBanner() {
   const turn = turnWarning(app.settings.turns, app.state.profile.turn, freshOf(app.data));
   renderNotice();
   $('banner').innerHTML =
-    regLineHtml() +
     (app.hashError
       ? `<div class="banner err" role="alert">${icon('alert')}<span class="grow">${esc(app.hashError)}</span>
       <button type="button" class="btn icon-btn ghost" data-act="dismissError" aria-label="סגור הודעה">${icon('x')}</button></div>`
@@ -212,7 +212,7 @@ export function renderBanner() {
       .join('') +
     (L
       ? `<div class="banner"><span class="av lg" aria-hidden="true">${esc(initials(L.name || 'חבר'))}</span>
-      <div class="grow">המערכת של <b>${esc(L.name || 'חבר')}</b> (${count(L.groups.length, 'שיעור אחד', 'שיעורים')})
+      <div class="grow"><b>${esc(L.name || 'חבר')}</b> שיתף/ה איתך מערכת (${count(L.groups.length, 'שיעור אחד', 'שיעורים')})
       ${missing ? ` · <span class="warn-text">${missing} לא נמצאו בהיצע הנוכחי</span>` : ''}
       ${other ? ` · <span class="warn-text">מתוכנית אחרת (${esc(heb(other))})</span>` : ''}</div>
       <button type="button" class="btn primary" data-act="landingAdd" data-k="landingAdd">${icon('user-plus')} הוסף כחבר</button>
@@ -239,7 +239,7 @@ function sortHtml(k, label) {
     noFriend
       ? `<p class="hint">${
           state.friends.length ? 'החברים מוסתרים. אפשר להציג אותם' : 'אין עדיין חברים. אפשר להוסיף'
-        } <a href="#friends">ב״חברים״</a>.</p>`
+        } <a href="${designOn() ? '#friends' : '#prefs'}">ב${toolName('friends')}</a>.</p>`
       : ''
   }`;
 }
@@ -251,7 +251,12 @@ function colorOrder() {
 // Whether the search left at least one alternative with a course (renderView's nAlt)
 export const hasAlternatives = () => (ui.last?.results ?? []).some((r) => resCourses(r).length);
 
-// #11: the cap stays hard; on request, what one credit more would change: a line of "פרטים".
+// #11: the cap stays hard; on request, what one credit more would change. Beside the left-out line: it wraps on a phone, which the swipe row does not.
+// Design A puts the same content in a line of "פרטים" (capInner is what the <p> holds, so the one markup serves both).
+const capLine = (best, nameOf) => {
+  const inner = capInner(best, nameOf);
+  return inner ? `<p class="notice cap-preview">${inner}</p>` : '';
+};
 function capInner(best, nameOf) {
   const p = ui.capProbe;
   if (app.state.constraints.maxCredits == null || !best || ui.running) return '';
@@ -292,20 +297,6 @@ globalThis.document?.addEventListener(
   },
   true
 );
-// Shared with search completion on Learn: persist the selection without drawing the board or its alternatives.
-export function syncPlanIds() {
-  const { state } = app, results = ui.last?.results ?? [], raw = current();
-  const none = results.length > 0 && results.every((r) => !resCourses(r).length);
-  const ids = raw && !none ? resCourses(raw) : [];
-  if (summerScope()) app.summerIds = ids;
-  else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
-    // This is a course set for summer prerequisites; solver traversal and semester placement do not define its order.
-    state.yearIds = [...ids].sort();
-    save();
-  } // summer is planned on top of the last shown year; a single-semester plan is a year only without a ב׳ file
-  app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]);
-  return ids;
-}
 export function renderView() {
   const { state } = app;
   const results = ui.last?.results ?? [];
@@ -317,7 +308,14 @@ export function renderView() {
     pair = isPair(raw) && !none;
   const res = none ? null : shown(),
     data = shownData(); // one semester's result and its data file; app.data only when the result is a single semester
-  const ids = syncPlanIds(); // the shown alternative's courses (both semesters of a year pair)
+  const ids = raw && !none ? resCourses(raw) : []; // the shown alternative's courses (both semesters of a year pair)
+  if (summerScope()) app.summerIds = ids;
+  else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
+    state.yearIds = ids;
+    save();
+  } // summer is planned on top of the last shown year plan (kept over a refresh); a single-semester plan is not one
+  // (without a ב׳ file, א׳ is the whole year)
+  app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]); // the progress map marks them
   const friends = state.friends.filter((f) => f.active);
   assignColors(colors, res?.courses ?? [], colorOrder());
   ui.dashed = repeatIds(colors, res?.courses ?? []);
@@ -327,15 +325,17 @@ export function renderView() {
   ]); // both semesters, so the hours don't jump between tabs; busy blocks always show
   if (ui.mobileDay > range.days) ui.mobileDay = 1;
   // Board header: scope and semester controls first, then the notices that hold for the whole plan (shown once, whichever tab is open).
-  const note = (ic, t) => `<p class="notice${ic === 'alert' ? ' warn' : ''}">${icon(ic)}<span>${esc(t)}</span></p>`; // a warning line takes the warning colour
-  // the scope lives only in "מה חשוב לי"
+  const note = (ic, t) => `<p class="notice${designOn() && ic === 'alert' ? ' warn' : ''}">${icon(ic)}<span>${esc(t)}</span></p>`; // A: a warning line takes the warning colour
   const ctl =
-    pair || summerScope()
+    (app.sem['ב'] && !designOn() // A: the scope lives only in "מה חשוב לי"
+      ? `<div class="ctl"><span class="ctl-l" aria-hidden="true">לתכנן</span>${seg('bscope', 'לתכנן', SCOPE, scopeOf(state.scope), 'data-chg="scope"')}</div>`
+      : '') +
+    (pair || summerScope()
       ? `<div class="ctl">${seg('sem', 'סמסטר מוצג', semTabs(), summerScope() ? 'קיץ' : ui.sem, 'data-chg="sem"')}</div>`
-      : '';
+      : '');
   const missing = pair ? raw.missing.map((id) => app.data.courses[id]?.name ?? id) : [];
   const warnings = pair ? raw.warnings : afterANotes(app.cls, ids);
-  const afterA = pair ? raw.afterA ?? [] : afterAGroups(app.cls, ids), // the groups ב׳ counts on from א׳
+  const afterA = designOn() ? (pair ? raw.afterA ?? [] : afterAGroups(app.cls, ids)) : [], // the groups ב׳ counts on from א׳ (A only)
     afterAFull = afterA.length ? afterAText(afterA) : null,
     shownSem = pair ? ui.sem : app.data.semester; // the semester on the board: the tab of a year plan, else the data file's
   $('semtabs').innerHTML = ctl ? `<div class="board-ctl">${ctl}</div>` : ''; // sticky on phones (index.html)
@@ -359,29 +359,41 @@ export function renderView() {
       ? `<p class="notice a-after">${icon('info')}<span>${esc(afterAShort(afterA.length))} <button type="button" class="a-which" data-act="detailsGo"
           data-to="aAfterA" data-k="aWhich">אילו?</button></span></p>`
       : '') +
+    (designOn() ? '' : warnings.filter((w) => w !== afterAFull).map((w) => note('info', w)).join('')) + // "רק ב׳": from the statuses
     (missing.length ? note('alert', `לא נכנס לאף סמסטר: ${missing.join(', ')}`) : '');
 
-  // in the alternatives column and in "פרטים"; with no alternatives to hold them (a search that found nothing) here, so the setting stays reachable
-  $('showby').innerHTML = noRes ? sortHtml('sortBy', 'הצג לפי') : '';
+  // A: in the alternatives column and in "פרטים"; with no alternatives to hold them (a search that found nothing) here, so the setting stays reachable
+  $('showby').innerHTML = designOn() && !noRes ? '' : sortHtml('sortBy', 'הצג לפי');
 
   // course ids built from a lecture and a tutorial the college does not link
   const split = raw && !none ? raw.split ?? [] : [];
-  $('altLabel').textContent = altLabelText({ nAlt, cur: ui.cur, split: split.length > 0, running: ui.running });
+  $('altLabel').textContent = designOn()
+    ? altLabelText({ nAlt, cur: ui.cur, split: split.length > 0, running: ui.running })
+    : nAlt
+      ? `חלופה ${ui.cur + 1} מתוך ${nAlt}${split.length ? ' · מופרדת' : ''}`
+      : 'אין חלופות';
   const stranded = [$('prev'), $('next')].includes(document.activeElement) && nAlt < 2;
   $('prev').disabled = $('next').disabled = nAlt < 2;
   if (stranded) $('switcher').focus();
 
   const pn = ui.last?.partial ? partialNote(ui.last.ms, MAX_MS) : null;
   const more = pn?.more ? '<button type="button" class="btn" data-act="more" data-k="searchMore">חפש עוד</button>' : '';
-  // no banner for a search that ran out of time: a small "חפש עוד" beside the switcher (below, once msg is known) and the sentence in "פרטים"
-  let msg = '',
+  // A: no banner for a search that ran out of time: a small "חפש עוד" beside the switcher (below, once msg is known) and the sentence in "פרטים"
+  let msg =
+      pn && !noRes && !designOn()
+        ? `<p class="notice partial" aria-live="polite">${icon('info')}<span>${pn.text}</span>${more}</p>`
+        : '',
     live = '';
   if (ui.runError)
     msg = `<div class="msg bad" role="alert">${icon('alert')}<div><b>שגיאה בחיפוש</b><p>${esc(ui.runError)}</p></div></div>`;
   else if (!Object.keys(app.data.courses).some(planned)) {
     // from year 3 the specialization fills the plan
     const pickSpec = studyYear(app.data, state) >= 3 && app.data.specializations?.length && !state.profile.specs.length;
-    msg = whatFirstHtml(!!pickSpec);
+    const how = pickSpec
+      ? 'בחרו התמחות ב<a href="#me">״המצב שלי״</a>: משנה ג׳ קורסי ההתמחות נכנסים לבד. אפשר גם לסמן'
+      : 'סמנו';
+    msg = `<div class="msg">${icon('calendar')}<div><b>עוד לא נבחרו קורסים</b><p>${how} "חובה" או "אולי" ליד קורסים ב<a href="#courses">${toolName('courses')}</a>, והמערכת תיבנה לבד.</p></div></div>`;
+    if (designOn()) msg = whatFirstHtml(!!pickSpec);
     live = 'לא נבחרו קורסים';
   } else if (noRes) {
     // partial and empty: only this message, with the "search more" button (no second notice)
@@ -408,6 +420,13 @@ export function renderView() {
         : s.gapH
           ? `${count(s.gapH, 'שעת חלון אחת', 'שעות חלונות')}`
           : 'בלי חלונות';
+    const exams = !data.examsPublished
+      ? 'לוח הבחינות טרם פורסם'
+      : s.examGap === 0
+        ? 'בחינות באותו יום'
+        : s.examGap
+          ? `לפחות ${esc(count(s.examGap, 'יום אחד', 'ימים'))} בין בחינות`
+          : 'פער בין בחינות: לא ידוע';
     // raw: escaped once in the pill, the live region is text
     const fr = s.withFriends.map((f) => (f.n === 1 ? `קורס אחד עם ${f.name}` : `${f.n} קורסים עם ${f.name}`));
     const yt = pair ? yearTotals(raw) : null;
@@ -441,13 +460,17 @@ export function renderView() {
       leftOut = Object.keys(app.data.courses)
         .filter((id) => ['must', 'optional'].includes(candidateMode(id)) && !inSummer.has(id) && !planHas.has(id) && !raw.missing?.includes(id))
         .map((id) => ({ name: app.data.courses[id].name, credits: app.data.courses[id].credits }));
-    const outsideH = outsideHoursShort((1 - (res.breakdown.timeWindow ?? 1)) * 10);
-    // several left-out courses are one short line (count and credits), "אילו?" opening their names in "פרטים"
-    const leftOutMany = leftOut.length > 1;
+    const outsideH = (designOn() ? outsideHoursShort : outsideHoursText)((1 - (res.breakdown.timeWindow ?? 1)) * 10);
+    // A: several left-out courses are one short line (count and credits), "אילו?" opening their names in "פרטים"
+    const leftOutMany = designOn() && leftOut.length > 1;
     const examSentences = closeExamLines(res.closeExams ?? [], nameOf),
-      examShort = examLineShort(res.closeExams ?? []),
-      capA = capInner(results[0], nameOf),
-      outside = outsideH && !state.constraints.windowHard ? `${icon('clock')}<span>${outsideH} <a href="#prefs">להפוך לחובה</a></span>` : '';
+      examShort = designOn() ? examLineShort(res.closeExams ?? []) : '',
+      capA = designOn() ? capInner(results[0], nameOf) : '',
+      outside = outsideH && !state.constraints.windowHard
+        ? `${icon('clock')}<span>${outsideH} ${
+            designOn() ? '<a href="#prefs">להפוך לחובה</a>' : 'אפשר להפוך את השעות לחובה ב<a href="#prefs">העדפות</a>.'
+          }</span>`
+        : '';
     msg +=
       (leftOutMany
         ? `<p class="notice a-leftout">${icon('info')}<span>${esc(leftOutShort(leftOut))} <button type="button" class="a-which" data-act="detailsGo"
@@ -455,11 +478,15 @@ export function renderView() {
         : leftOut.length
           ? note('info', leftOutText(leftOut))
           : '') +
-      // one warning line for the clashing exams ("פרטים" opens the sentences); the cap probe and the hours are lines of "פרטים" (below)
-      (examShort
-        ? `<p class="notice warn a-exam">${icon('alert')}<span><span class="warn-text">${esc(examShort)}</span> · <button type="button" class="a-which"
-          data-act="detailsGo" data-to="aExams" data-k="aExamsBtn">פרטים</button></span></p>`
-        : '');
+      (designOn()
+        ? // A: one warning line for the clashing exams ("פרטים" opens the sentences); the cap probe and the hours are lines of "פרטים" (below)
+          (examShort
+            ? `<p class="notice warn a-exam">${icon('alert')}<span><span class="warn-text">${esc(examShort)}</span> · <button type="button" class="a-which"
+              data-act="detailsGo" data-to="aExams" data-k="aExamsBtn">פרטים</button></span></p>`
+            : '')
+        : capLine(results[0], nameOf) +
+          examSentences.map((t) => note('alert', t)).join('') +
+          (outside ? `<p class="notice">${outside}</p>` : ''));
     // what this alternative changes against the first one (§14ז)
     const best = ui.cur > 0 ? semResult(results[0], ui.sem) : null;
     const vs = best
@@ -468,7 +495,8 @@ export function renderView() {
           .join(' · ')
       : '';
 
-    // the facts every view needs as one plain line, the rest behind "פרטים" (docs/superpowers/specs/2026-11-22-design-a-declutter.md)
+    // Design A: the facts every view needs as one plain line, the rest behind "פרטים" (docs/superpowers/specs/2026-11-22-design-a-declutter.md).
+    // Classic keeps its seven chips and sentences as they were.
     const examFact = !data.examsPublished
       ? 'בחינות: טרם פורסמו'
       : s.examGap === 0
@@ -480,7 +508,8 @@ export function renderView() {
     // the disclosure's state is read now: its toggle event may still be queued when this replaces it
     const shownDet = $('pills').querySelector('.a-details');
     if (shownDet) ui.detailsOpen = shownDet.open;
-    $('pills').innerHTML = factsHtml(
+    if (designOn())
+      $('pills').innerHTML = factsHtml(
         [
           courseCount(res.courses.length),
           `${s.credits} נ״ז`,
@@ -512,6 +541,21 @@ export function renderView() {
         // below 1080px the sort is here (the alternatives column holds it from 1080px); not a line of its own: the count is of lines
         `<div class="showby a-sort-d">${sortHtml('sortByD', 'הצג לפי')}</div>`
       );
+    else
+      $('pills').innerHTML =
+        [
+          pill('calendar', courseCount(res.courses.length)),
+          pill('cap', `${s.credits} נ״ז`),
+          ...(pair ? [pill('calendar', `בכל השנה: ${courseCount(yt.courses)}, ${yt.credits} נ״ז`)] : []),
+          pill('sun', fd),
+          pill('clock', gap),
+          ...(myRank && regular.length > 1 ? [pill('check', rankText(myRank, regular.length))] : []),
+          ...fr.map((t) => pill('users', esc(t), 'friend')),
+          pill('file', exams)
+        ].join('') +
+        (infoLine ? `<p class="pill-info">${infoLine}</p>` : '') +
+        (pair ? '<p class="pill-info">אלה החלופות הטובות ביותר שנמצאו, לא בהכרח כל האפשרויות.</p>' : '') +
+        (vs ? `<p class="pill-info vs">לעומת חלופה 1: ${vs}</p>` : '');
     live = [
       `חלופה ${ui.cur + 1} מתוך ${nAlt}`,
       pair && `סמסטר ${ui.sem}׳`,
@@ -521,15 +565,16 @@ export function renderView() {
       fd,
       gap,
       ...fr,
-      // what left the screen's chips (the exam fact) and the exam warning line, so nothing visible is unannounced
-      examFact,
-      examShort,
+      // A: what left the screen's chips (the exam fact) and the exam warning line, so nothing visible is unannounced
+      ...(designOn() ? [examFact, examShort] : []),
       split.length && SPLIT_NOTE,
       pn?.text
     ]
       .filter(Boolean)
       .join(', ');
   } else $('pills').innerHTML = '';
+  $('advisorBtn').disabled = !res;
+  $('disclaimer').innerHTML = res && !designOn() ? disclaimerHtml(app.settings.counselingUrl) : ''; // also the step-4 counselling link; A: it is in "פרטים"
 
   $('week').innerHTML =
     msg +
@@ -547,13 +592,15 @@ export function renderView() {
   $('daysel').innerHTML = renderDaySelector(range, res, data, ui.mobileDay);
   // A: the search ran out of time and left alternatives: a small button beside the switcher (the sentence is in "פרטים"); it never outlives the condition
   document.querySelector('.a-more-link')?.remove();
-  if (pn?.more && res && !noRes && !ui.runError)
+  if (designOn() && pn?.more && res && !noRes && !ui.runError)
     $('switcher').insertAdjacentHTML('afterend', `<button type="button" class="a-more-link" data-act="more" data-k="searchMore" title="${esc(pn.text)}">חפש עוד</button>`);
   if (live && live !== ui.liveText) $('live').textContent = ui.liveText = live;
   renderSide(raw);
   renderDrawer(); // an open panel follows the shown alternative
-  renderAltColumn(); // the wide screen's column of every alternative
-  renderOut(); // and an open take-out tool follows the shown alternative and semester
+  if (designOn()) {
+    renderAltColumn(); // A: the wide screen's column of every alternative
+    renderOut(); // and an open take-out tool follows the shown alternative and semester
+  }
   setBusy();
   scrollToDay();
   ui.onShown?.();

@@ -1,21 +1,20 @@
 // Design A's frame (docs/superpowers/plans/2026-11-21-design-a-adoption.md, Task 2): the week board always on screen, one tool open as a panel over it
-// (a bottom sheet on a phone, a side column from 1080px), a dock of tools, and build / improve / learn tabs. Built once around the live containers: they are
-// MOVED into the frame, never copied, so the renderers keep writing to their ids (#title, #switcher, #layout, #me, #courses, #prefs, #edit...).
-// The route model is pure (shell-routes.js); this module is the DOM half.
+// (a bottom sheet on a phone, a side column from 1080px), a dock of tools, build / improve as two tabs. Built once around the live containers: they are
+// MOVED into the frame, never copied, so the renderers keep writing to their ids (#title, #meta, #switcher, #layout, #me, #courses, #prefs, #edit...).
+// The route model is pure (shell-routes.js); this module is the DOM half. Everything here returns at once when design A is off.
 import { app } from './app.js';
 import { icon } from './ui-grid.js';
 import { go } from './ui-view.js';
 import { renderOut } from './ui-drawer.js';
 import { goChanges } from './ui-edit.js';
-import { peekEdit } from './edit-state.js';
 import { renderMe } from './ui-me.js';
 import { dropAdvisorPdf } from './ui-advisor-pdf.js';
-import { $, ui, gated, termsOk, needsProgram, firstRunOn } from './ui-common.js';
+import { $, ui, gated, termsOk, needsProgram, designOn, firstRunOn } from './ui-common.js';
 import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from './shell-routes.js';
 import { LEGAL_SHORT } from './ui-text.js';
 import { sheetExpandHtml, sheetScrollY } from './phone-sheet.js';
 
-export { viewOf, routeA, stageOf, panelOf, TOOLS };
+export { designOn, viewOf, routeA, stageOf, panelOf, TOOLS };
 
 const TOOL_PAGE = { me: 'me', courses: 'courses', wishes: 'prefs', friends: 'friends', out: 'out' };
 const TITLE_ID = { me: 'meTitle', courses: 'coursesTitle', wishes: 'prefsTitle', friends: 'friendsPageTitle', out: 'outTitle' };
@@ -47,7 +46,7 @@ function placeSemtabs() {
 // The heights the sticky layout is made of, as they are on this machine (fractions kept): a font with other metrics makes the bar, the strip or the tabs
 // taller than the CSS minimums, and a calc() built on constants then misses by those pixels (the page grew two pixels past the window on CI).
 //   --a-chrome: the bottom of the strip (a locked sheet starts under it), --a-top-h and --a-strip-h: what sticks under the bar from 1080px (--a-head),
-//   --a-rec-off: where the board's cell starts in the stage, which is where improve mode's record panel starts (style.css .record-open)
+//   --a-rec-off: where the board's cell starts in the stage, which is where improve mode's record panel starts (design-a.css .record-open)
 function measureChrome() {
   const bar = document.querySelector('.a-top'), strip = $('aStrip'), stage = document.querySelector('.a-stage'), board = $('aBoard');
   if (!bar || !strip || !stage || !board) return;
@@ -60,7 +59,7 @@ function measureChrome() {
 
 let built = false;
 export function shellInit() {
-  if (built) return;
+  if (built || !designOn()) return;
   built = true;
   const shell = document.createElement('div');
   shell.id = 'ashell';
@@ -70,7 +69,6 @@ export function shellInit() {
       <nav class="modes" aria-label="מה עושים">
         <a href="#" data-act="mode" data-mode="build" data-k="tab-build">${icon('calendar')}<span>מערכת חדשה</span></a>
         <a href="#edit" data-act="mode" data-mode="edit" data-k="tab-edit">${icon('pencil')}<span>שיפור מערכת קיימת</span></a>
-        <a href="#learn" data-mode="learn" data-k="tab-learn">${icon('list')}<span>למידה</span></a>
       </nav>
       <div class="a-top-act" id="aTopAct"></div>
     </header>
@@ -78,7 +76,6 @@ export function shellInit() {
       type="button" class="a-uno-more" data-act="panel" data-panel="info" data-k="aUnoMore" aria-haspopup="dialog">פרטים</button></span></p></div>
     <div class="a-fr" id="firstRun" hidden></div>
     <div class="a-stage">
-      <section class="learn-page" id="learn" role="main" aria-labelledby="learnTitle" hidden></section>
       <div class="a-board" id="aBoard">
         <div class="a-bar" id="aBar"><button type="button" class="btn a-share" data-act="share" data-k="aShare">${icon('share')}<span>שתף</span></button></div>
       </div>
@@ -93,8 +90,8 @@ export function shellInit() {
       </section>
     </div>`;
   document.querySelector('.skip').after(shell);
-  // the live nodes move in: the title, the notices, the alternatives switcher, the board and the edit page, the two header buttons (how fresh the
-  // data is: the strip's #aStale, the whole sentence in ☰ "מידע")
+  // the live nodes move in: the title, the notices, the alternatives switcher, the board and the edit page, the two header buttons (the data line #meta
+  // stays in the classic header: the strip's #aStale says the one thing about it that matters)
   shell.querySelector('.a-brand').append($('title'));
   $('aStrip').append($('notice'));
   $('aBar').prepend($('switcher'));
@@ -231,7 +228,7 @@ function syncPhoneSheet(improve, panel, lock, y) {
 }
 
 export function expandPhoneSheet(button) {
-  if (!matchMedia('(max-width: 599px)').matches || !phoneSheetKey) return;
+  if (!designOn() || !matchMedia('(max-width: 599px)').matches || !phoneSheetKey) return;
   const kind = button.dataset.sheet === 'edit' ? 'edit' : 'panel';
   ui.sheetExpanded[kind] = !ui.sheetExpanded[kind];
   applyShell();
@@ -253,7 +250,6 @@ export function applyShell() {
   const route = routeA(location.hash);
   const w = wide();
   const improve = route.mode === 'improve';
-  const learn = route.mode === 'learn';
   if (!improve) ui.overlay = null; // the record over the edit page does not outlive it
   if (improve) {
     ui.altsOver = false; // the alternatives column over the week belongs to the board: not left open behind the edit page
@@ -263,14 +259,6 @@ export function applyShell() {
   ui.lastStep = improve ? route.tool : null;
   const panel = panelOf(route, { wide: w, program: !needsProgram(), gated: !!app.state && gated(), termsOk: termsOk(), overlay: ui.overlay });
   const stage = stageOf(route);
-  $('learn').hidden = !learn;
-  $('aBoard').hidden = learn;
-  document.querySelector('.dock').hidden = learn;
-  if (learn) {
-    ui.altsOver = false;
-    $('alts').hidden = true;
-    $('alts').classList.remove('alts-over');
-  }
   $('layout').hidden = stage !== 'board';
   $('edit').hidden = stage !== 'edit';
   for (const [tool, id] of Object.entries(TOOL_PAGE)) $(id).hidden = tool !== panel;
@@ -279,10 +267,10 @@ export function applyShell() {
   box.setAttribute('role', w ? 'region' : 'dialog'); // a column on a wide screen, a (non-modal) sheet on a phone
   w ? box.removeAttribute('aria-modal') : box.setAttribute('aria-modal', 'false'); // aria-modal is only allowed on a dialog
   panel ? box.setAttribute('aria-labelledby', TITLE_ID[panel]) : box.removeAttribute('aria-labelledby');
-  ui.titleId = learn ? 'learnTitle' : panel ? TITLE_ID[panel] : stage === 'edit' ? 'editTitle' : 'weekTitle';
+  ui.titleId = panel ? TITLE_ID[panel] : stage === 'edit' ? 'editTitle' : 'weekTitle';
   if (firstRunOn()) ui.titleId = ui.frTitleId ?? 'frTitle'; // the first-run card covers the screen: its heading is the one to focus
   const broken = !!app.loadFailed, // the data did not load: not even the record can open
-    lock = learn ? false : improve ? !termsOk() || broken : locked(); // improve asks for the terms only, and the track and year inside its own page
+    lock = improve ? !termsOk() || broken : locked(); // improve asks for the terms only, and the track and year inside its own page
   const shownTools = TOOLS[improve ? 'improve' : 'build'];
   for (const b of document.querySelectorAll('.dock .dk')) {
     const tool = b.dataset.tool;
@@ -291,26 +279,14 @@ export function applyShell() {
     // only the screen shown is pressed: with the record open it is the record's button, not the step's under it
     const pressed = improve && (tool === 'mine' || tool === 'changes') ? tool === step && !ui.overlay && (w || ui.editSheet !== false) : tool === panel;
     b.setAttribute('aria-pressed', String(pressed));
-    const off =
-      broken ||
-      (lock && tool !== 'me') ||
-      (improve && tool === 'me' && (!app.state || locked())) ||
-      (improve && tool === 'changes' && !peekEdit().baseline.length);
+    const off = broken || (lock && tool !== 'me') || (improve && tool === 'me' && (!app.state || locked()));
     off ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled');
-    if (improve && tool === 'changes' && !peekEdit().baseline.length) {
-      const reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
-      b.setAttribute('aria-label', reason);
-      b.setAttribute('title', reason);
-    } else {
-      b.removeAttribute('aria-label');
-      b.removeAttribute('title');
-    }
   }
   document.querySelector('.edit-stage')?.setAttribute('data-sheet', ui.editSheet === false ? 'closed' : 'open');
   const board = document.querySelector('.edit-board');
   if (board) board.inert = !w && ui.editSheet !== false; // a phone's open sheet covers the week: not reachable under it
   for (const a of document.querySelectorAll('.a-top .modes a'))
-    a.dataset.mode === (improve ? 'edit' : learn ? 'learn' : 'build') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    (a.dataset.mode === 'edit') === (route.mode === 'improve') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   for (const b of document.querySelectorAll('#panel [data-act="closeTool"], .a-scrim')) b.hidden = lock && !!panel;
   document.body.classList.toggle('a-panel-open', !!panel);
   // improve mode: the record takes the tool column's place (state, not DOM removal: a redraw of the tool does not bring the tool back over it)
@@ -332,7 +308,7 @@ export function applyShell() {
 
 const panelOpen = () => !$('panel').hidden;
 // Nothing covers the board: no tool is open on a phone; a wide screen always has one beside the board, which only the record (an unfinished first run) is not
-export const boardClear = () => routeA(location.hash).mode === 'build' && (!panelOpen() || (wide() && ui.shownTool !== 'me'));
+export const boardClear = () => !panelOpen() || (wide() && ui.shownTool !== 'me');
 
 // Why the address changed: the shell says so when it did it ('open', 'close'); anything else is a Back or a link, and is read once.
 export const navReason = () => {
@@ -359,7 +335,6 @@ export function routeScroll(reason) {
 // Improve mode's dock: a step button goes to its screen, or opens and closes the sheet when it is the screen shown (a phone); the record is an overlay.
 export function openImprove(name, opener) {
   if (!termsOk() || app.loadFailed || !app.state) return;
-  if (name === 'changes' && !peekEdit().baseline.length) return;
   ui.toolOpener = opener ?? null;
   if (name === 'me') {
     if (locked()) return;

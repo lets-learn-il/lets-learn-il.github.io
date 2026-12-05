@@ -1,26 +1,24 @@
-// WCAG contrast of the token pairs design A (its part of web/style.css) uses, in both themes. The prototype's palette was not assumed clean:
+// WCAG contrast of the token pairs design A (web/design-a.css) uses, in both themes. The prototype's palette was not assumed clean:
 // every text pair needs 4.5:1, every outline that marks a control 3:1, and the dark theme is checked like the light one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-// only the design A part: the base palette above it is overridden by the blocks below, which come later with the same selectors
-const all = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
-const css = all.slice(all.indexOf('/* Design A "הלוח"')).replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(new URL('../web/design-a.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 // the declarations of the rule whose selector is exactly `selector`
 function declarations(selector) {
   const at = css.indexOf(`${selector} {`);
-  assert.ok(at >= 0, `design A has a rule for ${selector}`);
+  assert.ok(at >= 0, `design-a.css has a rule for ${selector}`);
   assert.equal(css.split(`${selector} {`).length, 2, `exactly one ${selector} block: a second one would change the palette unseen`);
   const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
   return Object.fromEntries([...body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
 }
 // light and dark are disjoint (:not([data-theme="dark"]) against [data-theme="dark"]), so a colour the dark block forgot could never fall back
-// to a light one; the base dark block (above in style.css) has the same specificity as A's, which is why the light block is not plain :root.
-const LIGHT = declarations(':root:root:not([data-theme="dark"])');
-const DARK = declarations(':root:root[data-theme="dark"]');
-const SHARED = declarations(':root:root');
+// to a light one; the live dark block (style.css) has the same specificity as a plain A rule, which is why the light block is not plain.
+const LIGHT = declarations(':root[data-design="a"]:not([data-theme="dark"])');
+const DARK = declarations(':root[data-design="a"][data-theme="dark"]');
+const SHARED = declarations(':root[data-design="a"]');
 
 const lum = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));

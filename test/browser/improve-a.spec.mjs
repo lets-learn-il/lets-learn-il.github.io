@@ -1,5 +1,5 @@
 // Improve mode inside design A's frame (stage 1: the existing edit page is the whole stage): no numbered-step wording, no mode label (the tabs are the
-// mode switch), the dock of improve mode, and the tabs and the menu where they are on the build page.
+// mode switch), the dock of improve mode, and the tabs and the menu where they are on the build page. Every visit sets { design: 'a' }.
 // No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ const BASE = [
 ];
 const state = { v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 }, registered: false, owned: [], original: BASE, baseline: BASE, movable: ['30003'], goal: { dayOff: 4 } };
 const SEED = { ...DONE, 'afeka-sched-v1-edit': JSON.stringify(state) };
-const visit = (t, size, seed, hash) => visitIn(browser, t, size, seed, hash, 'light');
+const visit = (t, size, seed, hash) => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
 const RULE = /שלב\s*\d|צעד\s*\d|הבא\s*:|חזרה לצעד|סרגל השלבים/;
 
 for (const size of ['phone', 'desktop'])

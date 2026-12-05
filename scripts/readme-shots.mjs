@@ -1,7 +1,8 @@
 // README screenshots from the current code: serves web/, drives headless Chrome over the DevTools protocol (no dependencies; Node 22+ has
 // WebSocket) and writes docs/media/*.webp. The student is fictional (mechanical engineering, cohort 2026, year ב׳); the two friends are
 // that student's own alternatives 1 and 2, so their lessons line up with the week shown.
-// Everything is shot in design A ("הלוח"), the only design. It also renders the banner (scripts/readme-banner.html) and records the demo GIF of the real site; ffmpeg joins the frames.
+// Everything is shot in design A ("הלוח"): every page is opened with the design stored as 'a' (web/design.js), so the run is the same before and
+// after A became the default. It also renders the banner (scripts/readme-banner.html) and records the demo GIF of the real site; ffmpeg joins the frames.
 //   node scripts/readme-shots.mjs            (CHROME=<path>, FFMPEG=<path> when they are not in the default place; OUT=<folder> to write
 //                                             somewhere else than docs/media, e.g. to look at a run before it replaces the pictures)
 //   node scripts/readme-shots.mjs extras     only the banner and the GIF
@@ -114,6 +115,8 @@ await send('Page.enable');
 await send('Runtime.enable');
 
 let seedId = null;
+// design A, whatever the site's default is: web/design.js reads this key before the first paint
+const DESIGN = { 'afeka-sched-v1-design': 'a' };
 // Opens the app with exactly this saved state (and flags), at this size and colour scheme, and waits until `ready` holds.
 async function open({ state, flags = {}, size, dark = false, hash = '', ready }) {
   await send('Emulation.setDeviceMetricsOverride', {
@@ -130,7 +133,7 @@ async function open({ state, flags = {}, size, dark = false, hash = '', ready })
     ]
   });
   if (seedId) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: seedId });
-  const items = { ...(state ? { 'afeka-sched-v1': JSON.stringify(state) } : {}), ...flags };
+  const items = { ...(state ? { 'afeka-sched-v1': JSON.stringify(state) } : {}), ...flags, ...DESIGN };
   seedId = (
     await send('Page.addScriptToEvaluateOnNewDocument', {
       source: `try { localStorage.clear();

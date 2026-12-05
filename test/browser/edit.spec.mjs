@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { DONE, XLSX, yedionXlsx, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
+import { DONE, DESIGN, XLSX, yedionXlsx, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -58,9 +58,9 @@ const search = async (page) => {
   await page.locator('[data-ed="search"]').click();
   await page.locator('.prop-nav').waitFor({ timeout: 30000 });
 };
-// manual selection and paste are inside the native fold
+// A keeps manual selection and paste inside the native fold; classic has no fold.
 const moreWays = async (page) => {
-  if (!await page.locator('#feMore').evaluate((e) => e.open))
+  if (DESIGN === 'a' && !await page.locator('#feMore').evaluate((e) => e.open))
     await page.getByText('דרכים נוספות', { exact: true }).click();
 };
 const loadByHand = async (page) => {
@@ -127,10 +127,15 @@ const axe = async (page, screen) => {
   assert.deepEqual(violations.map((v) => `${screen}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`), []);
 };
 
-// Loading a file: the button asks for the chooser first and the editor opens once a file is chosen
+// Loading a file: design A's button asks for the chooser first and the editor opens once a file is chosen; classic opens the editor on its file field
 const loadFileFlow = async (page, file) => {
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.locator('[data-ed="loadFile"]').click()]);
-  await chooser.setFiles(file);
+  if (DESIGN === 'a') {
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.locator('[data-ed="loadFile"]').click()]);
+    await chooser.setFiles(file);
+  } else {
+    await page.locator('[data-ed="loadFile"]').click();
+    await page.locator('#feFile').setInputFiles(file);
+  }
   await page.locator('#friendEd[open]').waitFor();
 };
 for (const [name, size] of SIZES) {
@@ -146,10 +151,12 @@ for (const [name, size] of SIZES) {
     assert.equal(await noSideways(page), true, 'step 1');
     await page.locator('[data-ed="next"]').click();
     assert.match(await page.locator('#edMsg').textContent(), /שורה|שורות/, 'unconfirmed rows hold the way on');
-    // a row's choice puts its lessons on the board at once (the week is drawn from the rows read, before "לשינויים" saves them)
-    const before = await page.locator('#editWeek .blk').count();
-    await page.locator('[data-ed-row]').first().locator('input').first().check();
-    await page.waitForFunction((n) => document.querySelectorAll('#editWeek .blk').length > n, before, { timeout: 10000 });
+    if (DESIGN === 'a') {
+      // design A: a row's choice puts its lessons on the board at once (the week is drawn from the rows read, before "לשינויים" saves them)
+      const before = await page.locator('#editWeek .blk').count();
+      await page.locator('[data-ed-row]').first().locator('input').first().check();
+      await page.waitForFunction((n) => document.querySelectorAll('#editWeek .blk').length > n, before, { timeout: 10000 });
+    }
     await confirmRows(page);
     assert.ok((await saved(page)).baseline.length >= 1);
     assert.equal(await noSideways(page), true, 'step 2');
@@ -174,8 +181,9 @@ for (const [name, size] of SIZES) {
     await page.locator('#feImpStatus').filter({ hasText: /נמצא|לא זוהה/ }).waitFor({ timeout: 30000 });
     await page.locator('[data-fe="save"]').click();
     await page.locator('#friendEd[open]').waitFor({ state: 'detached' });
-    // the heading's one line says it (the week is drawn beside it)
-    assert.equal((await page.locator('#edit .me-step').textContent()).trim(), '2 קורסים · ימים ג׳ ו-ד׳');
+    // classic says it in a sentence, design A in the heading's one line (the week is drawn beside it)
+    if (DESIGN === 'a') assert.equal((await page.locator('#edit .me-step').textContent()).trim(), '2 קורסים · ימים ג׳ ו-ד׳');
+    else assert.match(await page.getByText(/נטענה מערכת של סמסטר/).textContent(), /· 2 קורסים/);
     assert.equal(await page.locator('[data-ed-row]').count(), 0, 'every lesson was read exactly: nothing to confirm');
     assert.ok((await saved(page)).draft.rows.every((r) => r.via === 'xlsx' && r.confidence === 'sure'));
     assert.equal(await noSideways(page), true, 'step 1');
@@ -247,7 +255,7 @@ for (const [name, size] of [SIZES[0], SIZES[2]])
     assert.ok((await page.locator('.prop-sum').innerText()).trim().length > 0, 'summary');
     assert.ok((await page.locator('.pcard').count()) >= 1, 'change card');
     const before = await saved(page);
-    await page.locator('[data-ed="more"]').click(); // "עוד" holds the new day
+    if (DESIGN === 'a') await page.locator('[data-ed="more"]').click(); // design A: "עוד" holds the new day
     await page.locator('[data-ed="newDay"]').first().click();
     assert.equal(await page.evaluate(() => document.activeElement?.id), 'editWeekTitle');
     if (name === 'phone') // the button sits under the week there: the new day is brought into view
@@ -266,8 +274,9 @@ for (const [name, size] of SIZES)
     const page = await visit(t, size, LOADED, '#edit/changes');
     await page.locator('#editWeek .blk').first().waitFor();
     const [goals, chip] = [await page.locator('.goals').boundingBox(), await page.locator('.goals .chip').first().boundingBox()];
-    // the column wraps the chips at every width (declutter step 8, edit-a.spec.mjs), so none is cut
-    assert.ok(goals.width > 0 && chip.width > 0, 'the goals are drawn');
+    // A, wide: the column wraps the chips (declutter step 8), so none is cut; everywhere else the goals are one row
+    if (DESIGN === 'a') assert.ok(goals.width > 0 && chip.width > 0, 'the goals are drawn (A wraps the chips at every width: edit-a.spec.mjs)');
+    else assert.ok(goals.height < chip.height * 2, `one row of goals: ${goals.height} / ${chip.height}`);
     assert.equal(await noSideways(page), true, 'step 2');
     await editWeekView(page); // A, a phone: the tool is a sheet over the week
     await (await lesson(page, 'תרמודינמיקה', 3)).click();
@@ -277,8 +286,8 @@ for (const [name, size] of SIZES)
     await search(page);
     const order = await page.evaluate(() => [...document.querySelectorAll('.prop-nav, .prop-panel, #editWeek')].map((e) => e.className.split(' ')[0]));
     const phone = name !== 'desktop';
-    // the answer is the tool, the week the board: the tool's parts come first at every width
-    assert.deepEqual(order, ['prop-nav', 'prop-panel', 'edit-week']);
+    // A: the answer is the tool, the week the board: the tool's parts come first at every width
+    assert.deepEqual(order, phone && DESIGN !== 'a' ? ['prop-nav', 'edit-week', 'prop-panel'] : ['prop-nav', 'prop-panel', 'edit-week']);
     if (phone) {
       await editWeekView(page);
       assert.match(await page.locator('#editDays [data-day="3"]').textContent(), /\(יש שינוי\)/, 'the day it left is marked');
@@ -287,14 +296,39 @@ for (const [name, size] of SIZES)
     assert.equal(await noSideways(page), true, 'a proposal');
   });
 
+test('phone 320: a goal chosen at the far end of the goal row stays in view after the page redraws', { skip: DESIGN === 'a' && 'design A wraps the chips (edit-a.spec.mjs)' }, async (t) => {
+  const page = await visit(t, SIZES[1][1], LOADED, '#edit/changes');
+  await page.locator('#editWeek .blk').first().waitFor();
+  const goals = page.locator('.goals');
+  await goals.evaluate((g) => g.scrollTo({ left: -g.scrollWidth })); // right to left: the far end is the most negative
+  const before = await goals.evaluate((g) => g.scrollLeft);
+  assert.ok(before < 0, `the row scrolls: ${before}`);
+  // "+ קורס", the last chip: whole at the far end in every engine (a middle chip there is cut by font widths that differ)
+  const add = page.locator('[data-ed-goal="addCourse"]');
+  const opt = await add.locator('option').evaluateAll((os) => os.map((o) => o.value).find(Boolean));
+  await add.selectOption(opt);
+  assert.deepEqual((await saved(page)).added, [opt]);
+  // Chromium rounds a fractional scroll position (-248 read back as -247): a pixel either way is the same place
+  const after = await page.locator('.goals').evaluate((g) => g.scrollLeft);
+  assert.ok(Math.abs(after - before) <= 1, `the row keeps its place: ${before} then ${after}`);
+  const [row, chip] = [await page.locator('.goals').boundingBox(), await page.locator('[data-ed-goal="addCourse"]').boundingBox()];
+  assert.ok(chip.x >= row.x - 1 && chip.x + chip.width <= row.x + row.width + 1, `the chosen chip is inside the row: ${JSON.stringify([row, chip])}`);
+});
+
 test('phone: adding a course and searching; "העתק שינויים" falls back to the text dialog with "להוסיף:" and the disclaimer', async (t) => {
   const page = await visit(t, 'phone', LOADED, '#edit/changes');
   await page.locator('#editWeek .blk').first().waitFor();
-  // the course search (phase 2, Task F)
-  await page.locator('[data-ed="openSearch"]').click();
-  await page.locator('#csText').fill('מבוא');
-  // an option that fits (a full group has no "הוספה", and one that clashes leaves no schedule)
-  await page.locator('.cs-opt', { has: page.locator('.tag', { hasText: 'נכנס' }) }).locator('[data-ed="csAdd"]').first().click();
+  if (DESIGN === 'a') {
+    // design A: the course search (phase 2, Task F) replaces the "+ קורס" select
+    await page.locator('[data-ed="openSearch"]').click();
+    await page.locator('#csText').fill('מבוא');
+    // an option that fits (a full group has no "הוספה", and one that clashes leaves no schedule)
+    await page.locator('.cs-opt', { has: page.locator('.tag', { hasText: 'נכנס' }) }).locator('[data-ed="csAdd"]').first().click();
+  } else {
+    const opts = await page.locator('[data-ed-goal="addCourse"] option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    assert.ok(opts.length > 0, 'courses that can be added');
+    await page.locator('[data-ed-goal="addCourse"]').selectOption(opts[0]);
+  }
   assert.equal((await saved(page)).added.length >= 1, true, 'the course, and its parallel course when it needs one');
   await search(page);
   await page.locator('[data-ed="copyChanges"]').click();
@@ -310,7 +344,7 @@ test('desktop: keyboard only reaches every control of step 1, step 2 and the pro
   const page = await visit(t, 'desktop', DONE);
   await loadByHand(page);
   const one = await tabThrough(page, '#edit');
-  assert.ok(one.length >= 4, one.join());
+  assert.ok(one.length >= (DESIGN === 'a' ? 4 : 5), one.join()); // A: no mode label before the first control
   assert.deepEqual(await skipped(page, '#edit'), [], 'step 1');
   // the folded load buttons: Enter on the summary opens them and Tab reaches both
   await page.locator('#edit details.edit-ways summary').focus();

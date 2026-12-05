@@ -1,5 +1,5 @@
 // Design A's board (web/ui-shell.js, web/ui-view.js renderAltColumn): the alternatives column on a wide screen, the board bar with the switcher and the
-// share button, the swipe on a phone. No top-level await in a spec: node:test then hangs after the run.
+// share button, the swipe on a phone. Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { STUDENT, DONE, launch, visit as visitIn } from './helpers.mjs';
@@ -12,7 +12,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
 const OPEN = { 'afeka-sched-v1-alts': 'open' }; // the alternatives column starts folded to a rail: the tests that read its cards ask for it open
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
 const label = (page) => page.locator('#altLabel').textContent();
@@ -387,8 +387,8 @@ test('1280: the cap probe and the hours outside the wished ones are lines of "פ
   const cap = page.locator('#pills .a-det-body .cap-preview');
   assert.equal(await cap.count(), 1);
   assert.ok(await cap.locator('[data-act="capProbe"]').isVisible());
-  const hours = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשתם' });
-  assert.match((await hours.innerText()).replace(/\s+/g, ' ').trim(), /^כ-5 שעות מחוץ לשעות שביקשתם\. להפוך לחובה$/);
+  const hours = page.locator('#pills .a-det-body p', { hasText: 'מחוץ לשעות שביקשת' });
+  assert.match((await hours.innerText()).replace(/\s+/g, ' ').trim(), /^כ-5 שעות מחוץ לשעות שביקשת\. להפוך לחובה$/);
   assert.equal(await hours.locator('a').getAttribute('href'), '#prefs');
 });
 

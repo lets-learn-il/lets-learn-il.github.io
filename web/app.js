@@ -508,7 +508,7 @@ export function waitingOnEarlier() {
   });
 }
 
-// The study year's mandatory list (e.g. "שנה ב'"). From year 3 the chosen
+// The study year's mandatory list (e.g. "שנה ב'"): courses in it default to optional. From year 3 the chosen
 // specialization areas' courses (mandatory and elective) join it, and so does the final project list (four-year
 // programs keep it apart from the year lists; its prerequisites still decide when a part opens: bot report 1.2).
 export function yearCourses() {
@@ -519,16 +519,10 @@ export function yearCourses() {
     project = app.data.lists.filter((l) => /^פרויקט גמר/.test(l.name)).flatMap((l) => l.courses);
   return [...new Set([...list, ...project, ...sp.mandatory, ...sp.elective])];
 }
-// Required courses through the study year, including anything still owed from earlier years.
-export function requiredCourses() {
-  return [...new Set(Array.from({ length: studyYear(app.data, app.state) }, (_, i) =>
-    app.data.lists.find((l) => l.name === `קורסי חובה שנה ${'אבגדה'[i]}'`)?.courses ?? []
-  ).flat())];
-}
 // The classification a plan is built on: the summer assumption in summer, else the record.
 export const planningCls = () => app.clsSummer ?? app.cls;
 export const candidateMode = (id) =>
-  modeFor(planningCls().statuses[id]?.status, app.state.choices[id], yearCourses().includes(id), requiredCourses().includes(id));
+  modeFor(planningCls().statuses[id]?.status, app.state.choices[id], yearCourses().includes(id));
 // Courses with a pinned summer group are taken in summer: the year and single-semester searches leave them out (audit #32).
 export const summerPinned = () => {
   const S = summerOn() && !summerScope() ? app.sem['קיץ'] : null;
@@ -552,10 +546,12 @@ export function keepFocus(fn) {
   if (k && document.activeElement?.dataset?.k !== k) {
     const sel = `[data-k="${CSS.escape(k)}"]`;
     const el = (card && document.querySelector(`#firstRun ${sel}`)) || document.querySelector(sel);
-    // a control inside the board's closed "פרטים" (a re-render kept it shut) opens it first, or the focus would have nowhere to go
+    // design A: a control inside the board's closed "פרטים" (a re-render kept it shut) opens it first, or the focus would have nowhere to go
     // (a summary is not inside its own disclosure's hidden part: a closed one stays closed)
-    const shut = (n) => n?.closest('details:not([open])');
-    for (let d = shut(el?.matches('summary') ? el.parentElement.parentElement : el); d; d = shut(d.parentElement)) d.open = true;
+    if (document.documentElement.dataset.design === 'a') {
+      const shut = (n) => n?.closest('details:not([open])');
+      for (let d = shut(el?.matches('summary') ? el.parentElement.parentElement : el); d; d = shut(d.parentElement)) d.open = true;
+    }
     el?.focus({ preventScroll: true });
   }
 }
@@ -600,15 +596,14 @@ export function refresh() {
   keepFocus(() => renderers.forEach((r) => r()));
 }
 
-// Four build steps: #me, #courses, #prefs and the plans; #edit and #learn are standalone routes.
+// Four steps, one page: #me, #courses, #prefs (and #edit, the edit page); any other hash (friend and backup links too) is the plans.
 const HASH = { me: '#me', courses: '#courses', prefs: '#prefs', plan: '' };
 export const STEPS = Object.keys(HASH);
-// The edit page (#edit, #edit/changes) and Learn are checked before the build fallback.
+// The edit page (#edit, #edit/changes) is its own route, checked first.
 export const isEditHash = (h) => h === '#edit' || h.startsWith('#edit/');
-export const routeOf = (h) => (h === '#learn' ? 'learn' : isEditHash(h) ? 'edit' : (STEPS.find((v) => HASH[v] === h && h) ?? 'plan'));
-// routeOf's (and viewOf's) inverse: the hash that shows a view. #edit/changes comes back as #edit: the edit step is not in the view.
-export const hashOf = (view) =>
-  view === 'learn' ? '#learn' : view === 'edit' ? '#edit' : view === 'friends' || view === 'out' ? `#${view}` : Object.hasOwn(HASH, view) ? HASH[view] : '';
+export const routeOf = (h) => (isEditHash(h) ? 'edit' : (STEPS.find((v) => HASH[v] === h && h) ?? 'plan'));
+// routeOf's inverse: the hash that shows a view
+export const hashOf = (view) => (view === 'edit' ? '#edit' : Object.hasOwn(HASH, view) ? HASH[view] : '');
 
 const SKELETON = `<div class="skel" role="status"><span class="sr">טוען את מערכת השעות…</span><div class="skel-grid" aria-hidden="true">${'<div><i></i><i></i><i></i></div>'.repeat(5)}</div></div>`;
 
@@ -743,12 +738,14 @@ async function init() {
   const failed = () => {
     app.cls = null; // a failure after the data was classified: ui-plan.js onHash must not route as if all were well
     app.loadFailed = true; // the step bar still switches pages (ui-plan.js onHash), each showing this message
-    // the shell focuses and names a tool by its heading, so the failure keeps one (the friends and take-out tools would otherwise open empty)
+    // design A also has the friends and the take-out tools, which would otherwise open as empty sheets
+    const A = document.documentElement.dataset.design === 'a';
+    // A focuses and names a tool by its heading, so the failure keeps one
     const HEAD = { me: 'meTitle', prefs: 'prefsTitle', edit: 'editTitle', friends: 'friendsPageTitle', out: 'outTitle' };
-    for (const id of ['week', 'me', 'side', 'prefs', 'edit', 'friends', 'out']) {
+    for (const id of A ? ['week', 'me', 'side', 'prefs', 'edit', 'friends', 'out'] : ['week', 'me', 'side', 'prefs', 'edit']) {
       const el = document.getElementById(id);
       el.innerHTML =
-        (HEAD[id] ? `<h2 id="${HEAD[id]}" tabindex="-1" class="sr">טעינת הנתונים נכשלה</h2>` : '') +
+        (A && HEAD[id] ? `<h2 id="${HEAD[id]}" tabindex="-1" class="sr">טעינת הנתונים נכשלה</h2>` : '') +
         '<div class="msg bad" role="alert"><div><b>טעינת הנתונים נכשלה</b>' +
         '<p>בדקו את החיבור לאינטרנט ונסו שוב.</p><p class="msg-actions"><button class="btn" data-retry>נסה שוב</button></p></div></div>';
       el.querySelector('[data-retry]').onclick = init;
@@ -820,7 +817,6 @@ export const savedExists = () => {
 // whether state was saved before this visit's own first save (refresh() saves before the terms are accepted)
 let pendingSaved = false;
 let pendingLink = null; // the link that goes with app.pendingBackup, kept again if its restore fails for a reason that can pass
-let pendingFile = false;
 // A backup that waits for the terms is kept in storage too, as its link: the link leaves the address once read, so a reload, a closed tab
 // or a back before "המשך" would otherwise lose it. It is read back through readHash, as the link was. applyPendingBackup removes it.
 const WAITING = KEY + '-pending';
@@ -832,13 +828,13 @@ const storedWaiting = () => {
   }
 };
 const asBackup = async (w) => {
-  const h = typeof w?.link === 'string' ? await readHash(w.link, { ...app.state, file: w.file === true }) : null;
+  const h = typeof w?.link === 'string' ? await readHash(w.link, app.state) : null;
   return h?.type === 'backup' ? { payload: h.payload, saved: w.saved === true } : null;
 };
 const waiting = () => asBackup(storedWaiting());
-const setWaiting = (link, saved, file = false) => {
+const setWaiting = (link, saved) => {
   try {
-    if (link) localStorage.setItem(WAITING, JSON.stringify({ link, saved, file }));
+    if (link) localStorage.setItem(WAITING, JSON.stringify({ link, saved }));
     else localStorage.removeItem(WAITING);
   } catch {
     // storage unavailable or full: it waits in memory only, as before, and an older link must not come back in its place
@@ -870,11 +866,9 @@ export async function applyPendingBackup(again = false) {
   const mem = app.pendingBackup,
     memSaved = pendingSaved,
     raw = mem ? null : storedWaiting(), // a tab opened before another tab read the link has none in memory
-    link = mem ? pendingLink : raw?.link,
-    file = mem ? pendingFile : raw?.file === true;
+    link = mem ? pendingLink : raw?.link;
   app.pendingBackup = null;
   pendingLink = null;
-  pendingFile = false;
   setWaiting(null);
   const w = await asBackup(raw);
   const p = mem ?? w?.payload,
@@ -887,41 +881,12 @@ export async function applyPendingBackup(again = false) {
   const keep = await runBackup(p, ask, again ? ASK_AGAIN : ASK);
   // restored, declined, or a program the site lacks: it waits no more. A failure that can pass keeps the only copy
   // (an old address hands a record over once), and the next load runs it again.
-  if (retryLater && link) setWaiting(link, first, file);
+  if (retryLater && link) setWaiting(link, first);
   if (keep) history.replaceState(null, '', location.pathname + location.search + keep);
   ensurePassed();
   refresh();
   return restoredOk;
 }
-async function takeBackup(h, link, file = false) {
-  if (app.termsOk()) {
-    restoredOk = false;
-    const keep = await runBackup(h.payload);
-    if (restoredOk) app.restoredRecord();
-    return keep;
-  }
-  // A waiting backup knows whether a record existed before this visit's first save.
-  const before = app.pendingBackup ? null : await waiting();
-  pendingSaved = before ? before.saved : app.pendingBackup ? pendingSaved : savedExists();
-  app.pendingBackup = h.payload;
-  pendingLink = link;
-  pendingFile = file;
-  setWaiting(link, pendingSaved, file);
-  return '';
-}
-
-export async function loadBackupLink(link) {
-  const h = await readHash(link, { ...app.state, file: true });
-  if (h?.error || h?.type !== 'backup') return h?.error ?? 'קובץ הגיבוי פגום';
-  // a good file clears an earlier bad link's or failed restore's message, as a good link does (applyHash)
-  if (app.hashError === linkError) app.hashError = null;
-  linkError = null;
-  await takeBackup(h, link, true);
-  ensurePassed();
-  refresh();
-  return null;
-}
-
 export async function applyHash() {
   const link = location.hash;
   const h = await readHash(link, app.state);
@@ -932,7 +897,19 @@ export async function applyHash() {
     linkError = h.error ?? null;
   }
   if (h?.type === 'backup') {
-    keep = await takeBackup(h, link);
+    if (app.termsOk()) {
+      restoredOk = false;
+      keep = await runBackup(h.payload);
+      if (restoredOk) app.restoredRecord();
+    }
+    else {
+      // a link that already waits knows better whether a state was saved: this visit's own first save came after it
+      const before = app.pendingBackup ? null : await waiting();
+      pendingSaved = before ? before.saved : app.pendingBackup ? pendingSaved : savedExists();
+      app.pendingBackup = h.payload;
+      pendingLink = link;
+      setWaiting(link, pendingSaved); // a newer link replaces a waiting one
+    } // the terms gate comes first (ACT.acceptTerms runs applyPendingBackup)
   } else if (!app.pendingBackup && !app.termsOk()) {
     // a reload or a new tab after the link was read: it still waits
     const raw = storedWaiting(),
@@ -941,7 +918,6 @@ export async function applyHash() {
       app.pendingBackup = w.payload;
       pendingSaved = w.saved;
       pendingLink = raw.link;
-      pendingFile = raw.file === true;
     }
   } else if (!app.pendingBackup && app.catalog !== FALLBACK_CATALOG && storedWaiting()) {
     // the terms were accepted and the restore failed for a reason that can pass: again, once the catalog is there to restore with

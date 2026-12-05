@@ -3,7 +3,7 @@
 // Run through `npm run test:browser -- map-targets`. Student and seeding: helpers.mjs.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, openMap, visit, launch } from './helpers.mjs';
+import { DONE, DESIGN, onA, openMap, visit, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -111,7 +111,7 @@ for (const size of PHONES) {
 
     await look('map, mini pane closed');
     // The legend, the electives box and the mini pane, one open at a time (an open box covers the others' summary); the open mini pane shows its own toggle.
-    const legend = '#pmap .pm-legend-more summary';
+    const legend = await onA(page) ? '#pmap .pm-legend-more summary' : '#pmap .pm-legend summary';
     for (const sel of [legend, '#pmap .pm-aside summary', '#pmap .pm-mini summary']) {
       const s = page.locator(sel);
       if (!(await s.count())) continue;
@@ -137,7 +137,7 @@ for (const size of PHONES) {
 
 for (const scheme of ['light', 'dark']) test(`A 375/${scheme}: opening centres the plan and the focus switch uses chip backgrounds`, async (t) => {
   const page = await visit(browser, t, { width: 375, height: 812 },
-    { ...DONE, 'afeka-sched-v1-mapfocus': 'off' }, '', scheme);
+    { ...DONE, 'afeka-sched-v1-mapfocus': 'off' }, '', scheme, false, false, { design: 'a' });
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   await openMap(page);
   await page.locator('#pmap .pm-svg.ready').waitFor({ timeout: 30000 });
@@ -181,8 +181,8 @@ for (const scheme of ['light', 'dark']) test(`A 375/${scheme}: opening centres t
   assert.equal(await sw.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid', 'keyboard focus stays visible');
 });
 
-for (const scheme of ['light', 'dark']) for (const width of [320, 1280])
-  test(`${width}/${scheme}: plan colours, matching legend, focus switch persistence and lit chains`, async (t) => {
+if (DESIGN === 'a') for (const scheme of ['light', 'dark']) for (const width of [320, 1280])
+  test(`A ${width}/${scheme}: plan colours, matching legend, focus switch persistence and lit chains`, async (t) => {
     const page = await visit(browser, t, { width, height: 900 }, DONE, '', scheme);
     const ready = async () => {
       await page.locator('#week .blk').first().waitFor({ timeout: 30000 });

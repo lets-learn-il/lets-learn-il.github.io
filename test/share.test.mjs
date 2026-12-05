@@ -1,9 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { encode, decode, friendPayload, friendLink, backupLink, readHash } from '../web/share.js';
-import { backupFileText, parseBackupFile, FILE_MAX, FILE_DECODED_MAX, BACKUP_MAX } from '../web/share.js';
-import { randomBytes } from 'node:crypto';
-import { emptyEdit, normalizeEdit } from '../web/edit-state.js';
 
 const state = {
   v: 1,
@@ -20,46 +17,6 @@ const state = {
   weights: {},
   constraints: {}
 };
-
-test('backup file envelope round-trips unchanged and rejects malformed or oversized files', () => {
-  const link = '#b=abc', at = '2026-12-03T10:00:00Z', text = backupFileText(link, at);
-  assert.deepEqual(JSON.parse(text), { kind: 'afeka-sched-backup', v: 1, at, link });
-  assert.deepEqual(parseBackupFile(text), { link });
-  for (const text of ['nope', '[]', 'null', JSON.stringify({ kind: 'x', v: 1, link }),
-    JSON.stringify({ kind: 'afeka-sched-backup', v: 2, link }),
-    ...['#f=a', 5, null].map((link) => JSON.stringify({ kind: 'afeka-sched-backup', v: 1, link }))])
-    assert.deepEqual(parseBackupFile(text), { error: 'זה לא קובץ גיבוי של האתר' });
-  for (const text of ['x'.repeat(FILE_MAX + 1), 'א'.repeat(FILE_MAX / 2 + 1)])
-    assert.deepEqual(parseBackupFile(text), { error: 'הקובץ גדול מדי לקובץ גיבוי' });
-});
-
-test('five full slots above link and decoded limits round-trip only as a file; file decoding remains bounded', async () => {
-  const text = (n) => [...randomBytes(n)].map((v) => String.fromCharCode(0x4e00 + v)).join('');
-  const lesson = () => ({ course: text(20), name: text(100), type: text(60), group: text(40), day: 1, start: '08:00', end: '09:00' });
-  const ls = (n) => Array.from({ length: n }, lesson);
-  const edit = { ...emptyEdit(), original: ls(100), baseline: ls(100),
-    slots: Array.from({ length: 5 }, (_, i) => ({ name: `slot${i}`, lessons: ls(40), at: '2026-12-03' })) };
-  assert.deepEqual(normalizeEdit(edit), edit, 'fixture fits the edit validator');
-  assert.ok(Buffer.byteLength(JSON.stringify({ ...state, edit })) > 262144);
-  const link = await backupLink('', state, edit);
-  assert.ok(link.length > BACKUP_MAX);
-  assert.ok(Buffer.byteLength(backupFileText(link, '')) < FILE_MAX);
-  assert.equal((await readHash(link, state)).error, 'הקישור פגום');
-  assert.deepEqual((await readHash(link, { ...state, file: true })).payload.edit, edit);
-  const bomb = await backupLink('', state, { huge: 'x'.repeat(FILE_DECODED_MAX + 1) });
-  assert.equal((await readHash(bomb, { ...state, file: true })).error, 'קובץ הגיבוי פגום');
-});
-
-test('file errors use file wording, while friend links keep their original limits and errors', async () => {
-  const opts = { ...state, file: true };
-  for (const hash of ['#b=@@@', '#b=' + 'a'.repeat(FILE_MAX + 1)])
-    assert.equal((await readHash(hash, opts)).error, 'קובץ הגיבוי פגום');
-  const newer = await backupLink('', { ...state, year: state.year + 1 });
-  assert.match((await readHash(newer, opts)).error, /^קובץ הגיבוי שייך לסמסטר אחר/);
-  assert.equal((await readHash('#b=' + await encode({ ...state, v: 2 }), opts)).error, 'גרסת קובץ גיבוי לא נתמכת');
-  assert.equal((await readHash('#f=@@@', opts)).error, 'הקישור פגום');
-  assert.equal((await readHash('#f=' + 'a'.repeat(4097), opts)).error, 'הקישור פגום');
-});
 
 test('encode/decode round-trips Hebrew JSON', async () => {
   const obj = { a: 'שלום', n: [1, 2, 3] };

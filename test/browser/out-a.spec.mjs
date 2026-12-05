@@ -1,5 +1,5 @@
 // Design A's take-out tool (#out, "להוציא"), the ☰ menu and the information panel (web/ui-drawer.js renderOut, web/ui-mode.js menuPanel): what the tool
-// holds, that it follows the shown alternative, who owns the advisor PDF, and printing the summary.
+// holds, that it follows the shown alternative, who owns the advisor PDF, and printing the summary. Every visit sets { design: 'a' }.
 // No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,7 @@ after(async () => {
   await chrome?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
 const outReady = (page) => page.locator('#out .advisor-sum').waitFor({ timeout: 30000 });
 const pdfReady = (page) => page.locator('#out [data-act="advisorPdf"]:not([aria-disabled])').waitFor({ timeout: 30000 });
 const held = (page) => page.evaluate(async () => Boolean((await import('./ui-advisor-pdf.js')).advisorPdfFile()));
@@ -274,7 +274,7 @@ test('printing in Chromium paginates a long summary: more than one page, the las
     throw e;
   });
   if (!chrome) return t.skip('Chromium is not installed for this Playwright');
-  const page = await visitIn(chrome, t, 'desktop', DONE, '#out', 'light');
+  const page = await visitIn(chrome, t, 'desktop', DONE, '#out', 'light', false, false, { design: 'a' });
   await outReady(page);
   await page.evaluate(() => {
     window.print = () => {};
@@ -299,7 +299,7 @@ test('printing in Chromium paginates a long summary: more than one page, the las
   assert.ok(!r.texts[0].includes('MARKER'), 'and not on the first page');
 });
 
-test('the info panel lists the legal pages, the report address and the counselling page, and the unofficial notice', async (t) => {
+test('the info panel lists every footer link and the unofficial notice', async (t) => {
   const page = await visit(t, 'phone', DONE, '');
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // let the first load finish: a reload would abort its fetches
   await page.context().route('**/settings.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ supportEmail: 'help@planner-tools.org', counselingUrl: 'https://example.test/counsel' }) }));
@@ -310,12 +310,12 @@ test('the info panel lists the legal pages, the report address and the counselli
   await page.locator('#drawer [data-act="panel"][data-panel="info"]').click();
   await page.locator('#drawer .info-sec').first().waitFor();
   const r = await page.evaluate(() => ({
+    foot: [...document.querySelectorAll('.site-foot a')].filter((a) => !a.closest('[hidden]')).map((a) => a.getAttribute('href')),
     info: [...document.querySelectorAll('#drawer a')].map((a) => a.getAttribute('href')),
     text: document.querySelector('#drawer').innerText
   }));
-  for (const h of ['legal.html#terms', 'legal.html#privacy', 'legal.html#accessibility', 'legal.html#contact', 'https://example.test/counsel'])
-    assert.ok(r.info.includes(h), `the info panel has ${h}`);
-  assert.ok(r.info.some((h) => h.startsWith('mailto:help@planner-tools.org')), `the report address: ${r.info}`);
+  assert.ok(r.foot.length >= 6, `the footer has its links: ${r.foot}`);
+  for (const h of r.foot) assert.ok(r.info.includes(h), `the info panel has ${h}`);
   assert.match(r.text, /אינו קשור למכללת אפקה/);
   assert.match(r.text, /נבדק|השתנה לאחרונה/, 'the freshness line');
 });

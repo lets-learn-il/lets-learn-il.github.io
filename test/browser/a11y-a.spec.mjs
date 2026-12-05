@@ -1,10 +1,10 @@
-// Accessibility of design A's frame and tools (web/ui-shell.js, web/style.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
-// 320px (the page and the panel's own scroller), touch targets of at least 44px, a visible focus ring, and a landscape phone.
-// No top-level await in a spec: node:test then hangs after the run.
+// Accessibility of design A's frame and tools (web/ui-shell.js, web/design-a.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
+// 320px (the page and the panel's own scroller), touch targets of at least 44px, a visible focus ring, and a landscape phone. Every visit sets
+// { design: 'a' }, so CI tests A as written. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, DESIGN_KEY, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -22,7 +22,7 @@ const frame = async (page) => {
   await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 60000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 };
-const visit = (t, size, seed, hash, scheme) => visitIn(browser, t, size, seed, hash, scheme);
+const visit = (t, size, seed, hash, scheme) => visitIn(browser, t, size, seed, hash, scheme, false, false, { design: 'a' });
 const TOOLS = [['me', '#me', '#me', 'meTitle'], ['courses', '#courses', '#courses', 'coursesTitle'], ['wishes', '#prefs', '#prefs', 'prefsTitle'],
   ['friends', '#friends', '#friends', 'friendsPageTitle'], ['out', '#out', '#out', 'outTitle']];
 
@@ -558,7 +558,7 @@ for (const scheme of ['light', 'dark'])
     const page = await context.newPage();
     await context.addInitScript((items) => {
       for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-    }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
+    }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
     t.after(() => context.close());
     await page.goto(SITE + '#courses');
     await page.locator('#panel #courses').waitFor({ state: 'visible' });

@@ -4,10 +4,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { DONE, visit as visitIn, launch } from './helpers.mjs';
+import { DONE, DESIGN, visit as visitIn, launch } from './helpers.mjs';
 
-// An element outside the edit page that holds focus: the ☰ button of the top bar.
-const OUTSIDE = '.menu-btn';
+// An element outside the edit page that holds focus. Classic: the footer's terms link (WebKit's Tab skips links, so focus goes there directly). A: no footer
+// (its links are in ☰ and the information panel), so the ☰ button of the top bar.
+const OUTSIDE = DESIGN === 'a' ? '.menu-btn' : '.site-foot a[href="legal.html#terms"]';
 
 let browser;
 before(async () => {
@@ -176,8 +177,9 @@ test('phone: a control that moves in the redraw (the way back to the original go
     const e = document.activeElement.getBoundingClientRect();
     return { focus: document.activeElement.dataset.ed, inEdit: !!document.activeElement.closest('#edit'), top: e.top, bottom: e.bottom, height: innerHeight };
   });
-  // the reset is in "עוד" (closed): focus goes to the answer, in the page and on screen
-  assert.ok(r.inEdit, `focus stays in the edit page: ${JSON.stringify(r)}`);
+  // classic keeps the way back where it was; design A moved the reset into "עוד" (closed): focus goes to the answer, in the page and on screen
+  if (DESIGN === 'a') assert.ok(r.inEdit, `focus stays in the edit page: ${JSON.stringify(r)}`);
+  else assert.equal(r.focus, 'restoreOriginal');
   assert.ok(r.top >= 0 && r.bottom <= r.height, `on screen: ${JSON.stringify(r)}`);
 });
 

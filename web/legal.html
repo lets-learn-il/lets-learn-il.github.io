@@ -2,23 +2,43 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- CSP: a static page, everything from this site (the stylesheet, its fonts, the icon); only theme.js. Its look is in style.css. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self';
+<!-- CSP: a static page, everything from this site (the stylesheet, its fonts, the icon); only theme.js. The page's own <style> block below needs 'unsafe-inline'. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
   object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <script src="theme.js"></script><!-- the light or dark choice made on the main page -->
+<script src="design.js"></script><!-- the design choice made on the main page -->
 <title>תנאי שימוש, פרטיות ונגישות · מערכת שעות אפקה</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="design-a.css">
+<style>
+  .legal { max-width:72ch; margin:0 auto; padding:20px 16px 40px; line-height:1.7; }
+  .legal h1 { font-size:22px; margin:8px 0 4px; }
+  .legal h2 { font-size:18px; margin:32px 0 6px; scroll-margin-top:16px; }
+  .legal h3 { font-size:15px; margin:18px 0 4px; }
+  .legal ul { padding-inline-start:20px; }
+  .legal li { margin:2px 0; }
+  .legal nav {
+    display:flex;
+    flex-wrap:wrap;
+    gap:4px 12px;
+    margin:12px 0 0;
+    padding:0;
+  }
+  .legal nav a, .legal .back { display:inline-block; padding:10px 4px; font-weight:500; }
+  .legal .upd { color:var(--text-2); font-size:var(--fs-sm); margin:0; }
+</style>
 </head>
 <body>
-<!-- the top bar: the name and the way back -->
-<header class="a-top a-legal-top">
+<!-- design A's top bar (design-a.css shows it; classic never does): the name and the way back -->
+<header class="a-top a-legal-top" hidden>
   <div class="a-brand"><span class="a-mark" aria-hidden="true"></span><strong>המערכת שלי</strong></div>
-  <a class="btn a-legal-back" href="./">חזרה למערכת</a>
+  <a class="btn a-legal-back" href="./" data-keep-design>חזרה למערכת</a>
 </header>
 <main class="legal">
+  <a class="back" href="./" data-keep-design>&rarr; חזרה למערכת</a>
   <h1>תנאי שימוש, פרטיות ונגישות</h1>
   <p class="upd">עדכון אחרון: 24.11.2026</p>
   <nav aria-label="בעמוד זה"><a href="#terms">תנאי שימוש</a><a href="#scope">מה הכלי בודק</a><a href="#privacy">פרטיות

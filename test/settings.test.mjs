@@ -220,3 +220,8 @@ test('the privacy section claims nothing a mailed report makes false: mail is ex
   assert.match(legal.slice(age, end), /במייל/, 'the age section');
 });
 
+test('the footer names one report link, and a removal request goes to the legal contact section', () => {
+  const footer = readFileSync('web/index.html', 'utf8');
+  assert.equal(footer.match(/דיווח על טעות/g).length, 1);
+  assert.match(footer, /<a\s+href="legal\.html#contact">בקשת הסרה<\/a>/);
+});

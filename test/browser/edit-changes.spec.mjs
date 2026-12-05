@@ -1,7 +1,7 @@
 // The edit page's step 2 (Task 11) in WebKit: the week with its marks, the lesson menu, goals, and what a search posts to the worker.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
+import { DONE, DESIGN, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -87,7 +87,7 @@ test('phone: no courses left says so instead of searching', async (t) => {
   await page.locator('[data-ed="search"]').waitFor();
   await page.evaluate(COUNT);
   await page.locator('[data-ed="search"]').click();
-  assert.match(await page.locator('#edMsg').textContent(), /אין קורסים במערכת. חזרו למערכת שלי./);
+  assert.match(await page.locator('#edMsg').textContent(), DESIGN === 'a' ? /אין קורסים במערכת. חזרו למערכת שלי./ : /אין קורסים במערכת. חזרו לשלב 1./);
   assert.deepEqual(await page.evaluate(() => window.__posts), []);
 });
 
@@ -163,6 +163,20 @@ for (const [size, w, h] of [['phone', 375, 812], ['desktop', 1280, 800]])
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('drawer').open);
   });
+
+test('desktop: ☰ pressed while the registration panel is docked reopens the drawer as the side menu', async (t) => {
+  const page = await visit(t, 'desktop', DONE, '');
+  if (DESIGN === 'a') return t.skip('A: the registration list is the take-out tool, and ☰ has no mode links (out-a.spec.mjs)');
+  await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
+  await page.locator('[data-panel="reg"]').click();
+  await page.waitForFunction(() => document.getElementById('drawer').open);
+  await page.locator('header [data-act="menu"]').click();
+  await page.waitForFunction(() => document.getElementById('drawer').classList.contains('side') && document.getElementById('drawer').matches(':modal'));
+  assert.deepEqual((await page.locator('#drawer a').allInnerTexts()).map((s) => s.trim()), ['בניית מערכת', 'עריכת מערכת קיימת']);
+  await page.keyboard.press('Escape');
+  await page.locator('[data-panel="reg"]').click();
+  await page.waitForFunction(() => document.getElementById('drawer').open && !document.getElementById('drawer').classList.contains('side'));
+});
 
 test('phone: an edit while a search runs stops it, so the search button is free again at once', async (t) => {
   const page = await visit(t, 'phone', seed([...CHEM, ...THERMO], { movable: ['30003'] }));

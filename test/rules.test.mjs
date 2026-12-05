@@ -290,18 +290,6 @@ test('cleanProfile summer: only exactly true', () => {
     assert.equal(cleanProfile({ summer: v }).summer, false);
 });
 
-test('modeFor: required candidates default to must, choices win and non-candidates stay out', () => {
-  assert.equal(modeFor('available', undefined, false, true), 'must');
-  assert.equal(modeFor('afterA', undefined, true, true), 'must');
-  assert.equal(modeFor('conditional', undefined, false, true), 'must');
-  assert.equal(modeFor('available', 'optional', true, true), 'optional');
-  assert.equal(modeFor('available', 'no', true, true), 'no');
-  assert.equal(modeFor('retake', undefined, false, true), 'must');
-  assert.equal(modeFor('available', undefined, true, false), 'optional');
-  assert.equal(modeFor('done', undefined, true, true), null);
-  assert.equal(modeFor('blocked', 'must', true, true), null);
-});
-
 test('modeFor: choice wins, retake is must, year list optional, others no, non-candidates null', () => {
   assert.equal(modeFor('available', 'no', true), 'no');
   assert.equal(modeFor('retake', undefined, false), 'must');

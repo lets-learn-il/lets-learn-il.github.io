@@ -1,7 +1,7 @@
 // The edit page's shell in WebKit: the first-entry mode choice, the route, the side menu, and that the build search stays off on #edit.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, visit as visitIn, launch } from './helpers.mjs';
+import { DONE, DESIGN, visit as visitIn, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -24,33 +24,51 @@ const visit = (t, size, seed, hash = '', withModeChoice = false) =>
   visitIn(browser, t, size, seed, hash, 'light', false, withModeChoice);
 const searches = (page) => page.evaluate(() => window.__searches);
 const acceptTerms = async (page) => {
-  // one card holds the terms, the track and the year, and "המשך" waits for all three: only the box is ticked here
-  await page.locator('[data-k="frTerms"]').check();
+  // A: one card holds the terms, the track and the year, and "המשך" waits for all three: only the box is ticked here
+  if (DESIGN === 'a') return page.locator('[data-k="frTerms"]').check();
+  await page.locator('[data-chg="termsTick"]').check();
+  await page.locator('[data-act="acceptTerms"]').click();
 };
+const menuLabel = '#edit [data-act="menu"]';
 
 for (const size of ['phone', 'desktop'])
-  test(`${size}: a fresh visitor reaches the edit page from step 1's link and its terms, in improve mode`, async (t) => {
+  test(`${size}: a fresh visitor sees both mode cards after the terms; edit lands on #edit with the label`, async (t) => {
     const page = await visit(t, size, null, '', true);
     await acceptTerms(page);
-    // no mode cards: the two tabs are the choice, and the edit one needs only the terms
-    assert.equal(await page.locator('[data-act="pickMode"]').count(), 0, 'no mode cards');
-    // the pass hides the mode tabs until it ends (phase 3): step 1's own link leads to the edit page, whose first visit is the terms alone
-    await page.locator('[data-k="frEdit"]').click();
+    if (DESIGN === 'a') {
+      // A has no mode cards: the two tabs are the choice, and the edit one needs only the terms
+      assert.equal(await page.locator('[data-act="pickMode"]').count(), 0, 'no mode cards');
+      // the pass hides the mode tabs until it ends (phase 3): step 1's own link leads to the edit page, whose first visit is the terms alone
+      await page.locator('[data-k="frEdit"]').click();
+      await page.waitForFunction(() => location.hash === '#edit');
+      await page.locator('[data-k="frStart"]').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('.a-fr-steps').count(), 0, 'the terms alone: no step line');
+      await page.locator('[data-k="frStart"]').click();
+      await page.locator('#edit').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('.a-top .modes a[data-mode="edit"]').getAttribute('aria-current'), 'page', 'the improve tab is selected');
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dock .dk')].filter((b) => !b.hidden).map((b) => b.dataset.tool).sort()), ['changes', 'me', 'mine'], 'the dock of improve mode');
+      assert.equal(await page.locator('.mode-label').count(), 0, 'no mode label');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
+      return;
+    }
+    const cards = page.locator('[data-act="pickMode"]');
+    await cards.first().waitFor();
+    assert.deepEqual(await cards.locator('b').allTextContents(), ['לבנות מערכת חדשה', 'לשפר מערכת שכבר יש לי']);
+    await cards.nth(1).click();
     await page.waitForFunction(() => location.hash === '#edit');
-    await page.locator('[data-k="frStart"]').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('.a-fr-steps').count(), 0, 'the terms alone: no step line');
-    await page.locator('[data-k="frStart"]').click();
     await page.locator('#edit').waitFor({ state: 'visible' });
-    assert.equal(await page.locator('.a-top .modes a[data-mode="edit"]').getAttribute('aria-current'), 'page', 'the improve tab is selected');
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dock .dk')].filter((b) => !b.hidden).map((b) => b.dataset.tool).sort()), ['changes', 'me', 'mine'], 'the dock of improve mode');
-    assert.equal(await page.locator('.mode-label').count(), 0, 'no mode label');
+    assert.equal(await page.locator(menuLabel).textContent(), 'עורכים מערכת קיימת · החלפה');
+    if (DESIGN !== 'a') assert.equal(await page.locator('nav.steps a').first().isVisible(), false, 'no step bar on the edit page'); // classic only
+    assert.equal(await page.locator('.actions').isVisible(), false);
+    assert.equal(await page.locator('header [data-act="menu"]').isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
   });
 
 test('phone: choosing build goes on to the track question', async (t) => {
   const page = await visit(t, 'phone', null, '', true);
   await acceptTerms(page);
-  await page.locator('[data-k="frTrack"]').first().waitFor(); // no mode question: the track is on the card with the terms
+  if (DESIGN !== 'a') await page.locator('[data-act="pickMode"]').first().click(); // A: no mode question, the track is on the card with the terms
+  await page.locator(DESIGN === 'a' ? '[data-k="frTrack"]' : '[data-act="pickTrack"]').first().waitFor();
 });
 
 for (const size of ['phone', 'desktop'])
@@ -66,20 +84,37 @@ for (const size of ['phone', 'desktop'])
     assert.equal(await page.title(), 'עריכת מערכת קיימת · המערכת שלי · אפקה');
   });
 
-test('desktop: the tabs switch the mode; back on the build page the search works', async (t) => {
+test('desktop: the menu lists the two modes; back on the build page the search works', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#edit');
   await page.locator('#edit').waitFor({ state: 'visible' });
   await page.addInitScript(COUNT);
   await page.reload();
   await page.locator('#edit').waitFor({ state: 'visible' });
-  // the tabs switch the mode (the ☰ menu has no mode links)
-  assert.equal(await page.locator('.mode-label').count(), 0);
-  await page.locator('.a-top .modes a[data-mode="build"]').click();
+  if (DESIGN === 'a') {
+    // A: the tabs switch the mode (the ☰ menu has no mode links)
+    assert.equal(await page.locator('.mode-label').count(), 0);
+    await page.locator('.a-top .modes a[data-mode="build"]').click();
+    await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
+    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-mode')), 'build');
+    assert.equal(await page.locator('#edit').isVisible(), false);
+    assert.ok((await searches(page)) >= 1, 'the build search ran once back on the build page');
+    await page.locator('.a-top .modes a[data-mode="edit"]').click();
+    await page.locator('#edit').waitFor({ state: 'visible' });
+    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-mode')), 'edit');
+    return;
+  }
+  await page.locator(menuLabel).click(); // the label opens the same menu as the ☰ button
+  const links = page.locator('#drawer a');
+  assert.deepEqual(await links.allTextContents(), ['בניית מערכת', 'עריכת מערכת קיימת']);
+  assert.equal(await page.locator('#drawer a[aria-current="page"]').textContent(), 'עריכת מערכת קיימת');
+  assert.equal(await searches(page), 0);
+  await links.first().click();
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-mode')), 'build');
   assert.equal(await page.locator('#edit').isVisible(), false);
   assert.ok((await searches(page)) >= 1, 'the build search ran once back on the build page');
-  await page.locator('.a-top .modes a[data-mode="edit"]').click();
+  await page.locator('header [data-act="menu"]').click();
+  await page.locator('#drawer a[href="#edit"]').click();
   await page.locator('#edit').waitFor({ state: 'visible' });
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-mode')), 'edit');
 });
@@ -100,19 +135,27 @@ test('phone: a #f= link still opens the build page', async (t) => {
   assert.equal(await page.locator('#edit').isVisible(), false);
 });
 
-test('320 px wide: the first-run card and the edit page do not scroll sideways; the ☰ button is a 44 px target', async (t) => {
+test('320 px wide: the mode choice and the edit page do not scroll sideways; the ☰ button is a 44 px target in the same place', async (t) => {
   const page = await visit(t, { width: 320, height: 640 }, null, '', true);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   await acceptTerms(page);
-  // the track is on the card (it hides ☰ and the tabs: the edit page is reached by step 1's link and its terms)
-  await page.locator('[data-k="frTrack"]').first().waitFor();
-  assert.equal(await fits(), true, 'the first-run card');
-  await page.locator('[data-k="frEdit"]').click();
-  await page.locator('[data-k="frStart"]').click(); // the terms alone, ticked above
+  const A = DESIGN === 'a'; // A: the track is on the card (it hides ☰ and the tabs: the edit page is reached by step 1's link and its terms)
+  await page.locator(A ? '[data-k="frTrack"]' : '[data-act="pickMode"]').first().waitFor();
+  assert.equal(await fits(), true, 'the mode choice');
+  const menu = page.locator(A ? '.menu-btn' : 'header [data-act="menu"]');
+  const box = A ? null : await menu.boundingBox();
+  if (box) assert.ok(box.width >= 44 && box.height >= 44, 'tap target');
+  if (A) {
+    await page.locator('[data-k="frEdit"]').click();
+    await page.locator('[data-k="frStart"]').click(); // the terms alone, ticked above
+  } else await page.locator('[data-act="pickMode"]').nth(1).click();
   await page.locator('#edit').waitFor({ state: 'visible' });
   assert.equal(await fits(), true, 'the edit page');
-  const after = await page.locator('.menu-btn').boundingBox();
-  assert.ok(after.width >= 44 && after.height >= 44, 'tap target');
+  if (box) assert.deepEqual(await menu.boundingBox(), box, 'the button does not move between pages');
+  else {
+    const after = await menu.boundingBox();
+    assert.ok(after.width >= 44 && after.height >= 44, 'tap target');
+  }
 });
 
 test('phone: a visit with no link opens the remembered mode; a link wins; Back to the build page remembers build', async (t) => {
@@ -149,8 +192,13 @@ test('short phone: a load button pressed before the year is chosen says why besi
   }
   // the year answered: the same button opens the loader, and the message is gone
   await page.locator('#editIdentity .seg-opts label').nth(1).click(); // the page is drawn again: a click, not check()
-  // the chooser opens first, the editor once a file is chosen
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.locator('[data-ed="loadFile"]').click()]);
-  assert.equal(await page.locator('#friendEd[open]').count(), 0, 'no editor before a file is chosen');
-  assert.ok(chooser);
+  if (DESIGN === 'a') {
+    // design A: the chooser opens first, the editor once a file is chosen
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 10000 }), page.locator('[data-ed="loadFile"]').click()]);
+    assert.equal(await page.locator('#friendEd[open]').count(), 0, 'no editor before a file is chosen');
+    assert.ok(chooser);
+  } else {
+    await page.locator('[data-ed="loadFile"]').click();
+    await page.locator('#friendEd[open]').waitFor();
+  }
 });

@@ -1,6 +1,5 @@
-// A visitor who saved a state with the classic design opens the same address in design A: the same record, the same friends, the same pins, the
-// edit state and another cohort's stash untouched, and a second visit shows the same plan and keeps the same storage. Every key the site keeps is
-// seeded (docs plan 2.3).
+// A visitor who saved a state with the classic design opens the same address in design A: the same record, the same plan, the same friends, nothing
+// rewritten in storage, and ?design=classic brings the old layout back with the same state. Every key the site keeps is seeded (docs plan 2.3).
 // No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,11 +49,13 @@ const ready = async (page, hash) => {
   }
   await page.waitForTimeout(300);
 };
-// what the visit shows and keeps: storage, the friends, the record, the shown plan
+// what the visit shows and keeps: storage (without the design key), the friends, the record, the shown plan
 const snapshot = (page) =>
   page.evaluate(async () => {
     const { app } = await import('./app.js'), { current } = await import('./ui-common.js'), { registrationText } = await import('./ui-drawer.js');
-    const stored = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('afeka-sched-v1')).sort());
+    const stored = Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('afeka-sched-v1') && k !== 'afeka-sched-v1-design').sort());
+    // the one thing A writes that classic does not: the part "shell" ("what's new") of the tour, once it was shown
+    stored['afeka-sched-v1-tour'] = stored['afeka-sched-v1-tour']?.replace(',shell', '');
     const c = current();
     // the edit routes run no build search: there the shown lessons of the edit page stand for the plan
     const lessons = [...document.querySelectorAll('#editWeek .blk')].map((b) => b.textContent.replace(/\s+/g, ' ').trim());
@@ -62,25 +63,28 @@ const snapshot = (page) =>
   });
 
 for (const hash of ['', '#me', '#courses', '#prefs', '#edit', '#edit/changes'])
-  test(`${hash || 'the board'}: design A shows the saved record, pins and friends, and a second visit changes nothing`, async (t) => {
+  test(`${hash || 'the board'}: design A shows the same record, plan and friends as classic and rewrites nothing`, async (t) => {
     const seed = await oldVisit();
-    const saved = JSON.parse(seed['afeka-sched-v1']);
-    const page = await visitIn(browser, t, 'desktop', seed, hash, 'light');
-    await ready(page, hash);
-    const shot = { a: await snapshot(page) };
-    await page.reload();
-    await ready(page, hash);
-    const again = await snapshot(page);
-    assert.deepEqual(again.stored, shot.a.stored, 'storage is the same after a second visit');
-    assert.equal(again.plan, shot.a.plan, 'the same plan');
-    assert.equal(again.first, shot.a.first, 'the same first alternative');
-    assert.deepEqual(again.lessons, shot.a.lessons);
-    assert.deepEqual(shot.a.friends, saved.friends, 'the saved friends');
-    assert.deepEqual(shot.a.passed, saved.passed, 'the saved record');
-    assert.deepEqual(shot.a.pins, saved.pins, 'the saved pins');
+    const shot = {};
+    for (const design of ['classic', 'a']) {
+      const page = await visitIn(browser, t, 'desktop', seed, hash, 'light', false, false, { design });
+      await ready(page, hash);
+      shot[design] = await snapshot(page);
+    }
+    assert.deepEqual(shot.a.stored, shot.classic.stored, 'storage is the same after a visit in either design');
+    assert.deepEqual(shot.a.friends, shot.classic.friends);
+    assert.deepEqual(shot.a.passed, shot.classic.passed);
+    assert.deepEqual(shot.a.pins, shot.classic.pins);
+    assert.equal(shot.a.plan, shot.classic.plan, 'the same plan');
+    assert.equal(shot.a.first, shot.classic.first, 'the same first alternative');
     assert.equal(shot.a.hash, hash, 'the address is kept, not rewritten');
-    // the changes screen draws the saved week; the first screen of the edit page shows it as a preview on the board
-    if (hash.startsWith('#edit')) assert.ok(shot.a.lessons.length > 0, 'the edit page shows the saved schedule');
+    assert.equal(shot.classic.hash, hash);
+    // the changes screen draws the week in both designs; the first screen of A also shows it as a preview on the board (classic has no week there)
+    if (hash === '#edit/changes') {
+      assert.deepEqual(shot.a.lessons, shot.classic.lessons, 'the same lessons on the edit page');
+      assert.ok(shot.a.lessons.length > 0, 'the edit page shows the saved schedule, it did not fall back to the first screen');
+    }
+    if (hash === '#edit') assert.ok(shot.a.lessons.length > 0 && shot.classic.lessons.length === 0, 'A previews the saved schedule on its board');
     const before = await oldVisit();
     assert.equal(shot.a.stored['afeka-sched-v1-edit'], before['afeka-sched-v1-edit'], 'the edit state is untouched');
     assert.equal(shot.a.stored['afeka-sched-v1:30-2025'], before['afeka-sched-v1:30-2025'], "another cohort's stash is untouched");
@@ -88,17 +92,8 @@ for (const hash of ['', '#me', '#courses', '#prefs', '#edit', '#edit/changes'])
     if (!hash.startsWith('#edit')) assert.ok(shot.a.plan?.length > 20, 'there is a plan to compare');
   });
 
-// the classic switch is gone: a visitor who stored classic, or follows an old ?design=classic link, gets A with no script error (visit() fails on one)
-test('an old classic choice, stored and in the address, opens design A', async (t) => {
-  const page = await visitIn(browser, t, 'desktop', { ...(await oldVisit()), 'afeka-sched-v1-design': 'classic' }, '?design=classic#me', 'light');
-  await page.locator('.a-shell').waitFor({ state: 'visible', timeout: 30000 });
-  await page.locator('#panel #me').waitFor({ state: 'visible', timeout: 30000 });
-  assert.equal(await page.locator('header.top').isVisible(), false, 'no classic header');
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-design')), false);
-});
-
 test('the stash of a cohort still restores after a cohort switch, in design A', async (t) => {
-  const page = await visitIn(browser, t, 'desktop', await oldVisit(), '', 'light');
+  const page = await visitIn(browser, t, 'desktop', await oldVisit(), '', 'light', false, false, { design: 'a' });
   await ready(page, '');
   const r = await page.evaluate(async () => {
     const { switchTo, app } = await import('./app.js');
@@ -118,3 +113,22 @@ test('the stash of a cohort still restores after a cohort switch, in design A', 
   assert.equal(r.pinsBack, r.pinsWas, 'the pins only the stash held came back');
 });
 
+test('?design=classic brings the old layout back with the same state', async (t) => {
+  const seed = await oldVisit();
+  const page = await visitIn(browser, t, 'desktop', seed, '', 'light', false, false, { design: 'a' });
+  await ready(page, '');
+  const inA = await snapshot(page);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.design), 'a');
+  await page.goto(SITE + '?design=classic');
+  await page.locator('nav.steps').waitFor({ state: 'visible', timeout: 30000 });
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.design ?? null), null, 'the old layout');
+  assert.equal(await page.locator('.a-shell').count(), 0);
+  await ready(page, '');
+  const back = await snapshot(page);
+  assert.deepEqual(back.stored, inA.stored, 'the same state');
+  assert.equal(back.plan, inA.plan, 'the same plan');
+  await page.goto(SITE + '?design=a');
+  await page.locator('.a-shell').waitFor({ timeout: 30000 });
+  await ready(page, '');
+  assert.deepEqual((await snapshot(page)).stored, inA.stored, 'and forth again');
+});

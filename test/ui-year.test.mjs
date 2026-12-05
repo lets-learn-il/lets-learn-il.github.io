@@ -14,6 +14,7 @@ const element = () => ({
 });
 const cards = [];
 globalThis.document = {
+  documentElement: { dataset: { design: 'a' } },
   activeElement: null,
   addEventListener() {},
   getElementById: element,
@@ -59,6 +60,7 @@ beforeEach(() => {
   store.set('afeka-sched-v1-terms', '2');
   store.set('afeka-sched-v1-firstrun', 'done');
   cards.length = 0;
+  document.documentElement.dataset.design = 'a';
   app.catalog = { programs: [30, 20].map((id) => ({ id, name: String(id), startYears: [2025, 2026] })) };
   globalThis.fetch = async (url) => {
     const [, program, cohort] = String(url).match(/\/(\d+)-(\d{4})\.json$/);
@@ -159,11 +161,17 @@ test('confirmed picks are dropped when a superseded cohort and the newer program
   assert.equal(app.holdFill, 0);
 });
 
-test('earlier courses are not filled when no card lists exist', async () => {
+test('design A does not fill earlier courses when no card lists exist; classic still fills them', async () => {
   app.sem['א'].lists = [];
   await CHG.pyear({ value: '3' });
   assert.equal(cards.length, 0);
   assert.deepEqual(app.state.passed, []);
+
+  reset();
+  document.documentElement.dataset.design = '';
+  CHG.pyear({ value: '3' });
+  await tick();
+  assert.deepEqual(app.state.passed, ['30-first', '30-second']);
 });
 
 test('a program with no cohorts: the year lands at once and the confirmed picks are kept', async () => {

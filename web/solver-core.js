@@ -469,9 +469,7 @@ export function search({
   distinct = false,
   why = true,
   onlySplit = false,
-  allowFull,
-  // Year A fallback: retain required-course coverage before the semester shortlist cutoff. Scores stay unchanged.
-  preferCourses = new Set()
+  allowFull
 }) {
   if (!(topK > 0)) return { results: [], partial: false, diagnosis: [] };
   const forbidden = forbiddenBy(constraints);
@@ -532,10 +530,6 @@ export function search({
     .map(({ id }) => ({ id, needs: statuses[id].missingParallel }));
   const top = [];
   const sel = [];
-  const coverage = (ids) => preferCourses.size ? ids.reduce((n, id) => n + preferCourses.has(id), 0) : 0;
-  const compare = preferCourses.size
-    ? (a, b) => coverage(b.courses) - coverage(a.courses) || b.score - a.score
-    : (a, b) => b.score - a.score;
 
   // Branch and bound: an optimistic score for anything reachable from a partial selection. Every metric is either
   // monotone as courses are added (free days, time window and exam spread only get worse; progress, friends and credits
@@ -550,11 +544,6 @@ export function search({
     && Object.entries(weights).every(([k, w]) => !(w > 0) || KNOWN.includes(k));
   const restValue = new Array(items.length + 1).fill(0);
   for (let i = items.length - 1; i >= 0; i--) restValue[i] = restValue[i + 1] + Math.max(0, value[items[i].id]);
-  // Coverage outranks score: only compare score bounds when the most remaining coverage could tie the last plan.
-  const restPreferred = new Array(items.length + 1).fill(0);
-  if (preferCourses.size)
-    for (let i = items.length - 1; i >= 0; i--)
-      restPreferred[i] = restPreferred[i + 1] + preferCourses.has(items[i].id);
   // Friends: what is left can add at most R, the most shared minutes the remaining items could still add (each item at
   // its best option), over the fixed friendDen.
   const fw = activeFriends.reduce((a, f) => a + f.weight, 0);
@@ -601,7 +590,7 @@ export function search({
   const deadline = Date.now() + timeLimitMs;
   let nodes = 0, partial = false;
 
-  function leaf(mask, kept) {
+  function leaf(mask) {
     if (!sel.length) return;
     if (onlySplit && !sel.some((o) => o.split)) return;
     const chosen = new Set(sel.map((o) => o.course));
@@ -610,10 +599,7 @@ export function search({
       if (chosen.has(k.id) && !k.needs.every((anyOf) => anyOf.some((x) => chosen.has(x)))) return;
     const { m, info } = metrics(sel, mask, ctx);
     const score = Object.entries(weights).reduce((a, [k, w]) => a + w * (m[k] ?? 0), 0);
-    if (top.length === topK) {
-      const last = top[top.length - 1], diff = kept - coverage(last.courses);
-      if (diff < 0 || (!diff && score <= last.score)) return;
-    }
+    if (top.length === topK && score <= top[top.length - 1].score) return;
     const unlocks = info.unlocks ?? unlockSet(chosen, down, statuses).size;
     // distinct: one plan per course set (its best group variant), so the list shows different courses, not the same
     // ones in other groups
@@ -637,22 +623,19 @@ export function search({
       closeExams: closeExams(sel),
       examGap: info.minGap,
     });
-    top.sort(compare);
+    top.sort((a, b) => b.score - a.score);
     if (top.length > topK) top.pop();
   }
 
-  // i: the next item to decide; mask, credits, examDates, val and preferred-course count kept describe `sel` so far
-  function dfs(i, mask, credits, examDates, val, kept) {
+  // i: the next item to decide; mask, credits, examDates and val describe what `sel` holds so far
+  function dfs(i, mask, credits, examDates, val) {
     if (partial) return;
     if (++nodes % 1000 === 0 && Date.now() > deadline) {
       partial = true;
       return;
     }
-    if (i === items.length) return leaf(mask, kept);
-    if (canPrune && top.length === topK) {
-      const last = top[top.length - 1], diff = kept + restPreferred[i] - coverage(last.courses);
-      if (diff < 0 || (!diff && bound(i, mask, val, credits) <= last.score)) return;
-    }
+    if (i === items.length) return leaf(mask);
+    if (canPrune && top.length === topK && bound(i, mask, val, credits) <= top[top.length - 1].score) return;
     const it = items[i];
     for (const o of it.options) {
       if (overlaps(mask, o.mask)) continue;
@@ -666,33 +649,22 @@ export function search({
         merge(mask, o.mask),
         credits + it.credits,
         noExamClash ? new Set([...examDates, ...examKeys(o)]) : examDates,
-        val + value[it.id],
-        kept + preferCourses.has(it.id)
+        val + value[it.id]
       );
       sel.pop();
     }
-    if (it.mode === 'optional') dfs(i + 1, mask, credits, examDates, val, kept);
+    if (it.mode === 'optional') dfs(i + 1, mask, credits, examDates, val);
   }
 
-  dfs(0, new Array(DAYS).fill(0), 0, new Set(), 0, 0);
+  dfs(0, new Array(DAYS).fill(0), 0, new Set(), 0);
   // "prefer" is a wish ("when possible"): no plan with it, so search again without it
   const prefer = Object.entries(constraints.lecturers ?? {}).filter(([, v]) => v === 'prefer');
   if (!top.length && !partial && prefer.length) {
     const lecturers = Object.fromEntries(Object.entries(constraints.lecturers).filter(([, v]) => v !== 'prefer'));
     return search({
       data, courses, statuses, pins, constraints: { ...constraints, lecturers },
-      weights, friends, topK, timeLimitMs: retryLimit(deadline - Date.now(), timeLimitMs), prune, bias, distinct, why, onlySplit, allowFull, preferCourses
+      weights, friends, topK, timeLimitMs: retryLimit(deadline - Date.now(), timeLimitMs), prune, bias, distinct, why, onlySplit, allowFull
     });
-  }
-  // Single-semester callers mark only default-required musts as soft. Pins and student choices keep their force.
-  if (!top.length && courses.some((c) => c.mode === 'must' && c.soft
-    && !data.courses[c.id].groups.some((g) => pins.includes(g.id)))) {
-    const r = search({
-      data, courses: courses.map((c) => c.soft ? { ...c, mode: 'optional' } : c), statuses, pins, constraints,
-      weights, friends, topK, timeLimitMs: retryLimit(deadline - Date.now(), timeLimitMs),
-      prune, bias, distinct, why, onlySplit, allowFull, preferCourses
-    });
-    return { ...r, partial: partial || r.partial };
   }
   // nothing to explain: the regular search beside it says why a course does not fit
   if (onlySplit) return { results: top, partial, diagnosis: [] };
@@ -821,7 +793,6 @@ export function searchYear({
   dataB,
   state,
   yearList,
-  requiredList = new Set(),
   pins = [],
   constraints = {},
   weights = {},
@@ -842,11 +813,10 @@ export function searchYear({
     : pinnedIn(dataB, id) ? 'ב'
     : state.semesterOf?.[id] ?? (!offered(dataB, id) ? 'א' : !offered(dataA, id) ? 'ב' : null));
   const choices = state.choices ?? {};
-  const defaultMust = (id, statuses) => requiredList.has(id) && !choices[id] && statuses[id]?.status !== 'retake';
   const stA = classify(dataA, state).statuses;
   const coursesA = [], bias = {}, must = new Set();
   for (const id of Object.keys(dataA.courses)) {
-    const mode = modeFor(stA[id]?.status, choices[id], yearList.has(id), requiredList.has(id));
+    const mode = modeFor(stA[id]?.status, choices[id], yearList.has(id));
     if (mode === 'must') must.add(id);
     if ((mode !== 'must' && mode !== 'optional') || forced(id) === 'ב') continue;
     const flexible = !forced(id);
@@ -866,7 +836,7 @@ export function searchYear({
   const vA = courseValue(dataA), vB = courseValue(dataB), inA = new Set(coursesA.map((c) => c.id));
   let yearMax = coursesA.reduce((s, c) => s + Math.max(0, vA[c.id]), 0);
   for (const id of Object.keys(dataB.courses)) {
-    const mode = modeFor(stY[id]?.status, choices[id], yearList.has(id), requiredList.has(id));
+    const mode = modeFor(stY[id]?.status, choices[id], yearList.has(id));
     // A ב׳ pin makes its course must for the year (as in א׳): if ב׳ cannot honour it, the pair lists it as missing.
     if (mode === 'must' || (mode === 'optional' && pinnedB(id))) must.add(id);
     if ((mode === 'must' || mode === 'optional') && !inA.has(id) && forced(id) !== 'א')
@@ -876,41 +846,21 @@ export function searchYear({
   const Wp = weights.progress ?? 0;
 
   const argsA = { data: dataA, statuses: stA, pins: pinsOf(dataA), constraints, weights, friends, bias };
-  const defaultsA = new Set(coursesA.filter((c) => c.mode === 'must'
-    && defaultMust(c.id, stA) && !pinnedIn(dataA, c.id)).map((c) => c.id));
-  const relaxedCoursesA = coursesA.map((c) => defaultsA.has(c.id) ? { ...c, mode: 'optional' } : c);
-  let relaxedA = false;
-  const searchA = (only, ms) => {
-    const args = { ...argsA, topK: A_TOP, distinct: true, timeLimitMs: ms, onlySplit: only };
-    const r = search({ ...args, courses: coursesA });
-    // Each branch retries independently: regular results cannot stand in for a missing split alternative.
-    if (r.results.length || !defaultsA.size) return r;
-    relaxedA = true;
-    const retry = search({
-      ...args, courses: relaxedCoursesA, preferCourses: defaultsA,
-      timeLimitMs: retryLimit(deadline - Date.now(), ms)
-    });
-    return { ...retry, partial: r.partial || retry.partial };
-  };
+  const searchA = (only, share) =>
+    search({ ...argsA, courses: coursesA, topK: A_TOP, distinct: true, timeLimitMs: timeLimitMs * share, onlySplit: only });
   // onlySplit: a pair is split by either half. The א׳ plans that split, or regular ones would take every place,
   // and the regular ones, each with a ב׳ that splits.
-  const runA = (ms) => {
-    if (!onlySplit) return searchA(false, ms);
-    const split = searchA(true, ms / 2),
-      regular = searchA(false, ms / 2),
+  let ra;
+  if (onlySplit) {
+    const split = searchA(true, A_SHARE / 2),
+      regular = searchA(false, A_SHARE / 2),
       have = new Set(split.results.map((a) => a.groups.join()));
-    return {
+    ra = {
       ...regular,
       results: [...split.results, ...regular.results.filter((a) => !have.has(a.groups.join()))],
       partial: split.partial || regular.partial
     };
-  };
-  const ra = runA(timeLimitMs * A_SHARE);
-  // Seeds and the empty-A alternative use the same soft defaults as the retried branch.
-  if (relaxedA) {
-    for (const c of coursesA)
-      if (defaultsA.has(c.id)) c.mode = 'optional';
-  }
+  } else ra = searchA(false, A_SHARE);
   const credits = (d, ids) => ids.reduce((s, id) => s + (d.courses[id]?.credits ?? 0), 0);
   const name = (id) => dataA.courses[id]?.name ?? id;
   // the record before א׳: passed, exempt (Amirnet or sheet) and outside-program courses marked done (rules.js reqMet)
@@ -962,7 +912,7 @@ export function searchYear({
     const stateB = { ...state, passed: [...(state.passed ?? []), ...a.courses] };
     const stB = classify(dataB, stateB).statuses;
     const coursesB = Object.keys(dataB.courses).filter((id) => !takenA.has(id) && forced(id) !== 'א')
-      .map((id) => ({ id, mode: modeFor(stB[id]?.status, choices[id], yearList.has(id), requiredList.has(id)) }))
+      .map((id) => ({ id, mode: modeFor(stB[id]?.status, choices[id], yearList.has(id)) }))
       .filter((c) => c.mode === 'must' || c.mode === 'optional')
       .map((c) => (pinnedB(c.id) ? { ...c, mode: 'must' } : c));
     const left = Math.max(B_FLOOR, (deadline - Date.now()) / (aList.length - i));
@@ -1000,14 +950,7 @@ export function searchYear({
         return tries.filter((r) => r.results.length).sort((x, y) => y.results[0].score - x.results[0].score)[0];
       };
       const pinnedMust = mustB.filter((c) => pinnedB(c.id));
-      // Give up defaults before touching the existing fallback for explicit musts, retakes or pins.
-      const defaults = mustB.filter((c) => defaultMust(c.id, stB) && !pinnedB(c.id));
-      rb = round(defaults);
-      if (!rb && defaults.length) {
-        rb = relax((c) => !defaults.includes(c));
-        if (!rb.results.length) rb = null;
-      }
-      rb ??= round(mustB.filter((c) => !pinnedB(c.id))) ?? round(pinnedMust);
+      rb = round(mustB.filter((c) => !pinnedB(c.id))) ?? round(pinnedMust);
       if (!rb && pinnedMust.length) {
         rb = relax((c) => pinnedB(c.id));
         if (!rb.results.length) rb = null;

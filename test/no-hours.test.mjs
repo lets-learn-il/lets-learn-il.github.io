@@ -226,7 +226,7 @@ test('no-hours: produces no solver option or board block', () => {
   }
 });
 
-test('no-hours: side list separates taught courses and counts', () => {
+test('no-hours: side list separates taught courses and counts in both designs', () => {
   const elements = new Map();
   const element = () => ({ innerHTML: '', classList: { add() {}, remove() {} },
     querySelectorAll: () => [], querySelector: () => null, insertAdjacentHTML() {} });
@@ -237,22 +237,25 @@ test('no-hours: side list separates taught courses and counts', () => {
   globalThis.document = { documentElement: { dataset: {} }, getElementById: get };
   get('coursesTitle').parentElement = element();
   try {
-    app.data = dataset({ '40422': course({ noHours: true }), absent: course({ name: 'חסר' }) });
-    app.sem = { 'א': app.data };
-    app.state = record({ scope: 'א', choices: { '40422': 'must' } });
-    app.cls = classify(app.data, app.state);
-    app.clsSummer = null;
-    ui.last = null;
-    assert.equal(candidateMode('40422'), null);
-    renderSide(null);
-    const root = parse(get('side').innerHTML), group = root.querySelector('details[data-key="noHours"]');
-    assert.ok(group);
-    assert.ok(group.text.includes(TEXT));
-    assert.doesNotMatch(group.text, /לא נלמד/);
-    assert.equal(group.querySelectorAll('[data-chg="mode"]').length, 0);
-    assert.ok(root.querySelector('details[data-key="notOffered"] summary').text.includes('(1)'));
-    assert.equal(group.querySelector('[data-course-id="40422"]') !== null, true, 'searchable row');
-    assert.ok(root.querySelector('details[data-key="plan"] summary').text.includes('(0)'));
+    for (const design of ['a', 'classic']) {
+      document.documentElement.dataset.design = design;
+      app.data = dataset({ '40422': course({ noHours: true }), absent: course({ name: 'חסר' }) });
+      app.sem = { 'א': app.data };
+      app.state = record({ scope: 'א', choices: { '40422': 'must' } });
+      app.cls = classify(app.data, app.state);
+      app.clsSummer = null;
+      ui.last = null;
+      assert.equal(candidateMode('40422'), null);
+      renderSide(null);
+      const root = parse(get('side').innerHTML), group = root.querySelector('details[data-key="noHours"]');
+      assert.ok(group, design);
+      assert.ok(group.text.includes(TEXT));
+      assert.doesNotMatch(group.text, /לא נלמד/);
+      assert.equal(group.querySelectorAll('[data-chg="mode"]').length, 0);
+      assert.ok(root.querySelector('details[data-key="notOffered"] summary').text.includes('(1)'));
+      if (design === 'a') assert.equal(group.querySelector('[data-course-id="40422"]') !== null, true, 'searchable row');
+      assert.ok(root.querySelector('details[data-key="plan"] summary').text.includes('(0)'));
+    }
   } finally {
     delete globalThis.document;
   }

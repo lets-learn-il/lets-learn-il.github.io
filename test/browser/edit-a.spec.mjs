@@ -1,5 +1,5 @@
 // Improve mode, stage 2 (design A): the week is the board and the edit page's two screens are tools in a column (a sheet on a phone), with a dock of
-// two steps and the record, which opens over the edit page as an overlay. The seeded state and the held search worker
+// two steps and the record, which opens over the edit page as an overlay. Every visit sets { design: 'a' }. The seeded state and the held search worker
 // are the ones of edit-focus.spec.mjs. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ const BASE = [
 ];
 const state = (over) => ({ v: 1, dataset: { year: 2027, sem: 'א', program: 30, startYear: 2026 }, registered: false, owned: [], original: BASE, baseline: BASE, movable: ['30003'], goal: { dayOff: 4 }, ...over });
 const seed = (over) => ({ ...DONE, 'afeka-sched-v1-edit': JSON.stringify(state(over)) });
-const visit = (t, size, s, hash = '#edit/changes') => visitIn(browser, t, size, s, hash, 'light');
+const visit = (t, size, s, hash = '#edit/changes') => visitIn(browser, t, size, s, hash, 'light', false, false, { design: 'a' });
 const holdWorker = (page) => {
   let release, reached, first = true;
   const gate = new Promise((r) => (release = r)), arrived = new Promise((r) => (reached = r));
@@ -157,12 +157,8 @@ test('the dock of improve mode: the two screens and the record, the build tools 
 test('the changes button with no schedule loaded says so, and stays on the first screen', async (t) => {
   const page = await visit(t, 'desktop', { ...DONE }, '#edit');
   await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
-  const changes = dock(page, 'changes'), reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
-  assert.equal(await changes.isDisabled(), true);
-  assert.equal(await changes.getAttribute('aria-label'), reason);
-  assert.equal(await changes.getAttribute('title'), reason);
-  await changes.focus();
-  await page.keyboard.press('Enter');
+  await dock(page, 'changes').click();
+  await page.locator('#edMsg').filter({ hasText: 'טענו מערכת' }).waitFor();
   assert.equal(new URL(page.url()).hash, '#edit');
 });
 
@@ -375,14 +371,10 @@ test('the changes button leaves the record open when the changes screen cannot o
   await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
   await dock(page, 'me').click();
   await page.locator('#panel #me').waitFor({ state: 'visible' });
-  const changes = dock(page, 'changes'), reason = 'שינויים: טענו מערכת כדי לראות הצעות לשינויים';
-  assert.equal(await changes.isDisabled(), true);
-  assert.equal(await changes.getAttribute('aria-label'), reason);
-  assert.equal(await changes.getAttribute('title'), reason);
-  await changes.focus();
-  await page.keyboard.press('Enter');
+  await dock(page, 'changes').click(); // no schedule loaded: it stays here and says so
+  await page.locator('#edMsg').filter({ hasText: 'טענו מערכת' }).waitFor();
   assert.equal(new URL(page.url()).hash, '#edit');
-  assert.equal(await page.locator('#panel #me').isVisible(), true, 'the disabled button leaves the record open');
+  assert.equal(await page.locator('#panel').isVisible(), false, 'the record closed with the press, as the shell and its state agree');
   await page.keyboard.press('Escape');
   assert.equal(await page.evaluate(() => location.hash), '#edit', 'Escape does not navigate');
 });

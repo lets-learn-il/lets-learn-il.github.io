@@ -1,6 +1,5 @@
 # Design A in real iPhone Safari: Apple's iOS Simulator (it runs only on macOS) driven by Appium, test/ios/run.mjs. A screenshot per step of the design A rows
-# of docs/IPHONE-CHECKLIST.md and PDF checks on the newest iOS (small and large iPhones), plus PDF checks on the oldest (small only).
-# Kept as "iphone-newest" and "iphone-oldest" artifacts for 14 days. File injection skips the native picker. Free: the repository is public.
+# of docs/IPHONE-CHECKLIST.md, on the smallest and the largest iPhone, kept as the run's "iphone" artifact for 14 days. Free: the repository is public.
 # By hand (Actions > iphone > Run workflow), and on a push to a claude/ios-* branch while the check itself is being built.
 name: iphone
 
@@ -20,13 +19,6 @@ jobs:
   iphone:
     runs-on: macos-15
     timeout-minutes: 120 # the first Appium session builds WebDriverAgent (about 15 minutes), then two iPhones of about 30 each (run 4 hit 75)
-    strategy:
-      fail-fast: false
-      matrix:
-        entry: [newest, oldest]
-    env:
-      IOS_RUNTIME: ${{ matrix.entry == 'oldest' && 'oldest' || '' }}
-      IOS_STEPS: ${{ matrix.entry == 'oldest' && 'pdf' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
@@ -51,6 +43,6 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: iphone-${{ matrix.entry }}
+          name: iphone
           path: test/ios/out
           retention-days: 14

@@ -409,10 +409,10 @@ export function gradeAverage(data, state) {
   return { avg: credits ? sum / credits : null, credits };
 }
 
-// Default plan mode: the student's choice, else retakes and required courses are must; other year-list courses are optional.
-export function modeFor(status, choice, inYearList, required = false) {
+// Default plan mode for a course: the student's choice, else retakes are must and the study year's list is optional.
+export function modeFor(status, choice, inYearList) {
   if (!['retake', 'available', 'afterA', 'conditional'].includes(status)) return null;
   if (choice) return choice;
-  if (status === 'retake' || required) return 'must';
+  if (status === 'retake') return 'must';
   return inYearList ? 'optional' : 'no';
 }

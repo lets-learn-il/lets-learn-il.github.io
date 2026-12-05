@@ -1,6 +1,6 @@
 // Design A at the widths where the layout changes (600, 759/760, 1079/1080) and when the window is resized with a tool open: no sideways scroll, the dock at
 // the bottom below 1080px and on top from there, the tool a sheet below and a column from there, the alternatives column only from 1080px.
-// No top-level await in a spec: node:test then hangs after the run.
+// Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DONE, launch, visit as visitIn } from './helpers.mjs';
@@ -13,7 +13,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
 const settle = async (page) => {
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 30000 });
@@ -48,13 +48,12 @@ for (const w of [320, 599, 600, 759, 760, 1079, 1080, 1279, 1280])
       assert.equal(m.panelPos, 'sticky', 'the tool is a column');
       assert.equal(m.alts, true, 'the alternatives column is there');
       if (w < 1280) {
-        // owner 12-05: thin 6px gutter and a 336px tool column at 1080-1279
         const cols = await page.evaluate(() => [document.getElementById('panel').getBoundingClientRect().width, document.getElementById('alts').getBoundingClientRect().width]);
-        assert.deepEqual(cols.map(Math.round), [336, 64], 'the 1080-1279 columns: the tool 336, the alternatives folded to a 64px rail');
+        assert.deepEqual(cols.map(Math.round), [360, 64], 'the 1080-1279 columns: the tool 360, the alternatives folded to a 64px rail');
         await page.locator('#alts [data-k="alts-fold"]').click();
         await page.locator('#alts .alt-card').first().waitFor({ state: 'visible' });
         const open = await page.evaluate(() => [document.getElementById('panel').getBoundingClientRect().width, document.getElementById('alts').getBoundingClientRect().width]);
-        assert.deepEqual(open.map(Math.round), [336, 240], 'opened: the 240px column of before');
+        assert.deepEqual(open.map(Math.round), [360, 240], 'opened: the 240px column of before');
       }
     }
   });
@@ -106,17 +105,16 @@ for (const w of [1440, 1679, 1680, 1700, 1920])
     await settle(page);
     const m = await frame(page);
     const side = Math.max(0, (m.cw - 1680) / 2);
-    const edge = Math.max(12, side); // 12-05 frames: the gutter insets both columns
     assert.ok(m.fits, 'no sideways scroll');
-    assert.ok(Math.abs(m.altsLeft - edge) <= 1, `alternatives on the frame's left edge: ${JSON.stringify(m)}`);
-    assert.ok(Math.abs(m.cw - m.panelRight - edge) <= 1, `tool column on the frame's right edge: ${JSON.stringify(m)}`);
+    assert.ok(Math.abs(m.altsLeft - side) <= 1, `alternatives on the frame's left edge: ${JSON.stringify(m)}`);
+    assert.ok(Math.abs(m.cw - m.panelRight - side) <= 1, `tool column on the frame's right edge: ${JSON.stringify(m)}`);
     assert.equal(Math.round(m.panelW), 400, 'tool column 400px');
     assert.equal(Math.round(m.altsW), 64, 'the alternatives start as the 64px rail');
     await page.locator('#alts [data-k="alts-fold"]').click();
     await page.locator('#alts .alt-card').first().waitFor({ state: 'visible' });
     const wide = await frame(page);
     assert.equal(Math.round(wide.altsW), 280, 'opened: the 280px column');
-    assert.ok(Math.abs(wide.altsLeft - edge) <= 1 && Math.abs(m.cw - wide.panelRight - edge) <= 1, `the frame's edges do not move when it opens: ${JSON.stringify(wide)}`);
+    assert.ok(Math.abs(wide.altsLeft - side) <= 1 && Math.abs(m.cw - wide.panelRight - side) <= 1, `the frame's edges do not move when it opens: ${JSON.stringify(wide)}`);
     assert.ok(Math.abs(m.topW - m.cw) <= 1 && Math.abs(m.stripW - m.cw) <= 1, 'header and strip backgrounds span the window');
     const stripPad = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.a-strip')).paddingInlineStart));
     assert.ok(Math.abs(stripPad - Math.max(12, side)) <= 1, `the strip's content lines up with the frame: ${stripPad}`);
@@ -173,11 +171,9 @@ for (const [w, h] of [[1920, 1080], [1280, 800], [375, 812]])
         // from 1080px the content is the board (the sticky column is sized to the window); on a phone the shell, whose sheet is fixed
         shell: Math.round(document.getElementById(innerWidth >= 1080 ? 'aBoard' : 'ashell').getBoundingClientRect().bottom + scrollY),
         room: Math.round(parseFloat(getComputedStyle(document.body).paddingBottom)), // what the page keeps for a fixed dock (a phone's), none beside the board
-        // 12-05 frames: from 1080px the board view's stage keeps its gutter below the board
-        gut: innerWidth >= 1080 ? Math.round(parseFloat(getComputedStyle(document.querySelector('.a-stage')).paddingBottom)) : 0,
         inner: innerHeight
       }));
-      assert.ok(m.doc <= Math.max(m.shell + m.room + m.gut, m.inner), `${tool}: the document is ${m.doc}px, the board ends at ${m.shell}px (dock room ${m.room}px, gutter ${m.gut}px, window ${m.inner}px)`);
+      assert.ok(m.doc <= Math.max(m.shell + m.room, m.inner), `${tool}: the document is ${m.doc}px, the board ends at ${m.shell}px (dock room ${m.room}px, window ${m.inner}px)`);
     }
   });
 
@@ -302,20 +298,21 @@ test('1280px improve mode, a fresh visitor: the terms are one card over the whol
   assert.ok(m.doc <= m.inner + 1, `no growth: ${m.doc} in a ${m.inner}px window`);
 });
 
-// Below 1080px the header scrolls away: what sticks starts at the very top (0px) with no gap.
-// 12-05 batch B: #semtabs is no longer sticky (it covered "פרטים"), so the day selector or day headers stick at top 0.
+// Below 1080px the header scrolls away: what sticks starts at the very top, the semester switcher (below 760px) at 0 and the day selector or the day headers
+// right under it, with no gap. style.css put them under the classic sticky bar (52px), and the iPhone check showed a strip of the page scrolling past.
 for (const [w, h, sel, what] of [[390, 699, '#daysel', 'the day selector'], [667, 375, '.wk-head > *', 'the day headers'], [844, 390, '.wk-head > *', 'the day headers']])
-  test(`${w}x${h}: scrolled down, #semtabs is not sticky and ${what} ${sel === '#daysel' ? 'sticks' : 'stick'} at top 0 with no gap`, async (t) => {
+  test(`${w}x${h}: scrolled down, the semester switcher and ${what} stick at the top with no gap`, async (t) => {
     const page = await visit(t, { width: w, height: h }, DONE);
     await settle(page);
     await page.evaluate(() => scrollTo(0, 400));
     await page.waitForTimeout(200);
     const m = await page.evaluate((sel) => {
-      const box = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility())?.getBoundingClientRect();
-      return { semPos: getComputedStyle(document.getElementById('semtabs')).position, top: Math.round(box(sel).top) || 0 };
+      const box = (s) => [...document.querySelectorAll(s)].find((e) => e.checkVisibility())?.getBoundingClientRect(),
+        tabs = getComputedStyle(document.getElementById('semtabs')).position === 'sticky' ? box('#semtabs') : null;
+      return { tabsTop: tabs && Math.round(tabs.top), tabsBottom: tabs ? Math.round(tabs.bottom) : 0, top: Math.round(box(sel).top) };
     }, sel);
-    assert.notEqual(m.semPos, 'sticky', '#semtabs is not position:sticky');
-    assert.equal(m.top, 0, `${what} at ${m.top}px, expected top 0 with no gap`);
+    if (w < 760) assert.equal(m.tabsTop, 0, 'the semester switcher at the top');
+    assert.ok(m.top >= (w < 760 ? 1 : 0) && m.top <= m.tabsBottom, `${what} at ${m.top}px, the switcher ends at ${m.tabsBottom}px`);
   });
 
 // A touch phone: every field is at least 16px, or iPhone Safari zooms into it on focus and stays zoomed. The virtual iPhone check (11-24) caught the

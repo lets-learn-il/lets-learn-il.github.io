@@ -1,5 +1,5 @@
-// Calendar export (RFC 5545), pure: weekly lessons and exams, or individual study blocks, for Google Calendar,
-// iPhone and Outlook. No DOM, unit-tested (test/ics.test.mjs).
+// Calendar export (RFC 5545), pure: the shown plan as weekly lessons and its exams, for Google Calendar, iPhone and
+// Outlook. No DOM, unit-tested (test/ics.test.mjs).
 
 import { DISCLAIMER, lecturerText } from './ui-text.js';
 
@@ -67,13 +67,6 @@ function fold(line) {
   }
   return [...out, cur].join('\r\n ');
 }
-const calendar = (lines) => [
-  'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//afeka-scheduler//HE', 'CALSCALE:GREGORIAN',
-  ...VTIMEZONE,
-  ...lines,
-  'END:VCALENDAR'
-].map(fold).join('\r\n') + '\r\n';
-
 export const EXAM_END_ESTIMATE = 'שעת הסיום משוערת, משך הבחינה לא פורסם';
 const addHours = (time, h) =>
   (Number(time.slice(0, 2)) + h > 23
@@ -124,31 +117,12 @@ ${DISCLAIMER}`)}`
       }
     }
   }
-  return calendar(lines);
-}
-
-// Dataset and local block ID identify the event independently of moves, progress and export time.
-export function studyToIcs({ dataset, blocks, names }, now = new Date()) {
-  const semester = { 'א': '1', 'ב': '2', 'קיץ': '3', 'שנה': 'year' }[dataset.sem],
-    periods = { morning: ['09:00', '11:00'], afternoon: ['13:00', '15:00'], evening: ['18:00', '20:00'] },
-    stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
-    seen = new Set(),
-    lines = [];
-  for (const block of blocks) {
-    if (seen.has(block.id)) continue;
-    seen.add(block.id);
-    const [start, end] = periods[block.period],
-      name = names[block.course] ?? block.course;
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:learn-${dataset.year}-${semester}-${dataset.program}-${dataset.startYear}-${block.id}@afeka-scheduler`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART${TZ}${compact(block.date, start)}`,
-      `DTEND${TZ}${compact(block.date, end)}`,
-      `SUMMARY:${text(`לימוד: ${name}`)}`,
-      `DESCRIPTION:${text(`${name}\n${DISCLAIMER}`)}`,
-      'END:VEVENT'
-    );
-  }
-  return calendar(lines);
+  return [
+      ...['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//afeka-scheduler//HE', 'CALSCALE:GREGORIAN'],
+      ...VTIMEZONE,
+      ...lines,
+      'END:VCALENDAR'
+    ]
+      .map(fold)
+      .join('\r\n') + '\r\n';
 }
