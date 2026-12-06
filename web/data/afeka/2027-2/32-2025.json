@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T00:59:55.092Z",
+ "fetchedAt": "2026-12-06T12:54:21.059Z",
  "year": 2027,
  "startYear": 2025,
  "program": 32,
@@ -2667,7 +2667,7 @@
      "id": "273013303",
      "type": "סופי-תרגול",
      "primary": true,
-     "lecturer": "",
+     "lecturer": "ד\"ר גפטר ראי",
      "full": true,
      "semester": "ב",
      "linked": [],
