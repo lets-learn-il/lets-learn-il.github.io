@@ -198,7 +198,7 @@ function dayHtml(date, calendar) {
         ? `<span class="learn-day-full">${esc(dayLabel(date))}</span><span class="learn-day-num">${dayNum(date)}</span>`
         : esc(dayLabel(date))}</time></h4>
       ${day ? `<button type="button" class="btn ghost sm learn-lock" data-learn-action="lock" data-date="${date}" ${key(`lock-${date}`)} aria-pressed="${locked}" ` +
-        `aria-label="${locked ? 'ביטול נעילת' : 'נעילת'} יום ${examWhen({ date })}">${icon('lock')}<span class="learn-lock-lbl">${locked ? 'יום נעול' : 'לנעול יום'}</span></button>` : ''}
+        `aria-label="${locked ? 'יום נעול' : 'לנעול יום'} ${examWhen({ date })}">${icon('lock')}<span class="learn-lock-lbl">${locked ? 'יום נעול' : 'לנעול יום'}</span></button>` : ''}
     </div>
     ${exams.map(c => {
       const ex = c.exams[state.choices[c.id].choice];

@@ -15,7 +15,7 @@ const TIP = "מומלץ לייבא ליומן נפרד בשם 'לימוד למב
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), LEARN_KEY);
 const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
 const done = (page, id) => page.locator(`[data-learn-action="done"][data-learn-id="${id}"]`);
-const dayLock = (page, date) => page.getByRole('button', { name: new RegExp(`נע.*${date.split('-').reverse().join('[./]')}`) }).and(page.locator('[data-learn-action="lock"]'));
+const dayLock = (page, date) => page.getByRole('button', { name: new RegExp(`^(?:לנעול יום|יום נעול) ${date.split('-').reverse().join('[./]')}$`) }).and(page.locator('[data-learn-action="lock"]'));
 
 async function fixture(t, { credits = 2 } = {}) {
   const data = JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));

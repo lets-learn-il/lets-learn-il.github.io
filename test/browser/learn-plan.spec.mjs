@@ -88,7 +88,7 @@ async function move(page, id, date, period) {
   await dialog.locator('select').selectOption(period);
   await dialog.getByRole('button', { name: /אישור|שמירה|להזיז|הזזה/ }).click();
 }
-const lock = (page, date) => page.getByRole('button', { name: new RegExp(`נע.*${date.split('-').reverse().join('[./]')}`) }).and(page.locator('[data-learn-action="lock"]'));
+const lock = (page, date) => page.getByRole('button', { name: new RegExp(`^(?:לנעול יום|יום נעול) ${date.split('-').reverse().join('[./]')}$`) }).and(page.locator('[data-learn-action="lock"]'));
 
 test('registered source wins and line names it', async t => {
   const { page, data, names } = await fixture(t);
@@ -371,8 +371,13 @@ test('move lock and done replan the rest and survive reload', async t => {
   assert.ok(destination, 'fixture has a legal empty slot');
   await move(page, b.id, destination.date, destination.period);
   await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.fixed), b.id);
-  await lock(page, destination.date).click();
+  const lockBtn = lock(page, destination.date);
+  assert.equal(await lockBtn.getAttribute('aria-pressed'), 'false');
+  assert.equal(await lockBtn.getAttribute('aria-label'), `לנעול יום ${examWhen({ date: destination.date })}`);
+  await lockBtn.click();
   await changed(page, (st, date) => st.locks.some(l => l.date === date), destination.date);
+  assert.equal(await lockBtn.getAttribute('aria-pressed'), 'true');
+  assert.equal(await lockBtn.getAttribute('aria-label'), `יום נעול ${examWhen({ date: destination.date })}`);
   const other = (await saved(page)).blocks.find(x => x.date !== destination.date && x.id !== b.id);
   await done(page, other.id).click();
   await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), other.id);
