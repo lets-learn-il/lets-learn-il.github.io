@@ -836,23 +836,60 @@ details[open] > summary::after { transform:rotate(-135deg); }
 .blk:active { filter:brightness(.96); }
 /* hover keeps the background, so the course fg stays at its measured contrast */
 .blk:hover { transform:translateY(-1px); box-shadow:var(--shadow-lift), inset 0 0 0 1px var(--cfg); }
-.blk > span { overflow:hidden; text-overflow:ellipsis; }
 .blk-name {
   font-weight:600;
   color:var(--cfg);
-  display:-webkit-box;
-  -webkit-line-clamp:1;
-  -webkit-box-orient:vertical;
   white-space:normal;
+  overflow-wrap:break-word;
+  overflow:visible;
+  flex:0 1 auto;
+  min-height:0;
+  font-size:clamp(11px, min(11cqi, 22cqb), 14px);
+  line-height:1.2;
 }
-.blk-meta, .blk-room { font-size:12px; color:var(--text-2); }
-.blk-meta { white-space:nowrap; text-overflow:clip; }
-.blk-room { display:none; }
-/* the block is a size container: the more minutes it spans, the more lines of name and the room it shows */
-@container (min-height:50px) { .blk-name { -webkit-line-clamp:2; } }
-@container (min-height:68px) { .blk-room { display:block; } }
-@container (min-height:88px) { .blk-name { -webkit-line-clamp:3; } }
+.blk-meta, .blk-room {
+  flex:none;
+  min-width:0;
+  font-size:clamp(10.5px, min(9.5cqi, 16cqb), 12px);
+  line-height:1.2;
+  color:var(--text-2);
+}
+.blk-meta { white-space:nowrap; overflow:hidden; text-overflow:clip; }
+.blk-room { display:none; white-space:nowrap; }
+/* 4-tier block sizing: wrap first, shrink via cqi/cqb, shed room/meta/friends, ellipsis only as last resort */
+@container (min-height:76px) { .blk:not(.has-fr) .blk-room { display:block; } }
+@container (min-height:94px) { .blk.has-fr .blk-room { display:block; } }
+@container (max-height:46px) { .blk-meta { display:none; } }
+@container (max-height:58px) { .blk.has-fr .blk-meta { display:none; } }
 @container (max-width:96px) { .blk-end { display:none; } }
+@container (max-height:36px) {
+  .blk-name {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}
+@container (max-width:72px) {
+  .blk-name {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}
+@container (max-height:46px) {
+  .blk.has-fr .blk-name {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:1;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+}
+@container (max-height:26px) { .blk-name { -webkit-line-clamp:1; } }
 .blk.pinned { outline:2px solid var(--primary); outline-offset:-2px; padding-inline-end:24px; }
 .blk:focus-visible { outline:2px solid var(--primary); outline-offset:2px; z-index:1; }
 .blk-pin {
@@ -1325,31 +1362,41 @@ button, summary, label, a { touch-action:manipulation; -webkit-tap-highlight-col
 .board-ctl .seg { margin:0; max-width:100%; }
 .board-ctl .seg label { flex:none; }
 .board-ctl .seg span { padding:0 14px; white-space:nowrap; }
-/* friend tags on a block: first name, never overlapping */
+/* friend tags on a block: in-flow flex at bottom, collapsing to +N in tight blocks */
 .blk-fr {
-  position:absolute;
-  bottom:4px;
-  inset-inline:5px;
+  position:static;
+  margin-top:auto;
+  flex:none;
   display:flex;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
   justify-content:flex-end;
   gap:3px;
+  overflow:hidden;
 }
 .fr {
   display:inline-block;
   max-width:100%;
   min-width:0;
-  padding:2px 7px;
+  padding:1px 6px;
   border:1px solid var(--friend);
   border-radius:999px;
   background:var(--surface);
   color:var(--friend);
-  font-size:12px;
+  font-size:clamp(10.5px, 12cqb, 11.5px);
   font-weight:500;
   line-height:1.2;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
+}
+.fr-compact { display:none; }
+@container (max-height:54px) {
+  .blk-fr .fr:not(.fr-compact) { display:none; }
+  .blk-fr .fr-compact { display:inline-block; }
+}
+@container (max-width:110px) {
+  .blk-fr .fr:not(.fr-compact) { display:none; }
+  .blk-fr .fr-compact { display:inline-block; }
 }
 /* loading skeleton */
 .skel-grid {
