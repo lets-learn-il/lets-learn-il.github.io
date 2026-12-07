@@ -99,12 +99,12 @@ const myLink = async () => {
   const res = current();
   return res ? friendLink(location.origin + location.pathname, app.state, resGroups(res)) : null;
 };
-async function share() {
+async function copyShare() {
   const url = await myLink();
   if (!url) return toast('אין עדיין מערכת לשתף');
   copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
 }
-// Phones: the system share sheet (WhatsApp is in it); elsewhere wa.me in a new tab. A closed sheet (AbortError) says nothing.
+// Phones: the system share sheet (WhatsApp is in it); elsewhere wa.me in a new tab (or copy if blocked). A closed sheet (AbortError) says nothing.
 async function shareOut() {
   const url = await myLink();
   if (!url) return toast('אין עדיין מערכת לשתף');
@@ -113,11 +113,13 @@ async function shareOut() {
     try {
       await navigator.share({ title: 'המערכת שלי', text, url });
     } catch (e) {
-      if (e?.name !== 'AbortError') copy(url, 'הקישור הועתק.');
+      if (e?.name !== 'AbortError') copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
     }
     return;
   }
-  open(waUrl(text, url), '_blank', 'noopener');
+  const win = open(waUrl(text, url), '_blank');
+  if (win) win.opener = null;
+  else copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
 }
 
 // Split just went off: pins that only worked with it are removed, and the visitor is told (a course with no schedule would say nothing).
@@ -405,7 +407,8 @@ export const ACT = {
     if (gid !== fromGid) focusWeek(); // the clicked block is about to be replaced; keep focus out of <body>
     toast(was ? 'הנעיצה בוטלה' : 'הקבוצה ננעצה ותופיע בכל החלופות');
   },
-  share,
+  share: shareOut,
+  copyShare,
   copyReg: () => current() && copy(registrationText(current()), 'הרשימה הועתקה'),
   ics() {
     // a local file: no server, nothing sent anywhere

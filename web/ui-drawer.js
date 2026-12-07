@@ -161,7 +161,7 @@ function friendsPanel() {
   const { state } = app,
     known = allGroupIds();
   const mine = `<label class="field col">השם שלי בקישור <input type="text" maxlength="60" data-chg="myName" data-k="myName" value="${esc(state.name)}"></label>
-      <button type="button" class="btn fr-wide" data-act="share" data-k="copyMine">${icon('copy')} העתק את הקישור שלי</button>
+      <button type="button" class="btn fr-wide" data-act="copyShare" data-k="copyMine">${icon('copy')} העתק את הקישור שלי</button>
       <button type="button" class="btn fr-wide" data-act="shareOut" data-k="shareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
       <p class="hint">הקישור כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.</p>`;
   const row = (f, i) => {
@@ -345,30 +345,32 @@ function advisorPanel() {
 // One tool for everything that leaves the site: the registration list (copy, calendar file), the advisor summary (PDF, print, copy) and the links
 // (to friends, a full backup). The panels above fill it, so the drawer and the tool cannot drift apart. The advisor PDF belongs to this tool: it is
 // built when the tool renders and dropped when the tool is left (ui-shell.js applyShell), never by ☰ opening or a drawer closing.
-const outCard = (id, title, body, actions = '') =>
-  `<section class="me-card dr-body out-sec" aria-labelledby="${id}">${id === 'outAdv' && !/\bGSA\//.test(navigator.userAgent)
-    ? `<div class="a-help-head"><h2 id="${id}">${title}</h2>${toolHelp('outAdvisorHelp', title, 'לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.')}</div>`
-    : `<h2 id="${id}"${id === 'outReg' ? ' class="a-tool-key"' : ''}>${title}</h2>`}${actions ? `<div class="out-actions">${actions}</div>` : ''}${body}</section>`;
 export function renderOut() {
   const box = $('out');
   if (!box || box.hidden || !app.data || !app.state || app.loadFailed) return;
+  keepFolds(box);
   // a re-render replaces the buttons and the heading: focus that was inside goes back to the same key or id
   const had = box.contains(document.activeElement) ? document.activeElement : null,
     key = had && (had.dataset.k ? `[data-k="${CSS.escape(had.dataset.k)}"]` : had.id && `#${CSS.escape(had.id)}`);
   const [regTitle, regBody, regActions] = regPanel(),
     [advTitle, advBody, advActions] = advisorPanel();
+  const advHelp = !/\bGSA\//.test(navigator.userAgent)
+    ? toolHelp('outAdvisorHelp', advTitle, 'לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.')
+    : '';
   // keys of their own: the friends and wishes tools hold "copyMine", "shareOut" and "backup" and are hidden, but before this tool in the page
   const share = `<div class="out-actions">
-    <button type="button" class="btn" data-act="share" data-k="outShare">${icon('copy')} העתק את הקישור שלי</button>
+    <button type="button" class="btn" data-act="copyShare" data-k="outShare">${icon('copy')} העתק את הקישור שלי</button>
     <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
     <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור גיבוי מלא</button>
     <button type="button" class="btn" data-act="backupFile" data-k="outBackupFile">שמירת קובץ גיבוי</button>
     <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">טעינת קובץ גיבוי</button></div>
     <p class="hint">הקישור לחברים כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.
       הגיבוי כולל את נתוני בניית המערכת והעריכה, בלי טיוטת הייבוא ובלי נתוני הלמידה. שומרים אותו לעצמכם.</p>`;
-  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2></div>${outCard('outReg', regTitle, regBody, regActions)}${
-    outCard('outAdv', advTitle, advBody, advActions)
-  }${outCard('outShareSec', 'שיתוף וגיבוי', share)}`;
+  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2></div>${
+    details('out-reg', regTitle, `<div class="out-fold-body">${regActions ? `<div class="out-actions">${regActions}</div>` : ''}${regBody}</div>`, 1)
+  }${
+    details('out-adv', advTitle, `<div class="out-fold-body">${advHelp}${advActions ? `<div class="out-actions">${advActions}</div>` : ''}${advBody}</div>`, 1)
+  }<section class="me-card dr-body out-sec" aria-labelledby="outShareSec"><h3 id="outShareSec" class="a-tool-key">שיתוף וגיבוי</h3>${share}</section>`;
   if (key) box.querySelector(key)?.focus({ preventScroll: true });
 }
 

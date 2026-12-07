@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -746,8 +746,7 @@ for (const scheme of ['light', 'dark'])
       await fits(page, `${w} grade review`);
       await page.keyboard.press('Escape');
       await page.locator('dialog.dlg-rows[open]').waitFor({ state: 'detached' });
-      await page.evaluate(() => (location.hash = '#out'));
-      await page.locator('#out [data-act="copyReg"]').waitFor();
+      await openRegistration(page);
       await page.locator('#out [data-act="copyReg"]').click(); // the clipboard is stubbed to refuse: the text comes up as a dialog
       await page.locator('dialog[open] textarea').waitFor();
       await check(page, `${w} text dialog`);

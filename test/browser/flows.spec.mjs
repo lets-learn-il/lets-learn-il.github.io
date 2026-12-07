@@ -222,6 +222,7 @@ for (const size of Object.keys(SIZES)) {
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__prints === 1);
     assert.equal(await page.locator('#print').getAttribute('hidden'), null);
+    await openRegistration(page);
     // Failed at random under load, never alone (36 runs): if it comes back, this says which panel it reached.
     await page.locator('[data-act="copyReg"]').waitFor({ timeout: 10000 }).catch(async () => {
       assert.fail(`no copy button in: ${(await page.locator('#out').innerText()).slice(0, 120)}`);

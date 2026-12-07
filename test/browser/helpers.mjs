@@ -139,14 +139,20 @@ export async function openStep(page, view) {
 export async function openFriends(page) {
   await page.goto(SITE + '#friends');
 }
-// "סיכום ליועץ" and "רשימה להרשמה": the take-out tool (#out) holds both, opened by its address.
+// "סיכום ליועץ" and "רשימה להרשמה": the take-out tool (#out) holds both, folded by default.
 export async function openAdvisor(page) {
   await page.evaluate(() => (location.hash = '#out'));
-  await page.locator('#out .advisor-sum').waitFor();
+  const fold = page.locator('#out details[data-key="out-adv"]');
+  await fold.waitFor({ state: 'visible' });
+  if (!(await fold.evaluate((e) => e.open))) await page.locator('#out details[data-key="out-adv"] > summary').click();
+  await page.locator('#out .advisor-sum').waitFor({ state: 'visible' });
 }
 export async function openRegistration(page) {
   await page.evaluate(() => (location.hash = '#out'));
-  await page.locator('#out [data-act="copyReg"]').waitFor();
+  const fold = page.locator('#out details[data-key="out-reg"]');
+  await fold.waitFor({ state: 'visible' });
+  if (!(await fold.evaluate((e) => e.open))) await page.locator('#out details[data-key="out-reg"] > summary').click();
+  await page.locator('#out [data-act="copyReg"]').waitFor({ state: 'visible' });
 }
 // The progress map: in the ☰ menu (the map opens over the menu).
 export async function openMap(page) {

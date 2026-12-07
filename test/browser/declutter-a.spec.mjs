@@ -2,7 +2,7 @@
 // No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { STUDENT, DONE, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
+import { STUDENT, DONE, passFirstRun, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -188,8 +188,7 @@ test('"פרטים" ends with the legal sentences, in full ("(ההרשמה באפ
   assert.equal(lines[n - 3], LEGAL_FULL, 'the legal line in full');
   assert.ok(lines[n - 2].includes(DISCLAIMER), 'the disclaimer');
   assert.equal(lines[n - 1], 'הכללים לא אושרו על ידי המחלקה. בדקו מול היועץ לפני ההרשמה.', 'and the rules, last');
-  await page.evaluate(() => (location.hash = '#out'));
-  await page.locator('#out [data-act="copyReg"]').waitFor();
+  await openRegistration(page);
   assert.ok(flat(await page.locator('#out').innerText()).includes(DISCLAIMER), 'the take-out tool, where a student goes to register');
 });
 
@@ -555,7 +554,7 @@ test('the semester select on the card sets the course\'s semester and comes back
 const STATE = /^\((פנוי|מלא|נשאר מקום אחד|נשארו \d+ מקומות)\)$/;
 test('the registration list says "המקומות נכונים ל-…" once, and each group only its state', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#out');
-  await page.locator('#out [data-act="copyReg"]').waitFor({ timeout: 30000 });
+  await openRegistration(page);
   await idle(page);
   await page.locator('#out .reglist').first().waitFor();
   const text = flat(await page.locator('#out').innerText());
@@ -568,7 +567,7 @@ test('the registration list says "המקומות נכונים ל-…" once, and 
 
 test('one listed group with a time of its own: the shared line goes, and every group keeps exactly its own text', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#out');
-  await page.locator('#out [data-act="copyReg"]').waitFor({ timeout: 30000 });
+  await openRegistration(page);
   await idle(page);
   const own = await page.evaluate(async () => {
     const { app } = await import('./app.js');

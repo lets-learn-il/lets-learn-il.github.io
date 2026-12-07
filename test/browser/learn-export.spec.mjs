@@ -139,13 +139,13 @@ test('Learn stays outside share and backup files', async t => {
   await page.locator('[data-k="tab-build"]').click();
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   await page.evaluate(() => { location.hash = '#out'; });
-  await page.locator('#out [data-act="share"]').waitFor();
+  await page.locator('#out [data-act="copyShare"]').waitFor();
   const links = [];
-  for (const act of ['share', 'backup']) {
+  for (const act of ['copyShare', 'backup']) {
     await page.locator(`#out [data-act="${act}"]`).click();
     const dialog = page.locator('dialog[open]').last();
     const link = await dialog.locator('textarea').inputValue();
-    assert.match(link, act === 'share' ? /#f=/ : /#b=/);
+    assert.match(link, act === 'copyShare' ? /#f=/ : /#b=/);
     links.push(link.slice(link.indexOf('#')));
     await page.keyboard.press('Escape');
   }

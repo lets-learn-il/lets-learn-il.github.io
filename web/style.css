@@ -3173,6 +3173,18 @@ body.gated .tour-btn { display:none; }
   outline:2px solid var(--primary); outline-offset:-2px;
 }
 :root:root #prefs details[data-key="prefs-more"][open] > summary { margin-bottom:var(--sp-3); }
+/* ---- take-out folds (#out) ---- */
+:root:root #out details[data-key^="out-"] { padding-block:var(--sp-1); border-top:1px solid var(--border); }
+:root:root #out details[data-key^="out-"] > summary {
+  display:flex; align-items:center; min-width:44px; min-height:44px; color:var(--primary); font-weight:600; cursor:pointer;
+}
+:root:root #out details[data-key^="out-"] > summary:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+:root:root #out details[data-key^="out-"][open] > summary { margin-bottom:var(--sp-3); }
+:root:root #out .out-fold-body { padding-bottom:var(--sp-3); }
+:root:root #out .out-fold-body > .out-actions { margin-bottom:var(--sp-3); }
+:root:root #out .out-fold-body > .a-help-text { margin:0 0 var(--sp-3); overflow-wrap:anywhere; }
+:root:root #out .out-sec > h3 { margin-bottom:var(--sp-3); }
+:root:root #out .out-sec > .hint { margin-top:var(--sp-3); }
 /* ---- phase 4 phone sheets (Task G) ---- */
 :root:root .a-sheet-expand, :root:root .a-sheet-head { display:none; }
 @media (max-width:1079px) {
