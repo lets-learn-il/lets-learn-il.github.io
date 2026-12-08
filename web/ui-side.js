@@ -3,7 +3,7 @@ import { app, esc, candidateMode, planningCls, summerPinned } from './app.js';
 import { englishOptions, specLists, NO_HOURS_TEXT } from './rules.js';
 import { unlockCounts } from './solver-core.js';
 import { icon, isPair, resCourses, placedIn } from './ui-grid.js';
-import { notFitReason, courseCount, splitReason } from './ui-text.js';
+import { notFitReason, courseCount, splitReason, panelTourBtn } from './ui-text.js';
 import { renderCourseFilter } from './ui-course-filter.js';
 import {
   CAND,
@@ -167,8 +167,12 @@ export function renderSide(res) {
   // the section's common help control
   const head = $('coursesTitle').parentElement;
   head.classList.add('a-help-head');
-  head.querySelectorAll('.a-help, .a-help-text').forEach((el) => el.remove());
-  $('coursesTitle').insertAdjacentHTML('afterend', toolHelp('coursesHelp', 'קורסים', 'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.'));
+  head.querySelectorAll('.a-help, .a-help-text, .a-tour-btn').forEach((el) => el.remove());
+  $('coursesTitle').insertAdjacentHTML(
+    'afterend',
+    toolHelp('coursesHelp', 'קורסים', 'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.') +
+      panelTourBtn('panel-courses', 'קורסים')
+  );
   $('side').innerHTML = `${details(
       'plan',
       `בתכנון (${plan.length})`,

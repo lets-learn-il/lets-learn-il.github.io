@@ -7,7 +7,8 @@ import { askConfirm } from './ui-dialog.js';
 import { classify } from './rules.js';
 import { kinds, overlaps, displayData, summaryLine, changeText, splitOnlySwaps, FIXED } from './edit-search.js';
 import { reqContext, reqMet } from './rules.js';
-import { groupNumber, lecturerText, ago, YEDION_HINT, SPLIT_NOTE, SPLIT_TAG, splitLine, courseCount, shareText, heb } from './ui-text.js';
+import { groupNumber, lecturerText, ago, YEDION_HINT, SPLIT_NOTE, SPLIT_TAG, splitLine, courseCount, shareText, heb, panelTourBtn } from './ui-text.js';
+import { resetScreenTour } from './tour.js';
 import { shareImageFile, headerLabel, fontsReady, FONTS } from './share-image.js';
 import { friendLink, friendPayload } from './share.js';
 import { identityPick } from './ui-me.js';
@@ -83,7 +84,8 @@ export function loadedLineA(lessons) {
 }
 export function stepOneHtml(edit, data, review, { same = true, lessons = null } = {}) {
   const d = edit.draft, choices = d?.choices ?? {}, rows = d ? review : [];
-  const head = `<div class="me-head"><h2 id="editTitle" tabindex="-1">המערכת שלי</h2>
+  const head = `<div class="me-head"><h2 id="editTitle" tabindex="-1">המערכת שלי</h2>${
+    panelTourBtn('panel-edit-mine', 'המערכת שלי')}
     <p class="me-step">${esc(loadedLineA(lessons ?? edit.baseline) || 'טוענים את המערכת שיש לכם.')}</p></div><div id="editIdentity"></div>`;
   // edWaysMsg: why a load button did nothing (track or year missing), said beside the button that was pressed
   const waysBody = (primary) => `<p class="err-text" id="edWaysMsg" role="alert"></p><div class="me-choice-btns">
@@ -112,7 +114,8 @@ export function stepOneHtml(edit, data, review, { same = true, lessons = null } 
 // works as it does there; the instructions for downloading the file open in place behind the card's last line. open: that disclosure's state (the page
 // is redrawn).
 export const emptyCardHtml = (open = false) => `<section class="edit-card" aria-labelledby="editTitle">
-  <h2 id="editTitle" tabindex="-1">טוענים את המערכת שלכם</h2>
+  <div class="edit-card-head"><h2 id="editTitle" tabindex="-1">טוענים את המערכת שלכם</h2>${
+    panelTourBtn('panel-edit-load', 'טעינת מערכת')}</div>
   <p class="edit-card-line">מאפקה-נט, או בוחרים בעצמכם.</p>
   <div id="editIdentity"></div>
   <p class="err-text" id="edWaysMsg" role="alert"></p>
@@ -628,7 +631,8 @@ function stepTwoA(st) {
   prepareShare(linkGroups(parts));
   const share = !pr && parts.dd.groups.length ? shareButtonHtml('week') : '';
   const [top, panel] = resultsHtml(st, data, pr, props.length);
-  const tool = V.s.open ? searchToolHtml(st) : `<div class="me-head"><h2 id="editTitle" tabindex="-1">שינויים</h2>
+  const tool = V.s.open ? searchToolHtml(st) : `<div class="me-head"><h2 id="editTitle" tabindex="-1">שינויים</h2>${
+    panelTourBtn('panel-edit-changes', 'שינויים')}
     <p class="me-step">לחצו על שיעור כדי לסמן שיכול לזוז.</p></div>
     ${canceledRowsHtml(st, data, app.state)}${goalsHtml(st, addableCourses(data, statuses, st), true)}
     ${changesHtml(st, data)}${splitOptionHtml(!!app.state.constraints.split)}
@@ -1212,13 +1216,17 @@ const ACT_ED = {
   },
   openSearch() {
     V.s.open = true;
+    resetScreenTour();
     renderEdit();
     $('csText')?.focus({ preventScroll: true });
+    if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   closeSearch() {
     V.s.open = false;
+    resetScreenTour();
     renderEdit();
     document.querySelector('[data-ed="openSearch"]')?.focus({ preventScroll: true });
+    if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   csAdd: addCourseFixed,
   csSwap(b) {

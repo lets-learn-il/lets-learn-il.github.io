@@ -36,7 +36,8 @@ import {
   approvedText,
   disclaimerHtml,
   LEGAL_LINE,
-  RULES_UNAPPROVED
+  RULES_UNAPPROVED,
+  panelTourBtn
 } from './ui-text.js';
 import { approvedOn } from './settings.js';
 import { menuPanel } from './ui-mode.js';
@@ -179,7 +180,7 @@ function friendsPanel() {
       <label class="check"><input type="checkbox" data-chg="factive" data-i="${i}" data-k="fa-${i}"${f.active ? ' checked' : ''}> להציג במערכת</label></div></div>`;
   };
   return `
-    <section class="dr-sec fr-sec"><div class="a-help-head"><h3 class="a-tool-key">הוספת חבר</h3>${toolHelp('friendHow', 'הוספת חבר',
+    <section class="dr-sec fr-sec" id="friendsAddSec"><div class="a-help-head"><h3 class="a-tool-key">הוספת חבר</h3>${toolHelp('friendHow', 'הוספת חבר',
       'בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.')}</div>
       <form id="addFriendForm" class="row"><label for="friendUrl" class="sr">קישור שחבר שלח</label>
         <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="friendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
@@ -187,7 +188,7 @@ function friendsPanel() {
         <button type="submit" class="btn primary" data-k="addFriend">${icon('user-plus')} הוסף</button></form>
       ${ui.friendMsg ? `<p class="err-text" id="friendErr" role="alert">${icon('alert')} ${esc(ui.friendMsg)}</p>` : ''}
       <button type="button" class="btn fr-wide" id="openFriendEditor" data-act="openFriendEditor" data-k="openFriendEditor">הזנת מערכת של חבר</button></section>
-    <section class="dr-sec fr-sec"><div class="a-help-head"><h3>החברים שלי</h3>${toolHelp('friendsListHelp', 'החברים שלי',
+    <section class="dr-sec fr-sec" id="friendsListSec"><div class="a-help-head"><h3>החברים שלי</h3>${toolHelp('friendsListHelp', 'החברים שלי',
       'הדביקו למעלה קישור שחבר שלח, או הזינו את המערכת שלו ידנית.')}</div>${
       state.friends.map(row).join('') ||
       `<div
@@ -311,10 +312,12 @@ export function icsParts(r) {
 // a link to the friends: a bookmark to #prefs used to hold both.
 export function renderPrefs() {
   keepFolds($('prefs')); keepFolds($('friends'));
-  $('prefs').innerHTML = `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2>
+  $('prefs').innerHTML = `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2>${
+    panelTourBtn('panel-wishes', 'מה חשוב לי')}
       <p class="a-friends-link"><a href="#friends">${icon('users')} חברים</a></p></div>
     <section class="me-card dr-body" aria-label="העדפות">${prefsPanel()}</section>`; // A: the tool's own heading is the one (no second "העדפות")
-  $('friends').innerHTML = `<div class="me-head"><h2 id="friendsPageTitle" tabindex="-1">חברים</h2></div>
+  $('friends').innerHTML = `<div class="me-head"><h2 id="friendsPageTitle" tabindex="-1">חברים</h2>${
+    panelTourBtn('panel-friends', 'חברים')}</div>
     <section class="me-card dr-body" aria-labelledby="friendsPageTitle">${friendsPanel()}</section>`;
 }
 
@@ -366,7 +369,8 @@ export function renderOut() {
     <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">טעינת קובץ גיבוי</button></div>
     <p class="hint">הקישור לחברים כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.
       הגיבוי כולל את נתוני בניית המערכת והעריכה, בלי טיוטת הייבוא ובלי נתוני הלמידה. שומרים אותו לעצמכם.</p>`;
-  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2></div>${
+  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2>${
+    panelTourBtn('panel-out', 'להוציא')}</div>${
     details('out-reg', regTitle, `<div class="out-fold-body">${regActions ? `<div class="out-actions">${regActions}</div>` : ''}${regBody}</div>`, 1)
   }${
     details('out-adv', advTitle, `<div class="out-fold-body">${advHelp}${advActions ? `<div class="out-actions">${advActions}</div>` : ''}${advBody}</div>`, 1)

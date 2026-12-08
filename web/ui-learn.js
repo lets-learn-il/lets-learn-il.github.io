@@ -5,7 +5,7 @@ import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor } from './learn-state.js';
 import { add } from './learn-engine.js';
 import { studyToIcs } from './ics.js';
-import { examWhen } from './ui-text.js';
+import { examWhen, panelTourBtn } from './ui-text.js';
 import { icon, assignColors } from './ui-grid.js';
 import { $, seg, details, current, shown, shownData, planned, colors, ui } from './ui-common.js';
 import { sheetExpandHtml } from './phone-sheet.js';
@@ -302,8 +302,12 @@ function learnBoardHtml(model, dates, view, examCourses) {
 }
 
 function guideHtml(openByDefault = false) {
+  const head = openByDefault
+    ? `<div class="learn-head"><div class="learn-head-row"><h3 id="learnMoodleTitle" tabindex="-1">מטלות מ-Moodle ביומן</h3>${
+      panelTourBtn('panel-learn', 'למידה')}</div></div>`
+    : '<h3 id="learnMoodleTitle" class="sr" tabindex="-1">מטלות מ-Moodle ביומן</h3>';
   return `<section class="me-card learn-guide" id="learnMoodle" aria-labelledby="learnMoodleTitle">
-    <h3 id="learnMoodleTitle" class="sr" tabindex="-1">מטלות מ-Moodle ביומן</h3>
+    ${head}
     <details class="learn-moodle-fold"${openByDefault ? ' open' : ''}>
       <summary class="learn-moodle-sum" data-k="sum-learn-moodle">
         ${icon('calendar')}
@@ -365,7 +369,8 @@ function guideHtml(openByDefault = false) {
 
 function examsHtml() {
   return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
-      <div class="learn-head"><h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3></div>
+      <div class="learn-head"><div class="learn-head-row"><h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3>${
+        panelTourBtn('panel-learn', 'למידה')}</div></div>
       ${ui.running ? '<p role="status">מחשבים את המערכת…</p>' : `<p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
       <div class="learn-exits">
         <a class="btn primary" href="#" data-act="mode" data-mode="build">מערכת חדשה</a>
@@ -406,7 +411,9 @@ function learnExamsHtml(model, options, examCourses) {
     ? `<p class="learn-free-line">${freeText}</p>` : '';
   return `<section class="learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
     <div class="learn-head">
-      <h3 id="learnExamsTitle" tabindex="-1">מועדי בחינות</h3>
+      <div class="learn-head-row">
+        <h3 id="learnExamsTitle" tabindex="-1">מועדי בחינות</h3>${panelTourBtn('panel-learn', 'למידה')}
+      </div>
       ${summaryParts.length ? `<p class="learn-meta${clashCount ? ' has-clash' : ''}">${summaryParts.join(' · ')}</p>` : ''}
       <p class="hint learn-source">${sourceLine}</p>
     </div>
@@ -456,7 +463,8 @@ function learnSettingsHtml(examCourses) {
     </details>`
     : '<p class="learn-empty-status" role="status">אין במערכת קורסים עם בחינה.</p>';
   return `<section class="learn-settings-panel" id="learnSettings" aria-labelledby="learnSettingsTitle">
-    <div class="learn-head"><div class="learn-head-text"><h3 id="learnSettingsTitle" tabindex="-1">הגדרות לוח הלימוד</h3></div></div>
+    <div class="learn-head"><div class="learn-head-row"><h3 id="learnSettingsTitle" tabindex="-1">הגדרות לוח הלימוד</h3>${
+      panelTourBtn('panel-learn', 'למידה')}</div></div>
     ${body}
   </section>`;
 }

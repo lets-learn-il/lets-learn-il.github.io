@@ -302,3 +302,37 @@ test('structure: one h1 and a distinct document title on each of the four steps'
   }
   assert.equal(new Set(titles).size, 4, `titles differ per step: ${titles}`);
 });
+
+// Panel tour buttons ("סיור"): >= 44x44px hit targets, accessible name "סיור: ...", and >= 2px :focus-visible ring in light & dark themes.
+for (const scheme of ['light', 'dark']) {
+  test(`${scheme}: .a-tour-btn meets 44x44 size, accessible name, and :focus-visible outline`, async (t) => {
+    const page = await visitIn(browser, t, 'desktop', DONE, '#out', scheme);
+    await weekReady(page);
+    for (const [hash, titleId, btnSel] of [
+      ['#out', 'outTitle', '#out .a-tour-btn'],
+      ['#prefs', 'prefsTitle', '#prefs .a-tour-btn'],
+      ['#learn', 'learnExamsTitle', '#learnExams .a-tour-btn']
+    ]) {
+      await page.evaluate((h) => (location.hash = h), hash);
+      const btn = page.locator(btnSel);
+      await btn.waitFor({ state: 'visible', timeout: 30000 });
+      await frame(page);
+      const box = await btn.boundingBox();
+      assert.ok(box && box.width >= 44 && box.height >= 44, `${scheme} ${hash}: target ${box?.width}x${box?.height}`);
+      assert.equal((await btn.textContent()).trim(), 'סיור', `${scheme} ${hash}: visible label`);
+      assert.match(await btn.getAttribute('aria-label'), /^סיור: /, `${scheme} ${hash}: accessible name`);
+      await page.locator(`#${titleId}`).focus();
+      await page.keyboard.press('Tab');
+      const ring = await btn.evaluate((el) => {
+        const st = getComputedStyle(el);
+        return {
+          focused: el === document.activeElement,
+          style: st.outlineStyle,
+          width: parseFloat(st.outlineWidth)
+        };
+      });
+      assert.equal(ring.focused, true, `${scheme} ${hash}: Tab lands on .a-tour-btn`);
+      assert.ok(ring.style !== 'none' && ring.width >= 2, `${scheme} ${hash}: visible focus ring (${ring.style} ${ring.width}px)`);
+    }
+  });
+}

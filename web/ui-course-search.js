@@ -2,6 +2,7 @@
 // ui-edit.js's. `s` = { text, day, hour, sem, program }, `programs` = [{ id, name }] (the catalog's, the student's own first), `r` = searchCourses()'s answer.
 import { esc } from './app.js';
 import { NO_HOURS_TEXT } from './rules.js';
+import { panelTourBtn } from './ui-text.js';
 
 const DAY_NAMES = ['', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳'];
 const HOURS = Array.from({ length: 13 }, (_, i) => `${String(i + 8).padStart(2, '0')}:00`);
@@ -54,7 +55,8 @@ export const resultsHtml = (r, asked) => (asked && r.list.length ? `<ul class="p
 export function searchViewHtml(s, programs, r, asked, failed) {
   return `<div class="me-head cs-head"><button type="button" class="btn ghost a-back" data-ed="closeSearch" data-k="csBack">
       <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg><span>חזרה</span></button>
-    <h2 id="editTitle" tabindex="-1">חיפוש קורס</h2></div>
+    <div class="cs-title-row"><h2 id="editTitle" tabindex="-1">חיפוש קורס</h2>${
+      panelTourBtn('panel-edit-search', 'חיפוש קורס')}</div></div>
   <div class="cs-field"><label for="csText" class="sr">חיפוש קורס</label>
     <input id="csText" type="search" data-ed-s="text" data-k="cs-text" placeholder="קוד, שם או מרצה" autocomplete="off" value="${esc(s.text)}"></div>
   <div class="goals cs-chips" role="group" aria-label="סינון">

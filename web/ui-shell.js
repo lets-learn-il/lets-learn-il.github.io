@@ -14,6 +14,7 @@ import { $, ui, gated, termsOk, needsProgram, firstRunOn } from './ui-common.js'
 import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from './shell-routes.js';
 import { LEGAL_SHORT } from './ui-text.js';
 import { sheetExpandHtml, sheetScrollY } from './phone-sheet.js';
+import { resetScreenTour } from './tour.js';
 
 export { viewOf, routeA, stageOf, panelOf, TOOLS };
 
@@ -392,6 +393,8 @@ export function openImprove(name, opener) {
     applyShell();
     if (ui.overlay) renderMe(); // improve mode draws no record of its own, and the page draws only what is not hidden
     routeFocus(ui.overlay ? 'open' : 'close');
+    resetScreenTour();
+    dispatchEvent(new CustomEvent('a-panel-tour'));
     return;
   }
   const here = routeA(location.hash).tool === 'changes' ? 'changes' : 'mine';
@@ -432,6 +435,8 @@ export function openLearn(name, opener) {
   dispatchEvent(new CustomEvent('a-learn-tool'));
   applyShell();
   $(LEARN_TITLE_ID[name])?.focus({ preventScroll: true });
+  resetScreenTour();
+  dispatchEvent(new CustomEvent('a-panel-tour'));
 }
 
 export function toggleLearnSheet() {

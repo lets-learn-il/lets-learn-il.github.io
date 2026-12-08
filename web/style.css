@@ -2901,6 +2901,10 @@ body.gated .tour-btn { display:none; }
   border-radius:16px; text-align:center;
 }
 :root:root .edit-card h2 { margin:0 0 var(--sp-2); font-size:var(--fs-key); font-weight:600; }
+:root:root .edit-card-head {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:var(--sp-2); margin-bottom:var(--sp-2);
+}
+:root:root .edit-card-head h2 { margin:0; }
 :root:root .edit-card-line { margin:0 0 var(--sp-5); color:var(--text-2); }
 :root:root .edit-card #editIdentity { text-align:start; margin-bottom:var(--sp-4); }
 :root:root .edit-card-btns { display:grid; justify-items:center; gap:var(--sp-3); }
@@ -2940,6 +2944,8 @@ body.gated .tour-btn { display:none; }
 /* phase 2, Task F (improve mode, the course search): one field and a few chips, then the courses; each course a card, each option a line with its tag
    and its button */
 :root:root .cs-head { display:grid; gap:var(--sp-1); }
+:root:root .cs-title-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); }
+:root:root .cs-title-row h2 { margin:0; }
 :root:root .cs-field input, :root:root .ed-slots input {
   width:100%; min-height:44px; padding:0 var(--sp-3); border:1px solid var(--border-input); border-radius:12px; background:var(--surface); color:var(--text);
   font:inherit;
@@ -3152,7 +3158,19 @@ body.gated .tour-btn { display:none; }
   padding:var(--sp-2); border:0; border-radius:0; background:none; color:var(--primary); font:inherit; cursor:pointer;
 }
 :root:root .a-help:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
-:root:root .a-help-head > .a-help-text { flex:1 0 100%; margin:0 0 var(--sp-3); overflow-wrap:anywhere; }
+:root:root .a-help-head > .a-help-text { order:1; flex:1 0 100%; margin:0 0 var(--sp-3); overflow-wrap:anywhere; }
+:root:root .me-head:not(.cs-head) { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); }
+:root:root .me-head > h2 { margin:0; scroll-margin-block:var(--sp-2); }
+:root:root .me-head > :is(.me-step, .gate-step, .a-friends-link, .busy) { flex:1 0 100%; margin-top:0; }
+:root:root .me-head > .a-tool-summary { order:2; }
+:root:root .me-head > .busy { order:3; }
+:root:root .me-head > .a-tour-btn { margin-inline-start:auto; }
+:root:root .a-tour-btn {
+  flex:none; min-width:44px; min-height:44px; padding:0 var(--sp-3);
+  color:var(--primary); font-size:var(--fs-sm); font-weight:600;
+}
+:root:root .a-tour-btn:hover { background:var(--surface-2); }
+:root:root .a-tour-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 /* One panel surface: the sections and course rows use dividers, including every status and selected course (Task B). */
 :root:root #panel :is(.me-card, .me-main, .course:not(.a-crs), .crs:not(.a-crs)) {
   min-width:0; padding:var(--sp-4) 0; border:0; border-top:1px solid var(--border);
@@ -3314,6 +3332,7 @@ body.gated .tour-btn { display:none; }
 
 /* Flat Swiss exams side panel header & status lines */
 :root:root .learn-head { display:grid; gap:var(--sp-1); margin-bottom:var(--sp-2); }
+:root:root .learn-head-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-2); }
 :root:root .learn-head-text { display:grid; gap:var(--sp-1); min-width:0; }
 :root:root .learn-head h3 { margin:0; font-size:var(--fs-title); font-weight:600; color:var(--text); }
 :root:root .learn-meta { margin:0; font-size:12px; font-weight:400; color:var(--text-2); }

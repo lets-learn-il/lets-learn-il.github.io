@@ -36,6 +36,8 @@ import {
   clearFirstDraft,
   passOpen,
   gated,
+  termsOk,
+  firstRunOn,
   current,
   shown,
   shownData,
@@ -50,7 +52,8 @@ import {
 import { pinsWithoutSplit } from './solver-core.js';
 import { scheduleRun, probeCap, applyCapProbe } from './ui-search.js';
 import { renderBanner, renderNotice, renderView, go } from './ui-view.js';
-import { startTour } from './tour.js';
+import { routeA } from './shell-routes.js';
+import { startTour, currentTourPart } from './tour.js';
 import { avgLine, specSave, specView, importGrades, renderMe, enterList, renderRecordRegWarnings } from './ui-me.js';
 import { advisorPdfAct } from './ui-advisor-pdf.js';
 import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-first-run.js';
@@ -167,6 +170,20 @@ export function onCourseFoldKey(e) {
   ui.courseOpen[fold.closest('#me') ? 'me' : 'courses'].delete(fold.dataset.course);
   fold.querySelector('summary').focus({ preventScroll: true });
 }
+export function liveTourCtx() {
+  const route = routeA(location.hash);
+  const routeGated = route.mode === 'learn' ? false : route.mode === 'improve' ? !termsOk() : gated();
+  return {
+    firstRunOn: firstRunOn(),
+    gated: routeGated,
+    mode: route.mode,
+    shownTool: route.mode === 'build' && !route.tool ? null : ui.shownTool,
+    overlay: ui.overlay,
+    editEmpty: !!document.querySelector('#edit .edit-card'),
+    editSearch: !!$('csText'),
+    editChanges: location.hash === '#edit/changes'
+  };
+}
 let backupInput = null;
 export const ACT = {
   changesHide() {
@@ -270,13 +287,17 @@ export const ACT = {
   tour() {
     // the replay is in ☰; the menu closes first, and the tour returns to the ☰ button
     const d = $('drawer'),
-      view = document.body.dataset.view,
-      part = view === 'learn' ? 'learn' : view === 'edit' ? 'edit' : 'intro',
+      part = currentTourPart(liveTourCtx()) ?? 'intro',
       start = () => startTour(part, () => document.querySelector('.menu-btn'));
     if (d.open) {
       d.addEventListener('close', () => setTimeout(start), { once: true });
       d.close();
     } else start();
+  },
+  panelTour(el) {
+    el.focus({ preventScroll: true });
+    const k = el.dataset.k ?? '';
+    startTour(el.dataset.tour, () => (el.isConnected ? el : document.querySelector(`[data-k="${CSS.escape(k)}"]`)));
   },
   gateTrack() {
     ui.gateTrack = true;
