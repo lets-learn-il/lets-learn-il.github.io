@@ -65,24 +65,20 @@ const FIRST_RUN_PASSED = {
   'afeka-sched-v1': JSON.stringify({ ...STUDENT, profile: { ...STUDENT.profile, year: 3 } })
 };
 
-// 12-05 batch B: sticky first-run foot stays at the window bottom while focused controls scroll clear above it
-test('320x640: sticky first-run footer stays at the window bottom and does not cover a focused input', async (t) => {
+// V2.1 owner review: the first-run foot ends the card in the page's flow (not sticky), so nothing is drawn over the card's content; a focused input
+// is never under it
+test('320x640: the first-run foot follows the card and does not cover a focused input', async (t) => {
   const page = await visit(t, { width: 320, height: 640 }, FIRST_RUN_PASSED);
   const inputs = page.locator('#firstRun .a-pass-row input');
   await inputs.first().waitFor({ state: 'visible', timeout: 30000 });
   const top = await page.evaluate(() => {
     const foot = document.querySelector('#firstRun .a-fr-foot');
     const fr = foot.getBoundingClientRect();
-    return {
-      pos: getComputedStyle(foot).position,
-      footBottom: fr.bottom,
-      innerHeight,
-      scrollHeight: document.documentElement.scrollHeight
-    };
+    return { pos: getComputedStyle(foot).position, footTop: fr.top, innerHeight, scrollHeight: document.documentElement.scrollHeight };
   });
   assert.ok(top.scrollHeight > top.innerHeight, `card is taller than the window: ${JSON.stringify(top)}`);
-  assert.equal(top.pos, 'sticky', 'footer stays sticky');
-  assert.ok(Math.abs(top.footBottom - top.innerHeight) <= 1.5, `at top of tall card, foot is at window bottom: ${JSON.stringify(top)}`);
+  assert.equal(top.pos, 'static', 'the foot is in the flow');
+  assert.ok(top.footTop > top.innerHeight, `at the top of a tall card the foot is below the window: ${JSON.stringify(top)}`);
 
   await inputs.last().focus();
   const after = await page.evaluate(() => {
@@ -94,24 +90,17 @@ test('320x640: sticky first-run footer stays at the window bottom and does not c
     const hit = document.elementFromPoint(ir.left + ir.width / 2, ir.top + ir.height / 2);
     return {
       focused: document.activeElement === input,
-      pos: getComputedStyle(foot).position,
       inputTop: ir.top,
       inputBottom: ir.bottom,
       footTop: fr.top,
-      footBottom: fr.bottom,
       innerHeight,
       coveredByFoot: !!hit && (hit === foot || foot.contains(hit))
     };
   });
   assert.equal(after.focused, true, 'lowest input has focus');
-  assert.equal(after.pos, 'sticky', 'footer stays sticky after focus');
-  assert.ok(after.inputTop >= 0, `focused input is inside viewport: ${JSON.stringify(after)}`);
-  assert.ok(after.inputBottom <= after.footTop, `focused input ends above footer: ${JSON.stringify(after)}`);
-  assert.equal(after.coveredByFoot, false, 'focused input is not covered by the footer');
-  assert.ok(
-    after.footBottom <= after.innerHeight + 1.5 && after.footBottom >= after.innerHeight - 32,
-    `footer stays at the window bottom: ${JSON.stringify(after)}`
-  );
+  assert.ok(after.inputTop >= 0 && after.inputBottom <= after.innerHeight, `focused input is inside viewport: ${JSON.stringify(after)}`);
+  assert.ok(after.inputBottom <= after.footTop, `focused input ends above the foot: ${JSON.stringify(after)}`);
+  assert.equal(after.coveredByFoot, false, 'focused input is not covered by the foot');
 });
 
 test('phone: #semtabs is not position:sticky and #daysel sticks at top:0', async (t) => {

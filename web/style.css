@@ -3020,8 +3020,8 @@ body.gated .tour-btn { display:none; }
 :root:root .pmap .pm-btn[data-pm="focus"]:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 
 /* phase 3, Task B (the first run): while the terms or the pass are open, one card centred on the page background and nothing else: no board, no strip, no
-   mode tabs, no ☰ (the header keeps the site's name and dark mode). The card's foot (the step's button, "חזרה", the legal line) sticks to the window's
-   bottom when the card is taller than the window; --fr-foot-h (measured, ui-first-run.js) keeps a focused control from sitting under it. */
+   mode tabs, no ☰ (the header keeps the site's name and dark mode). The card's foot (the step's button, "חזרה", the legal line) ends the card in the
+   page's own flow: a tall card scrolls with the page, and nothing is drawn over its content (owner review, V2.1). */
 :root:root .a-fr { display:none; }
 :root:root body.first-run .a-fr:not([hidden]) { display:block; padding:var(--sp-6) var(--sp-4) var(--sp-7); }
 :root:root body.first-run .a-strip:not(:has(.notice-top:not(:empty))) { display:none; }
@@ -3031,8 +3031,6 @@ body.gated .tour-btn { display:none; }
 :root:root body.first-run .a-stage.a-stage.a-stage { display:none; }
 :root:root body.first-run .a-top .modes, :root:root body.first-run .a-top .menu-btn { display:none; }
 :root:root body.first-run:has(.a-shell) { padding-bottom:0; padding-inline-start:0; }
-/* 12-05 batch B: keep focused controls clear of the sticky first-run foot in Chromium and WebKit */
-:root:root:has(body.first-run) { scroll-padding-block-end:calc(var(--fr-foot-h, 96px) + var(--sp-4)); }
 :root:root .a-fr-body :is(input, select, textarea, button, a, summary), :root:root dialog.a-fr-dlg .a-pass-row input { scroll-margin-block-end:var(--sp-4); }
 :root:root .a-fr-card {
   width:min(640px, 100%); margin-inline:auto; padding:var(--sp-6) var(--sp-6) 0; background:var(--surface); border-radius:16px; box-shadow:var(--shadow-card);
@@ -3047,7 +3045,7 @@ body.gated .tour-btn { display:none; }
 :root:root .a-fr-n { margin:var(--sp-2) 0 var(--sp-5); font-size:var(--fs-sm); color:var(--text-2); }
 :root:root .a-fr-card h2 { margin:0 0 var(--sp-3); font-size:var(--fs-key); font-weight:600; }
 :root:root .a-fr-foot {
-  position:sticky; bottom:0; z-index:2; margin:var(--sp-5) calc(-1 * var(--sp-6)) 0;
+  margin:var(--sp-5) calc(-1 * var(--sp-6)) 0;
   padding:var(--sp-3) var(--sp-6) calc(var(--sp-4) + env(safe-area-inset-bottom)); background:var(--surface);
   border-radius:0 0 16px 16px; box-shadow:0 -1px 0 var(--border);
 }
@@ -3098,7 +3096,6 @@ body.gated .tour-btn { display:none; }
 :root:root .a-pass-row span { min-width:0; overflow-wrap:anywhere; }
 :root:root dialog.a-fr-dlg {
   width:min(640px, 100%); max-width:100%; max-height:100dvh; margin:auto; padding:0; border:0; background:transparent; overflow:auto;
-  scroll-padding-block-end:calc(var(--fr-foot-h, 96px) + var(--sp-4));
 }
 :root:root dialog.a-fr-dlg::backdrop { background:var(--scrim); }
 :root:root dialog.a-fr-dlg .a-fr-card { margin:var(--sp-4) auto; }
