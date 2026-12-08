@@ -78,7 +78,7 @@ const PANEL_TOURS = [
   ['panel-edit-mine', TOUR_PANEL_EDIT_MINE, 3],
   ['panel-edit-changes', TOUR_PANEL_EDIT_CHANGES, 4],
   ['panel-edit-search', TOUR_PANEL_EDIT_SEARCH, 2],
-  ['panel-learn', TOUR_PANEL_LEARN, 6]
+  ['panel-learn', TOUR_PANEL_LEARN, 8]
 ];
 const copy = [...TOUR_INTRO_A, ...TOUR_PLANS_A, ...TOUR_NEW_A, ...PANEL_TOURS.flatMap(([, stops]) => stops)].map((s) => s.text);
 

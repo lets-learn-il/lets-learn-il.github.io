@@ -160,6 +160,14 @@ export const TOUR_PANEL_LEARN = [
     sel: '#learnPlan',
     text: 'כאן מוצג לוח הלימוד וימי המבחנים. אפשר לסמן בוצע, להזיז שעות לימוד ולנעול ימים. הלוח נשמר במכשיר הזה בלבד.'
   },
+  {
+    sel: '#learnExams .learn-empty-status',
+    text: 'כשמועדי הבחינות יתפרסמו, כאן בוחרים לכל קורס מועד א׳, מועד ב׳ או דחייה.'
+  },
+  {
+    sel: '.learn-board:not([inert]) > .learn-board-empty', // not under the phone's sheet
+    text: 'כאן ייבנה לוח הלימוד, לבד, ברגע שהמועדים יתפרסמו. לא צריך לעשות כלום.'
+  },
   { sel: '[data-act="learnExport"]', text: 'מייצאים ליומן נפרד. אחרי שינוי, מוחקים את הייבוא הקודם ומייבאים מחדש.' },
   {
     sel: '.dock [data-tool="moodle"]',

@@ -3163,10 +3163,14 @@ body.gated .tour-btn { display:none; }
 :root:root .me-head > .busy { order:3; }
 :root:root .me-head > .a-tour-btn { margin-inline-start:auto; }
 :root:root .a-tour-btn {
-  flex:none; min-width:44px; min-height:44px; padding:0 var(--sp-3);
+  flex:none; display:inline-flex; align-items:center; gap:6px; min-width:44px; min-height:36px; padding:0 var(--sp-3);
+  border:1px solid var(--primary); border-radius:999px; background:var(--primary-soft);
   color:var(--primary); font-size:var(--fs-sm); font-weight:600;
 }
+:root:root .a-tour-btn .icon { width:16px; height:16px; }
 :root:root .a-tour-btn:hover { background:var(--surface-2); }
+/* a 44px target on touch, the pill drawn smaller inside it */
+@media (pointer:coarse) { :root:root .a-tour-btn { min-height:44px; } }
 :root:root .a-tour-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 /* One panel surface: the sections and course rows use dividers, including every status and selected course (Task B). */
 :root:root #panel :is(.me-card, .me-main, .course:not(.a-crs), .crs:not(.a-crs)) {
@@ -3518,6 +3522,19 @@ body.gated .tour-btn { display:none; }
 :root:root .learn-est-meta { display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-3); font-size:12px; }
 :root:root .learn-est-meta .hint { font-size:12px; }
 
+/* The board before there is anything to plan (exam dates not yet published): one centred card that says why and what comes next */
+:root:root .learn-board-empty {
+  display:grid; justify-items:center; gap:var(--sp-2); max-width:460px; margin:var(--sp-7) auto; padding:var(--sp-5) var(--sp-4);
+  text-align:center; color:var(--text-2);
+}
+:root:root .learn-board-empty h4 { margin:0; font-size:var(--fs-title); font-weight:600; color:var(--text); }
+:root:root .learn-board-empty p { margin:0; }
+:root:root .learn-board-empty-icon {
+  display:grid; place-items:center; width:56px; height:56px; border-radius:50%; background:var(--primary-soft); color:var(--primary);
+}
+:root:root .learn-board-empty-icon .icon { width:28px; height:28px; }
+:root:root .learn-board-empty-count { font-weight:600; color:var(--text); }
+:root:root .learn-board-empty .hint { margin-top:var(--sp-2); font-size:var(--fs-sm); }
 /* Center study board: one flat Swiss surface, header, shortage, notes */
 :root:root .learn-board {
   padding:var(--sp-3); background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:none;

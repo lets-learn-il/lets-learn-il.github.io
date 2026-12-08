@@ -708,11 +708,29 @@ test('group change normalizes on returning to Learn', async t => {
   }
 });
 
+test('exam dates not yet published: the board says so in one centred card, and the panel waits for them', async t => {
+  for (const size of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+    const { page } = await fixture(t, {
+      size,
+      modify(data) { data.examsPublished = false; IDS.forEach(id => data.courses[id].groups.forEach(g => { g.exams = []; })); }
+    });
+    await page.locator('#learnExams').getByText('קורסים במערכת שמחכים למועדים (2)', { exact: true }).waitFor();
+    const card = page.locator('.learn-board-empty');
+    assert.equal(await card.locator('h4').innerText(), 'מועדי הבחינות עוד לא פורסמו');
+    assert.match(await card.innerText(), /2 קורסים במערכת מחכים למועדים/);
+    assert.match(await page.locator('#learnExams .learn-empty-status').innerText(), /^מועדי הבחינות עוד לא פורסמו\./);
+    assert.equal(await page.locator('#learnPlan [role="table"]').count(), 0);
+    assert.equal(await page.locator('.learn-local-note').count(), 0, 'no notes under an empty board');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${size.width}px fits`);
+  }
+});
+
 test('all non-exam courses remain visible in disclosure', async t => {
   for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }]) {
     const { page, names } = await fixture(t, {
       size,
-      modify(data) { IDS.forEach(id => data.courses[id].groups.forEach(g => { g.exams = []; })); }
+      // the dates are published, and these two courses have no exam (unpublished dates have their own wording: the next test)
+      modify(data) { data.examsPublished = true; IDS.forEach(id => data.courses[id].groups.forEach(g => { g.exams = []; })); }
     });
     const summary = page.getByText('קורסים במערכת בלי בחינה (2)', { exact: true });
     await summary.waitFor();
