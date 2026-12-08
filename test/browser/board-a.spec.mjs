@@ -74,6 +74,12 @@ test('the board bar holds the switcher and a share button that gives the same li
   const page = await visit(t, 'phone', DONE);
   await weekReady(page);
   assert.equal(await page.locator('.a-bar #switcher').isVisible(), true);
+  const stubShareFallback = () =>
+    page.evaluate(() => {
+      Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+      window.open = () => null;
+    });
+  await stubShareFallback();
   await page.locator('.a-bar [data-act="share"]').click();
   const dlg = page.locator('dialog[open]');
   await dlg.waitFor(); // the clipboard is stubbed to refuse: the link comes up as text to copy by hand
@@ -84,6 +90,7 @@ test('the board bar holds the switcher and a share button that gives the same li
   const was = await label(page);
   await page.keyboard.press('ArrowLeft'); // the next alternative (the arrows and the swipe agree)
   await page.waitForFunction((l) => document.getElementById('altLabel').textContent !== l, was);
+  await stubShareFallback();
   await page.locator('.a-bar [data-act="share"]').click();
   await dlg.waitFor();
   assert.notEqual(await dlg.locator('textarea').first().inputValue(), link1, 'the link carries the shown alternative');

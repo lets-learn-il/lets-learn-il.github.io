@@ -36,6 +36,8 @@ import {
   clearFirstDraft,
   passOpen,
   gated,
+  termsOk,
+  firstRunOn,
   current,
   shown,
   shownData,
@@ -50,7 +52,8 @@ import {
 import { pinsWithoutSplit } from './solver-core.js';
 import { scheduleRun, probeCap, applyCapProbe } from './ui-search.js';
 import { renderBanner, renderNotice, renderView, go } from './ui-view.js';
-import { startTour } from './tour.js';
+import { routeA } from './shell-routes.js';
+import { startTour, currentTourPart } from './tour.js';
 import { avgLine, specSave, specView, importGrades, renderMe, enterList, renderRecordRegWarnings } from './ui-me.js';
 import { advisorPdfAct } from './ui-advisor-pdf.js';
 import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-first-run.js';
@@ -99,12 +102,12 @@ const myLink = async () => {
   const res = current();
   return res ? friendLink(location.origin + location.pathname, app.state, resGroups(res)) : null;
 };
-async function share() {
+async function copyShare() {
   const url = await myLink();
   if (!url) return toast('אין עדיין מערכת לשתף');
   copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
 }
-// Phones: the system share sheet (WhatsApp is in it); elsewhere wa.me in a new tab. A closed sheet (AbortError) says nothing.
+// Phones: the system share sheet (WhatsApp is in it); elsewhere wa.me in a new tab (or copy if blocked). A closed sheet (AbortError) says nothing.
 async function shareOut() {
   const url = await myLink();
   if (!url) return toast('אין עדיין מערכת לשתף');
@@ -113,11 +116,13 @@ async function shareOut() {
     try {
       await navigator.share({ title: 'המערכת שלי', text, url });
     } catch (e) {
-      if (e?.name !== 'AbortError') copy(url, 'הקישור הועתק.');
+      if (e?.name !== 'AbortError') copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
     }
     return;
   }
-  open(waUrl(text, url), '_blank', 'noopener');
+  const win = open(waUrl(text, url), '_blank');
+  if (win) win.opener = null;
+  else copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
 }
 
 // Split just went off: pins that only worked with it are removed, and the visitor is told (a course with no schedule would say nothing).
@@ -164,6 +169,20 @@ export function onCourseFoldKey(e) {
     if (twin.dataset.course === fold.dataset.course) twin.open = false;
   ui.courseOpen[fold.closest('#me') ? 'me' : 'courses'].delete(fold.dataset.course);
   fold.querySelector('summary').focus({ preventScroll: true });
+}
+export function liveTourCtx() {
+  const route = routeA(location.hash);
+  const routeGated = route.mode === 'learn' ? false : route.mode === 'improve' ? !termsOk() : gated();
+  return {
+    firstRunOn: firstRunOn(),
+    gated: routeGated,
+    mode: route.mode,
+    shownTool: route.mode === 'build' && !route.tool ? null : ui.shownTool,
+    overlay: ui.overlay,
+    editEmpty: !!document.querySelector('#edit .edit-card'),
+    editSearch: !!$('csText'),
+    editChanges: location.hash === '#edit/changes'
+  };
 }
 let backupInput = null;
 export const ACT = {
@@ -268,11 +287,17 @@ export const ACT = {
   tour() {
     // the replay is in ☰; the menu closes first, and the tour returns to the ☰ button
     const d = $('drawer'),
-      start = () => startTour('intro', () => document.querySelector('.menu-btn'));
+      part = currentTourPart(liveTourCtx()) ?? 'intro',
+      start = () => startTour(part, () => document.querySelector('.menu-btn'));
     if (d.open) {
       d.addEventListener('close', () => setTimeout(start), { once: true });
       d.close();
     } else start();
+  },
+  panelTour(el) {
+    el.focus({ preventScroll: true });
+    const k = el.dataset.k ?? '';
+    startTour(el.dataset.tour, () => (el.isConnected ? el : document.querySelector(`[data-k="${CSS.escape(k)}"]`)));
   },
   gateTrack() {
     ui.gateTrack = true;
@@ -403,7 +428,8 @@ export const ACT = {
     if (gid !== fromGid) focusWeek(); // the clicked block is about to be replaced; keep focus out of <body>
     toast(was ? 'הנעיצה בוטלה' : 'הקבוצה ננעצה ותופיע בכל החלופות');
   },
-  share,
+  share: shareOut,
+  copyShare,
   copyReg: () => current() && copy(registrationText(current()), 'הרשימה הועתקה'),
   ics() {
     // a local file: no server, nothing sent anywhere

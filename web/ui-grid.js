@@ -279,6 +279,9 @@ const friendAvs = (fr) =>
           .map((f) => f.name)
           .join(', ')
       )}" aria-hidden="true">+${fr.length - 2}</span>`
+    : '') +
+  (fr.length
+    ? `<span class="fr fr-compact" title="${esc(fr.map((f) => f.name).join(', '))}" aria-hidden="true">+${fr.length}</span>`
     : '');
 
 // Plain-Hebrew progress pill: rank 1 = the alternative that moves furthest in the degree (ties share it).
@@ -290,9 +293,10 @@ function block({ cid, c, g }, m, from, cls, pinned, fr, sr = '', lane = null) {
   // a lesson at the same time as another (the edit page, design A): side by side in lanes, marked as a clash
   const at = lane ? `;--l:${lane.l};--n:${lane.n}` : '';
   const srs = (sr ? `<span class="sr">${sr}, </span>` : '') + (lane ? '<span class="sr">מתנגש עם שיעור אחר באותה שעה, </span>' : '');
-  return `<button type="button" class="blk ${cls}${pinned ? ' pinned' : ''}${d < 80 ? ' short' : ''}${lane ? ' clash' : ''}" data-act="block" data-gid="${esc(g.id)}" data-k="${esc(k)}"
+  const mods = `${pinned ? ' pinned' : ''}${d < 80 ? ' short' : ''}${fr.length ? ' has-fr' : ''}${lane ? ' clash' : ''}`;
+  return `<button type="button" class="blk ${cls}${mods}" data-act="block" data-gid="${esc(g.id)}" data-k="${esc(k)}"
     aria-haspopup="dialog" style="--s:${toMin(m.start) - from * 60};--d:${d}${at}">
-    <span class="sr">יום ${DAYS[m.day]}׳, </span>${srs}<span class="blk-name">${nameHtml(c.name)}</span>
+    <span class="sr">יום ${DAYS[m.day]}׳, </span>${srs}<span class="blk-name" title="${esc(heb(c.name))}">${nameHtml(c.name)}</span>
     <span class="blk-meta"><bdi dir="ltr">${esc(m.start)}<span class="blk-end">–${esc(m.end)}</span></bdi></span>
     <span class="blk-room">${esc(typeLabel(g.type))}${m.room ? ` · ${esc(m.room)}` : ''}</span>
     ${pinned ? `<span class="blk-pin">${icon('pin')}<span class="sr">, נעוץ</span></span>` : ''}

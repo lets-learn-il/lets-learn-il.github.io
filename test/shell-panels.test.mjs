@@ -38,6 +38,7 @@ test('a hash that is neither #friends nor #out is the live router\'s answer: cla
   assert.notEqual(viewOf('#friends'), routeOf('#friends'), 'which is why A compares its own views when it closes the overlays');
   assert.deepEqual(TOOLS.build, ['me', 'courses', 'wishes', 'friends', 'out']);
   assert.deepEqual(TOOLS.improve, ['mine', 'changes', 'me'], 'improve: the two screens of the edit page, and the record as an overlay');
+  assert.deepEqual(TOOLS.learn, ['exams', 'learnSettings', 'moodle']);
   for (const hash of ['#zzz', '#week', '#f=abc', '#b=abc', '#f=', '#b=', '#learn/zzz']) {
     assert.equal(routeOf(hash), 'plan', hash);
     assert.equal(viewOf(hash), 'plan', hash);

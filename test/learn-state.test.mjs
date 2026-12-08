@@ -598,6 +598,10 @@ test('estimate converts remaining to total and rejects below fixed', () => {
   assert.equal(r.error, null);
   assert.equal(r.state.choices[ids[0]].target, 8);
   assert.equal(r.state.blocks.filter(b => !b.done).length + r.result.missing, 5);
+  const tooLow = learn.editLearn(p.state, f.source, p.result,
+    { type: 'estimate', course: ids[0], readiness: 'partial', remaining: 1 }, today);
+  assert.equal(tooLow.error, 'ההערכה צריכה לכלול את שעות הלימוד הקבועות שנותרו.');
+  assert.doesNotMatch(tooLow.error, /בלוק/);
   for (const remaining of [1, -1, 0.5, NaN, 2000]) {
     const bad = learn.editLearn(p.state, f.source, p.result,
       { type: 'estimate', course: ids[0], readiness: 'partial', remaining }, today);

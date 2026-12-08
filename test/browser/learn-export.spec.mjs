@@ -14,8 +14,20 @@ const EDIT = 'afeka-sched-v1-edit', KEY = 'afeka-sched-v1', TODAY = '2027-01-23'
 const TIP = "מומלץ לייבא ליומן נפרד בשם 'לימוד למבחנים'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.";
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), LEARN_KEY);
 const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
-const done = (page, id) => page.locator(`[data-learn-action="done"][data-learn-id="${id}"]`);
-const dayLock = (page, date) => page.getByRole('button', { name: new RegExp(`נע.*${date.split('-').reverse().join('[./]')}`) }).and(page.locator('[data-learn-action="lock"]'));
+const item = (page, id) => page.locator(`#learnPlan [data-learn-action="item"][data-learn-id="${id}"]`);
+const dayLock = (scope, date) =>
+  scope.getByRole('button', { name: new RegExp(`^(?:לנעול יום|יום נעול) ${date.split('-').reverse().join('[./]')}$`) }).and(scope.locator('[data-learn-action="lock"]'));
+async function doneAndLock(page, block) {
+  const button = item(page, block.id);
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  const dialog = page.locator('dialog.learn-dialog[open]').last();
+  await dialog.waitFor({ state: 'visible' });
+  await dialog.locator(`[data-learn-action="done"][data-learn-id="${block.id}"]`).click();
+  await dayLock(dialog, block.date).click();
+  await dialog.locator('[data-learn-cancel]').click();
+  await dialog.waitFor({ state: 'detached' });
+}
 
 async function fixture(t, { credits = 2 } = {}) {
   const data = JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
@@ -39,7 +51,7 @@ async function fixture(t, { credits = 2 } = {}) {
   await page.context().route('**/data/afeka/2027-2/30-2026.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(next) }));
   await page.evaluate(({ key, st }) => localStorage.setItem(key, JSON.stringify(st)), { key: LEARN_KEY, st });
   await page.reload(); await ready(page);
-  await page.getByRole('slider', { name: `כמה זמן להשקיע ב${data.courses[CID].name}?`, exact: true }).waitFor();
+  await page.locator(`.learn-course[data-course="${CID}"]`).waitFor();
   return { page, data, source };
 }
 async function download(page) {
@@ -65,8 +77,7 @@ test('download includes displayed blocks and stable UIDs', async t => {
   // A completed block also copied into a day lock must download exactly once.
   const completed = initial.blocks.find(x => x.id !== b.id && x.date !== b.date && x.date !== destination.date);
   assert.ok(completed, 'fixture has a different day to lock while the moved block remains editable');
-  await done(page, completed.id).click();
-  await dayLock(page, completed.date).click();
+  await doneAndLock(page, completed);
   const state = await saved(page);
   assert.ok(state.locks.some(l => l.blocks.some(x => x.id === completed.id && x.done)));
   await page.evaluate(() => {
@@ -79,7 +90,7 @@ test('download includes displayed blocks and stable UIDs', async t => {
   assert.equal(first.text.replaceAll('\r\n', '').includes('\n'), false);
   assert.ok(first.text.includes('TZID:Asia/Jerusalem\r\n'));
   assert.equal(firstEvents.length, state.blocks.length);
-  assert.equal(firstEvents.length, await page.locator('#learnPlan [data-learn-action="done"]').count());
+  assert.equal(firstEvents.length, await page.locator('#learnPlan [data-learn-action="item"]').count());
   assert.deepEqual(await page.evaluate(() => window.__learnMime), ['text/calendar;charset=utf-8']);
   const times = { morning: ['090000', '110000'], afternoon: ['130000', '150000'], evening: ['180000', '200000'] };
   for (const block of state.blocks) {
@@ -92,12 +103,15 @@ test('download includes displayed blocks and stable UIDs', async t => {
     assert.ok(matches[0].includes(`SUMMARY:לימוד: ${data.courses[CID].name}\r\n`));
     assert.doesNotMatch(matches[0], /RRULE:|EXDATE|SUMMARY:בחינה/);
   }
-  const button = page.locator(`[data-learn-action="move"][data-learn-id="${b.id}"]`);
+  const button = item(page, b.id);
+  await button.scrollIntoViewIfNeeded();
   await button.focus(); await page.keyboard.press('Enter');
-  const dialog = page.locator('dialog[open]').last();
+  const dialog = page.locator('dialog.learn-dialog[open]').last();
+  await dialog.waitFor({ state: 'visible' });
   await dialog.locator('input[type="date"]').fill(destination.date);
   await dialog.locator('select').selectOption(destination.period);
   await dialog.getByRole('button', { name: /אישור|שמירה|להזיז|הזזה/ }).click();
+  await dialog.waitFor({ state: 'detached' });
   const moved = (await saved(page)).blocks.find(x => x.id === b.id);
   assert.equal(moved.date, destination.date); assert.equal(moved.period, destination.period);
   const second = await download(page), uid = `UID:learn-2027-1-30-2026-${b.id}@afeka-scheduler\r\n`;
@@ -105,7 +119,7 @@ test('download includes displayed blocks and stable UIDs', async t => {
   assert.ok(firstEvent && secondEvent, 'the moved local ID keeps its UID');
   assert.notEqual(firstEvent.match(/^DTSTART.*$/m)[0], secondEvent.match(/^DTSTART.*$/m)[0]);
   assert.equal(events(second.text).length, new Set((await saved(page)).blocks.map(b => b.id)).size);
-  await page.locator('fieldset.learn-course').first().getByLabel('לדחות', { exact: true }).check();
+  await page.locator('fieldset.learn-course').first().getByLabel('דחייה', { exact: true }).check();
   assert.equal((await saved(page)).blocks.filter(b => !b.done).length, 0);
   // A genuinely empty plan has no completed history either.
   const empty = await visitIn(browser, t, 'desktop', DONE, '#learn'); await ready(empty);
@@ -122,8 +136,11 @@ test('export tip is verbatim and does not promise UID update', async t => {
   const button = page.locator('[data-act="learnExport"]'), tip = page.getByText(TIP, { exact: true });
   assert.equal(await button.isVisible(), true);
   assert.equal(await tip.isVisible(), true);
-  const a = await button.boundingBox(), b = await tip.boundingBox();
-  assert.ok(Math.abs(a.y - b.y) < 250, 'the tip is beside the export control');
+  const tipId = await tip.getAttribute('id');
+  assert.ok(tipId);
+  assert.equal(await button.getAttribute('aria-describedby'), tipId, 'the tip describes the export control');
+  assert.equal(await page.locator('.learn-board [data-act="learnExport"]').count(), 1);
+  assert.equal(await page.locator(`.learn-board #${tipId}`).count(), 1);
   const section = await button.locator('xpath=ancestor::section[1]').innerText();
   for (const line of section.split(/[\n.!?]/).filter(line => /UID|Google.*(?:מתעדכ|מעדכ)/i.test(line))) {
     assert.ok(line.includes('לא אומת'), `an import-update claim must be visibly unverified: ${line}`);
@@ -133,19 +150,19 @@ test('export tip is verbatim and does not promise UID update', async t => {
 test('Learn stays outside share and backup files', async t => {
   const { page } = await fixture(t);
   const first = (await saved(page)).blocks[0];
-  await done(page, first.id).click(); await dayLock(page, first.date).click();
+  await doneAndLock(page, first);
   const local = await saved(page);
   assert.ok(local.blocks.some(b => b.done)); assert.ok(local.locks.length);
   await page.locator('[data-k="tab-build"]').click();
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   await page.evaluate(() => { location.hash = '#out'; });
-  await page.locator('#out [data-act="share"]').waitFor();
+  await page.locator('#out [data-act="copyShare"]').waitFor();
   const links = [];
-  for (const act of ['share', 'backup']) {
+  for (const act of ['copyShare', 'backup']) {
     await page.locator(`#out [data-act="${act}"]`).click();
     const dialog = page.locator('dialog[open]').last();
     const link = await dialog.locator('textarea').inputValue();
-    assert.match(link, act === 'share' ? /#f=/ : /#b=/);
+    assert.match(link, act === 'copyShare' ? /#f=/ : /#b=/);
     links.push(link.slice(link.indexOf('#')));
     await page.keyboard.press('Escape');
   }
@@ -204,7 +221,7 @@ test('Learn stays outside share and backup files', async t => {
 test('clear all erases Learn and does not resurrect memory', async t => {
   const { page } = await fixture(t);
   const b = (await saved(page)).blocks[0];
-  await done(page, b.id).click(); await dayLock(page, b.date).click();
+  await doneAndLock(page, b);
   const before = await saved(page);
   const mainBefore = await page.evaluate(keys => keys.map(key => localStorage.getItem(key)), [KEY, EDIT, 'unrelated-learn-test']);
   await page.locator('.menu-btn').click();
@@ -221,7 +238,7 @@ test('clear all erases Learn and does not resurrect memory', async t => {
   assert.equal(await page.evaluate(() => localStorage.getItem('unrelated-learn-test')), 'keep');
   await page.goto(page.url().split('#')[0] + '#learn'); await ready(page);
   assert.equal(await page.getByText('כדי לתכנן את תקופת המבחנים צריך קודם מערכת.', { exact: true }).isVisible(), true);
-  assert.equal(await page.locator('#learnPlan [data-learn-action="done"]').count(), 0);
+  assert.equal(await page.locator('#learnPlan [data-learn-action="item"]').count(), 0);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), null);
   await page.reload(); await ready(page);
   assert.equal(await page.evaluate(key => localStorage.getItem(key), LEARN_KEY), null, 'old module memory cannot repopulate progress');

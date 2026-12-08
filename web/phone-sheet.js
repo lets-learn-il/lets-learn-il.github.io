@@ -1,8 +1,9 @@
-// Pure pieces shared by design A's build and improve phone sheets.
+// Pure pieces shared by design A's build, improve and learn phone sheets.
 export function sheetExpandHtml(kind, expanded = false) {
+  const k = kind === 'edit' || kind === 'learn' ? kind : 'panel';
   const label = expanded ? 'הקטנה' : 'הגדלה';
-  return `<button type="button" class="a-sheet-expand" data-act="expandSheet" data-sheet="${kind === 'edit' ? 'edit' : 'panel'}"
-    data-k="expand-${kind === 'edit' ? 'edit' : 'panel'}" aria-expanded="${expanded}" aria-label="${label}">
+  return `<button type="button" class="a-sheet-expand" data-act="expandSheet" data-sheet="${k}"
+    data-k="expand-${k}" aria-expanded="${expanded}" aria-label="${label}">
     <span class="a-sheet-handle" aria-hidden="true"></span><span>${label}</span></button>`;
 }
 

@@ -1549,3 +1549,20 @@ test('a kept friend link is read back only as readHash would accept it, and is d
   await done.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   assert.equal(await done.evaluate((k) => localStorage.getItem(k), KEPT), null, 'no link is kept after the pass');
 });
+
+for (const size of ['phone', 'desktop'])
+  test(`${size}: no panel tour fires during any step of #firstRun even with intro/plans/shell seen`, async (t) => {
+    const page = await visit(t, size, { 'afeka-sched-v1-tour': 'intro,plans,shell' }, '', true);
+    await page.locator('#firstRun .gate').waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForTimeout(400);
+    assert.equal(await popover(page).count(), 0, 'step 1: no tour during #firstRun');
+    await passFirstRun(page, { stopAfterStart: true });
+    for (let step = 2; step <= 6; step++) {
+      await page.waitForFunction(() => document.getElementById('firstRun').hidden || document.querySelector('[data-k="frNext"]'), null, { timeout: 30000 });
+      if (await page.locator('#firstRun').isHidden()) break;
+      await page.waitForTimeout(250);
+      assert.equal(await popover(page).count(), 0, `step ${step}: no tour during #firstRun`);
+      await page.locator('[data-k="frNext"]').click();
+    }
+    await page.locator('#firstRun').waitFor({ state: 'hidden', timeout: 30000 });
+  });

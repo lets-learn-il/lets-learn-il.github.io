@@ -4,7 +4,7 @@ import { parse } from 'node-html-parser';
 import { sheetExpandHtml, sheetScrollY } from '../web/phone-sheet.js';
 
 test('phone sheets have distinct native buttons with the Hebrew action and expansion state', () => {
-  for (const kind of ['panel', 'edit']) for (const expanded of [false, true]) {
+  for (const kind of ['panel', 'edit', 'learn']) for (const expanded of [false, true]) {
     const button = parse(sheetExpandHtml(kind, expanded)).querySelector('button');
     assert.equal(button.getAttribute('type'), 'button');
     assert.equal(button.getAttribute('data-k'), `expand-${kind}`);

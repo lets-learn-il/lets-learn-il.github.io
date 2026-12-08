@@ -6,7 +6,7 @@ import { progressInfo } from './map-layout.js';
 import { askRows } from './ui-dialog.js';
 import { readGradeSheet, parseGradeSheet, skippedRows, gradeChanges, applyGradeChanges, sheetConfirms } from './grade-import.js';
 import { approvedOn } from './settings.js';
-import { creditsGoal, courseCount, conflictsFor, approvedText, conflictLine } from './ui-text.js';
+import { creditsGoal, courseCount, conflictsFor, approvedText, conflictLine, panelTourBtn } from './ui-text.js';
 import {
   STATUS,
   FAILS,
@@ -320,7 +320,9 @@ export function renderMe() {
           ${entry ? '' : importBtn('') + gradeMsg}</section>`;
   // A first visit: the import first, the course list only after a choice (enterList).
   if (entry) {
-    el.innerHTML = `<div class="me-entry"><div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2><p class="me-step"><b>צעד ראשון:</b> סמנו מה
+    el.innerHTML = `<div class="me-entry"><div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
+      panelTourBtn('panel-me', 'המצב שלי')
+    }<p class="me-step"><b>צעד ראשון:</b> סמנו מה
       כבר עברתם. הכי מהיר: גליון הציונים מהפורטל.</p></div>
       <div class="me-entry-cards">${profile}${prog}</div>
       <section class="me-card me-choice" aria-labelledby="meChoice"><h2 id="meChoice">איך מסמנים מה עברתם?</h2>
@@ -331,7 +333,8 @@ export function renderMe() {
     return;
   }
   el.innerHTML = `<div class="me-head a-help-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
-    toolHelp('meHelp', 'המצב שלי', 'עדכנו מה עברתם או נכשלתם בו. מערכת השעות מתעדכנת לבד.')}</div>
+    toolHelp('meHelp', 'המצב שלי', 'עדכנו מה עברתם או נכשלתם בו. מערכת השעות מתעדכנת לבד.')}${
+    panelTourBtn('panel-me', 'המצב שלי')}</div>
     <div class="me-grid">
       <div class="me-side">
         ${profile}

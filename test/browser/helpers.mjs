@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import * as playwright from 'playwright';
 import { zipSync, strToU8 } from '../../web/vendor/fflate/fflate.js';
+import { ALL_TOUR_PARTS } from '../../web/tour.js';
 
 export const SITE = process.env.SITE_URL;
 // BROWSER=chromium or firefox; WebKit, the engine of iPhone Safari, when not set.
@@ -66,7 +67,7 @@ export function gradeSheetPdf(lines) {
 // A new browser context (empty storage) at this size; `seed` is written into localStorage once, before the site's first script. print() is counted, not shown.
 // `size` is 'phone' or 'desktop', or a { width, height } of its own. `scheme` is the device's colour scheme (the site follows it). The outside-request and script-error checks run when the test ends.
 // The first-visit tour is marked seen, so it never stands between a test and the page; `withTour` leaves it unseen (tour.spec.mjs, and the axe run with its popover open).
-export const TOUR_SEEN = { 'afeka-sched-v1-tour': 'intro,plans,shell' }; // shell: the "what's new" tour
+export const TOUR_SEEN = { 'afeka-sched-v1-tour': ALL_TOUR_PARTS.join(',') };
 // The first-entry mode choice is answered ('build'), so the fresh-visit specs go from the terms straight to the track question; `withModeChoice` leaves it open (edit-shell.spec.mjs).
 export const MODE_BUILD = { 'afeka-sched-v1-mode': 'build' };
 export async function visit(browser, t, size, seed = null, hash = '', scheme = 'light', withTour = false, withModeChoice = false) {
@@ -139,14 +140,20 @@ export async function openStep(page, view) {
 export async function openFriends(page) {
   await page.goto(SITE + '#friends');
 }
-// "סיכום ליועץ" and "רשימה להרשמה": the take-out tool (#out) holds both, opened by its address.
+// "סיכום ליועץ" and "רשימה להרשמה": the take-out tool (#out) holds both, folded by default.
 export async function openAdvisor(page) {
   await page.evaluate(() => (location.hash = '#out'));
-  await page.locator('#out .advisor-sum').waitFor();
+  const fold = page.locator('#out details[data-key="out-adv"]');
+  await fold.waitFor({ state: 'visible' });
+  if (!(await fold.evaluate((e) => e.open))) await page.locator('#out details[data-key="out-adv"] > summary').click();
+  await page.locator('#out .advisor-sum').waitFor({ state: 'visible' });
 }
 export async function openRegistration(page) {
   await page.evaluate(() => (location.hash = '#out'));
-  await page.locator('#out [data-act="copyReg"]').waitFor();
+  const fold = page.locator('#out details[data-key="out-reg"]');
+  await fold.waitFor({ state: 'visible' });
+  if (!(await fold.evaluate((e) => e.open))) await page.locator('#out details[data-key="out-reg"] > summary').click();
+  await page.locator('#out [data-act="copyReg"]').waitFor({ state: 'visible' });
 }
 // The progress map: in the ☰ menu (the map opens over the menu).
 export async function openMap(page) {

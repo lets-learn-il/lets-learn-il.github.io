@@ -20,10 +20,10 @@ import { renderMe } from './ui-me.js';
 import { onCourseQueryInput, onCourseQueryKey } from './ui-course-filter.js';
 import { renderFirstRun } from './ui-first-run.js';
 import { renderPrefs } from './ui-drawer.js';
-import { addFriend, ACT, CHG, onHelpKey, onCourseFoldKey } from './ui-actions.js';
-import { tourCheck, tourOnce, introPending, shellPending, onTourEnd } from './tour.js';
+import { addFriend, ACT, CHG, onHelpKey, onCourseFoldKey, liveTourCtx } from './ui-actions.js';
+import { tourCheck, tourOnce, tourSeen, introPending, shellPending, onTourEnd, currentTourPart, screenTourRan, resetScreenTour } from './tour.js';
 import { shellInit, applyShell, openTool, closeTool, routeFocus, routeScroll, navReason, viewOf, boardClear, toggleEditSheet,
-  expandPhoneSheet } from './ui-shell.js';
+  toggleLearnSheet, expandPhoneSheet } from './ui-shell.js';
 
 // Read at module load, before init() (awaiting the data) strips a friend or backup hash: a visit with a link is not a first visit.
 // Someone who already made the entry choice ("מאיפה מתחילים") is not on a first visit, even if they never left step 1: they open on the week
@@ -80,6 +80,7 @@ const closeOverlays = () => {
 // Back/forward and the nav links switch views without a new search (a search would reset the shown alternative).
 // A friend or backup link pasted into the open tab is applied like at load, then lands on the builder.
 function onHash() {
+  resetScreenTour();
   document.activeElement?.blur(); // commit a typed grade or Amirnet value (fires change) before #me is emptied
   const reason = navReason(); // why the address changed (the shell's own open and close)
   if (viewOf(location.hash) === 'learn') {
@@ -93,7 +94,9 @@ function onHash() {
     if (app.data) renderTop();
     if (search) scheduleRun();
     renderLearn();
+    applyShell();
     settle(reason);
+    maybePanelTour();
     return;
   }
   if (!app.cls) {
@@ -112,6 +115,7 @@ function onHash() {
     renderEdit();
     applyShell();
     settle(reason);
+    maybePanelTour();
     return;
   }
   stopSearch(); // any way off the edit page (a pasted friend or backup link too) stops its search
@@ -128,6 +132,7 @@ function onHash() {
     closeOverlays();
     renderAll(search);
     settle(reason);
+    maybePanelTour();
     return;
   }
   if (viewOf(location.hash) !== document.body.dataset.view) {
@@ -138,6 +143,7 @@ function onHash() {
   // the results came while another step was open: arriving at step 4 is the first time it shows one
   whatsNew();
   if (hasAlternatives() && !$('layout').hidden) ui.onResult();
+  maybePanelTour();
 }
 
 function renderAll(runSearch = true) {
@@ -151,6 +157,7 @@ function renderAll(runSearch = true) {
     renderTop();
     if (search) scheduleRun();
     renderLearn();
+    applyShell();
     return;
   }
   if (isEditHash(location.hash)) {
@@ -189,6 +196,27 @@ document.addEventListener('close', () => setTimeout(() => askToursAgain()), true
 // the plans part was refused (a dialog, the intro running) and nothing else will ask again: do it when the obstacle goes
 const askToursAgain = () => whatsNew() || (hasAlternatives() && !$('layout').hidden && ui.onResult());
 onTourEnd(askToursAgain);
+// Per-panel auto-tours (S5): only on explicit navigation, never during first-run/gate/overlays, never chained after intro/plans/shell.
+const panelStillOk = () => {
+  const ctx = liveTourCtx();
+  return (
+    !screenTourRan() &&
+    !ctx.firstRunOn &&
+    !ctx.gated &&
+    !app.loadFailed &&
+    !introPending() &&
+    !shellPending() &&
+    !document.querySelector('dialog[open]') &&
+    !$('pop')?.matches(':popover-open')
+  );
+};
+function maybePanelTour() {
+  if (!panelStillOk()) return false;
+  const part = currentTourPart(liveTourCtx());
+  if (!part?.startsWith('panel-') || tourSeen(part)) return false;
+  return tourOnce(part, shownTitle, () => panelStillOk() && currentTourPart(liveTourCtx()) === part);
+}
+addEventListener('a-panel-tour', () => maybePanelTour());
 
 // ---------- wiring (static shell from index.html) ----------
 document.addEventListener('keydown', onCourseQueryKey, true);
@@ -326,6 +354,7 @@ ACT.tool = (el) => openTool(el.dataset.tool, el); // design A's dock (ui-shell.j
 ACT.closeTool = () => closeTool();
 ACT.learnExport = () => learnExport();
 ACT.editSheet = () => toggleEditSheet(); // the phone's sheet over the improve week
+ACT.learnSheet = () => toggleLearnSheet(); // the phone's sheet over the Learn board
 ACT.expandSheet = (el) => expandPhoneSheet(el);
 // a card of A's alternatives column (ui-view.js renderAltColumn). WebKit does not focus a clicked button: take focus so keepFocus finds the twin card
 ACT.altPick = (el) => {

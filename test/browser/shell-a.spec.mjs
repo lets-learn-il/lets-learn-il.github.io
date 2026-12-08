@@ -31,7 +31,7 @@ for (const size of ['phone', { width: 1920, height: 900 }])
   test(`${typeof size === 'string' ? size : size.width}: tools use one surface, one key and at most one primary`, async (t) => {
     const page = await visit(t, size, DONE);
     await weekReady(page);
-    const primary = { me: 0, courses: 0, wishes: 0, friends: 1, out: 1 };
+    const primary = { me: 0, courses: 0, wishes: 0, friends: 1, out: 0 };
     for (const [tool, id] of Object.entries(TOOL_PAGE)) {
       await dock(page, tool).click();
       await page.locator(`#panel #${id}`).waitFor({ state: 'visible' });
@@ -55,15 +55,158 @@ for (const size of ['phone', { width: 1920, height: 900 }])
         assert.equal(await page.locator('#me [data-act="eraseAll"]').count(), 0);
         assert.equal(await page.locator('#me a[href="legal.html#privacy"]').isVisible(), true, 'privacy notice remains visible');
       } else if (tool === 'courses') assert.match(await key.textContent(), /^\d+ קורסים · [\d.]+ נ״ז בתכנון$/);
-      else assert.equal(await key.textContent(), { wishes: 'מה חשוב לך?', friends: 'הוספת חבר', out: 'רשימה להרשמה' }[tool]);
+      else assert.equal(await key.textContent(), { wishes: 'מה חשוב לך?', friends: 'הוספת חבר', out: 'שיתוף וגיבוי' }[tool]);
       if (tool === 'wishes') assert.equal(await page.locator('#prefs [data-act="backup"]').count(), 0);
       if (tool === 'out') {
-        assert.equal(await page.locator('#out [data-k="outBackup"]').isVisible(), true);
+        const backup = page.locator('#out [data-k="outBackup"]');
+        assert.equal(await backup.isVisible(), true);
+        const fit = await backup.evaluate((e) => {
+          const r = e.getBoundingClientRect(), p = document.getElementById('aPb').getBoundingClientRect();
+          return r.top >= p.top && r.bottom <= Math.min(innerHeight, p.bottom);
+        });
+        assert.equal(fit, true, 'outBackup is visible without scrolling');
+        await page.locator('#out details[data-key="out-reg"] > summary').click();
+        assert.equal(await page.locator('#out .btn.primary').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length), 1);
         assert.equal(await page.locator('#out [data-act="copyReg"]').getAttribute('class'), 'btn primary');
         assert.equal(await page.locator('#out [data-act="ics"]').getAttribute('class'), 'btn');
       }
     }
   });
+
+for (const size of ['phone', { width: 1920, height: 900 }])
+  test(`${typeof size === 'string' ? size : size.width}: out folds default closed, keep state/focus across redraws & alt switches, and keep share/backup above the fold`, async (t) => {
+    const page = await visit(t, size, DONE, '#out');
+    await weekReady(page);
+    await page.locator('#panel #out').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true');
+    const regFold = page.locator('#out details[data-key="out-reg"]');
+    const advFold = page.locator('#out details[data-key="out-adv"]');
+    const regSum = page.locator('#out details[data-key="out-reg"] > summary');
+    const advSum = page.locator('#out details[data-key="out-adv"] > summary');
+    assert.equal(await regFold.evaluate((e) => e.open), false);
+    assert.equal(await advFold.evaluate((e) => e.open), false);
+    assert.equal(await regSum.textContent(), 'רשימה להרשמה');
+    assert.equal(await advSum.textContent(), 'סיכום ליועץ');
+    assert.equal(await page.locator('#out [data-act="copyReg"]').isVisible(), false);
+    assert.equal(await page.locator('#out .advisor-sum').isVisible(), false);
+    const aboveFold = await page.evaluate(() => {
+      const pb = document.getElementById('aPb').getBoundingClientRect();
+      const lim = Math.min(innerHeight, pb.bottom);
+      return [document.getElementById('outShareSec'), document.querySelector('#out [data-k="outBackup"]')].every((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top >= pb.top && r.bottom <= lim;
+      });
+    });
+    assert.equal(aboveFold, true, 'share heading and backup button fit without scrolling');
+    const settled = (key, open) =>
+      page.evaluate(async ([k, o]) => {
+        const { openDetails } = await import('./ui-common.js'), end = Date.now() + 5000;
+        while (openDetails.has(k) !== o) {
+          if (Date.now() > end) throw new Error(`the kept fold state for ${k} never became ${o}`);
+          await new Promise((r) => setTimeout(r, 20));
+        }
+      }, [key, open]);
+    for (const [key, fold, sum, press] of [['out-reg', regFold, regSum, 'Enter'], ['out-adv', advFold, advSum, 'Space']]) {
+      await sum.focus();
+      await page.keyboard.press(press);
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} opens on ${press}`);
+      await settled(key, true);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus on open`);
+      await page.evaluate(async () => (await import('./app.js')).refresh());
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} stays open after refresh`);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus after refresh`);
+      await page.evaluate(async () => (await import('./ui-view.js')).go(1));
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} stays open after switching alternative`);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus after switching alternative`);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+test('board .a-share uses navigator.share, desktop WhatsApp without copy, and popup-blocked copy fallback; copyMine/outShare stay copy-only', async (t) => {
+  const page = await visit(t, 'desktop', DONE);
+  await weekReady(page);
+  const shareBtn = page.locator('.a-share');
+  assert.equal((await shareBtn.textContent()).trim(), 'שתף');
+  // 1. Native share sheet when navigator.share exists.
+  await page.evaluate(() => {
+    window.__shares = [];
+    window.__copies = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => { window.__shares.push(data); },
+      configurable: true,
+      writable: true
+    });
+    navigator.clipboard.writeText = async (text) => { window.__copies.push(text); };
+  });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__shares.length === 1);
+  const shared = await page.evaluate(async () => {
+    const d = window.__shares[0];
+    const { app } = await import('./app.js'), { readHash } = await import('./share.js');
+    return { ...d, hash: new URL(d.url).hash, parsed: await readHash(new URL(d.url).hash, app.state), copies: window.__copies.length };
+  });
+  assert.equal(shared.title, 'המערכת שלי');
+  assert.ok(shared.text.length > 0);
+  assert.ok(shared.hash.startsWith('#f='));
+  assert.equal(shared.parsed.type, 'friend');
+  assert.equal(shared.copies, 0);
+  // 2. Desktop WhatsApp when navigator.share is absent: no 'noopener' feature, clears win.opener, no copy.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true, writable: true });
+    window.__opened = null;
+    window.open = (...args) => {
+      const [u, target, f] = args;
+      window.__opened = { u, target, f, argc: args.length, win: { opener: {} } };
+      return window.__opened.win;
+    };
+  });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__opened !== null);
+  const wa = await page.evaluate(() => ({
+    u: window.__opened.u,
+    t: window.__opened.target,
+    f: window.__opened.f,
+    argc: window.__opened.argc,
+    opener: window.__opened.win.opener,
+    copies: window.__copies.length,
+    dialogs: document.querySelectorAll('dialog[open] textarea').length
+  }));
+  assert.ok(wa.u.startsWith('https://wa.me/?text='), wa.u);
+  assert.equal(wa.t, '_blank');
+  assert.equal(wa.f, undefined);
+  assert.equal(wa.argc, 2);
+  assert.equal(wa.opener, null);
+  assert.equal(wa.copies, 0);
+  assert.equal(wa.dialogs, 0);
+  // 3. Popup blocked (window.open returns null): falls back to copy().
+  await page.evaluate(() => { window.open = () => null; });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__copies.length === 1);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[0])).hash.startsWith('#f='));
+  // 4. Explicit copy buttons (#friends copyMine and #out outShare) stay copy-only even when navigator.share exists.
+  await page.evaluate(() => {
+    window.__shares = [];
+    window.__copies = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => { window.__shares.push(data); },
+      configurable: true,
+      writable: true
+    });
+  });
+  await dock(page, 'friends').click();
+  await page.locator('#panel #friends').waitFor({ state: 'visible' });
+  await page.locator('#friends details[data-key="friends-mine"] > summary').click();
+  await page.locator('#friends [data-k="copyMine"]').click();
+  await page.waitForFunction(() => window.__copies.length === 1);
+  assert.equal(await page.evaluate(() => window.__shares.length), 0);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[0])).hash.startsWith('#f='));
+  await dock(page, 'out').click();
+  await page.locator('#panel #out').waitFor({ state: 'visible' });
+  await page.locator('#out [data-k="outShare"]').click();
+  await page.waitForFunction(() => window.__copies.length === 2);
+  assert.equal(await page.evaluate(() => window.__shares.length), 0);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[1])).hash.startsWith('#f='));
+});
 
 test('delete-all remains in the menu with its confirmation; cancelling preserves the record and returns focus', async (t) => {
   // the plain board: on a phone an open tool's scrim covers the top bar (a tap there closes the tool first)
@@ -186,20 +329,26 @@ for (const width of [320, 1280])
     await page.waitForFunction(() => document.activeElement?.classList.contains('menu-btn'));
   });
 
-// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, ten closed questions, the support address in the last, back to its row
+// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, thirteen closed questions, the support address in the last, back to its row
 for (const width of [320, 1280])
-  test(`${width}: the menu's questions page: ten closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
+  test(`${width}: the menu's questions page: thirteen closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
     const page = await visit(t, { width, height: 900 }, DONE);
     await weekReady(page);
     await page.locator('.menu-btn').click();
     await page.locator('#drawer [data-k="menu-faq"]').click();
     assert.equal(await page.locator('#drawerTitle').textContent(), 'שאלות נפוצות');
     const qs = page.locator('#drawer .faq details');
-    assert.equal(await qs.count(), 10);
+    assert.equal(await qs.count(), 13);
     assert.deepEqual(await qs.evaluateAll((ds) => ds.filter((d) => d.open).length), 0);
     for (const sum of await page.locator('#drawer .faq summary').all()) assert.ok((await sum.boundingBox()).height >= 44);
     await page.locator('#drawer .faq summary').first().click();
     assert.ok((await qs.first().locator('p').innerText()).includes('אין חשבון'));
+    const learnFaq = qs.filter({ has: page.locator('summary', { hasText: 'איך מתכננים את תקופת המבחנים?' }) });
+    await learnFaq.locator('summary').click();
+    const learnText = await learnFaq.locator('p').innerText();
+    assert.ok(learnText.includes('להזיז שעות לימוד'));
+    assert.ok(learnText.includes('לוח הלימוד מתעדכן מיד'));
+    assert.doesNotMatch(learnText, /בלוק/);
     const mail = page.locator('#drawer .faq details').last().locator('a[href^="mailto:"]');
     assert.equal(await mail.getAttribute('href'), `mailto:${await page.evaluate(async () => (await import('./app.js')).app.settings.supportEmail)}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');

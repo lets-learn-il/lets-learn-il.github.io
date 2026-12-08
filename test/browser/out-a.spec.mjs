@@ -16,8 +16,19 @@ after(async () => {
 });
 
 const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
-const outReady = (page) => page.locator('#out .advisor-sum').waitFor({ timeout: 30000 });
-const pdfReady = (page) => page.locator('#out [data-act="advisorPdf"]:not([aria-disabled])').waitFor({ timeout: 30000 });
+const openFold = async (page, key) => {
+  const fold = page.locator(`#out details[data-key="${key}"]`);
+  await fold.waitFor({ state: 'visible', timeout: 30000 });
+  if (!(await fold.evaluate((e) => e.open))) await fold.locator('> summary').click();
+};
+const outReady = async (page) => {
+  await page.locator('#out:not([hidden]) .advisor-sum').waitFor({ state: 'attached', timeout: 30000 });
+  await openFold(page, 'out-reg');
+  await openFold(page, 'out-adv');
+  await page.locator('#out .advisor-sum').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('#out [data-act="copyReg"]').waitFor({ state: 'visible', timeout: 30000 });
+};
+const pdfReady = (page) => page.locator('#out:not([hidden]) [data-act="advisorPdf"]:not([aria-disabled])').waitFor({ state: 'attached', timeout: 30000 });
 const held = (page) => page.evaluate(async () => Boolean((await import('./ui-advisor-pdf.js')).advisorPdfFile()));
 const label = (page) => page.locator('#altLabel').textContent();
 const dialogText = async (page) => {
@@ -81,13 +92,13 @@ test('out tool shows the registration list, backup groups, ics, advisor summary,
   await outReady(page);
   assert.equal(await page.locator('#drawer[open]').count(), 0, 'a tool, not a drawer');
   assert.ok((await page.locator('#out .reglist li').count()) > 0, 'the registration list');
-  const reg = await page.locator('#out section[aria-labelledby="outReg"]').innerText();
+  const reg = await page.locator('#out details[data-key="out-reg"]').innerText();
   assert.match(reg, /קבוצה|הרצאה|תרגול|מעבדה/, 'with its groups');
-  for (const act of ['copyReg', 'ics', 'advisor', 'advisorCopy', 'share', 'shareOut', 'backup'])
+  for (const act of ['copyReg', 'ics', 'advisor', 'advisorCopy', 'copyShare', 'shareOut', 'backup'])
     assert.equal(await page.locator(`#out [data-act="${act}"]`).count(), 1, `${act} is in the tool`);
   assert.ok((await page.locator('#out .advisor-sum').innerText()).trim().length > 100, 'the advisor summary is on screen');
   assert.equal(await page.locator('#out [data-act="ics"]').isEnabled(), true, 'the calendar file is on offer');
-  for (const h of ['רשימה להרשמה', 'סיכום ליועץ', 'שיתוף וגיבוי']) assert.equal(await page.locator('#out h2', { hasText: h }).count(), 1, h);
+  for (const h of ['רשימה להרשמה', 'סיכום ליועץ', 'שיתוף וגיבוי']) assert.equal(await page.locator('#out > details > summary, #out > section > h3', { hasText: h }).count(), 1, h);
   assert.equal(await page.locator('#out .a-out').count(), 0, 'the Task 2 placeholder is gone');
   const link = await page.evaluate(() => document.getElementById('panel').getAttribute('aria-labelledby'));
   assert.equal(link, 'outTitle');
@@ -99,7 +110,7 @@ test('copy failure shows the text dialog, for the list, the share link and the b
   await page.locator('#out [data-act="copyReg"]').click();
   assert.match(await dialogText(page), /\d{5} .+: \d+/, 'the registration list as text');
   await closeDialog(page);
-  await page.locator('#out [data-act="share"]').click();
+  await page.locator('#out [data-act="copyShare"]').click();
   assert.match(await dialogText(page), /#f=/, 'the link for friends');
   await closeDialog(page);
   await page.locator('#out [data-act="backup"]').click();
@@ -110,13 +121,13 @@ test('copy failure shows the text dialog, for the list, the share link and the b
 test('an open out panel follows a new alternative and a new semester tab; a year plan still exports both semesters', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#out');
   await outReady(page);
-  const sumOf = () => page.locator('#out section[aria-labelledby="outReg"]').innerText();
+  const sumOf = () => page.locator('#out details[data-key="out-reg"]').innerText();
   const one = await sumOf();
   const advisorOne = await page.locator('#out .advisor-sum').textContent();
   const was = await label(page);
   await page.keyboard.press('ArrowLeft'); // the next alternative
   await page.waitForFunction((l) => document.getElementById('altLabel').textContent !== l, was);
-  await page.waitForFunction((r) => document.querySelector('#out section[aria-labelledby="outReg"]')?.innerText !== r, one);
+  await page.waitForFunction((r) => document.querySelector('#out details[data-key="out-reg"]')?.innerText !== r, one);
   const two = await sumOf();
   assert.notEqual(two, one, 'the list follows the shown alternative');
   await page.waitForFunction((a) => document.querySelector('#out .advisor-sum').textContent !== a, advisorOne);
@@ -163,7 +174,7 @@ test('merely opening #out by hash, dock tap or Back renders it and starts the ad
   await byDock.locator('#panel #courses').waitFor({ state: 'visible' });
   assert.equal(await held(byDock), false, 'leaving the tool drops the file');
   await byDock.goBack(); // Back: to #out
-  await byDock.locator('#out .advisor-sum').waitFor();
+  await byDock.locator('#out:not([hidden]) .advisor-sum').waitFor({ state: 'attached' });
   await pdfReady(byDock);
   assert.equal(await held(byDock), true, 'by Back');
 });
