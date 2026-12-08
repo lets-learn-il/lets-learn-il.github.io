@@ -168,6 +168,10 @@ export const TOUR_PANEL_LEARN = [
     sel: '.learn-board:not([inert]) > .learn-board-empty', // not under the phone's sheet
     text: 'כאן ייבנה לוח הלימוד, לבד, ברגע שהמועדים יתפרסמו. לא צריך לעשות כלום.'
   },
+  {
+    sel: '.learn-board [data-learn-guide="restart"]',
+    text: '״לשנות תשובות״ מחזיר לשאלות: מועד לכל מבחן, כמה אתם שולטים בחומר וכמה זמן יש לכם.'
+  },
   { sel: '[data-act="learnExport"]', text: 'מייצאים ליומן נפרד. אחרי שינוי, מוחקים את הייבוא הקודם ומייבאים מחדש.' },
   {
     sel: '.dock [data-tool="moodle"]',

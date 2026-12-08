@@ -419,6 +419,8 @@ export const ui = {
   learnTool: 'exams', // A: active Learn dock tab ('exams' | 'learnSettings' | 'moodle')
   learnSheet: true, // A: whether the Learn phone sheet is open
   learnFoldOpen: new Set(), // A: open per-course readiness folds in Learn
-  learnDayExpanded: new Set() // A: expanded day cells in Learn board
+  learnDayExpanded: new Set(), // A: expanded day cells in Learn board
+  learnGuide: null, // the guided Learn flow's screen: null (the board) | 'intro' | 1 | 2 | 3
+  learnReady: false // the board was just built by the guided flow: its head says so
 }; // onShown: set by the progress map, called after every renderView (a switched alternative or a search result)
 // onResult: set by ui-plan.js, called when step 4 shows at least one alternative (the plans part of the tour)

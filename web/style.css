@@ -3733,3 +3733,132 @@ body.gated .tour-btn { display:none; }
   :root:root .learn-start input[type=date] { min-width:0; max-width:60%; }
   :root:root .learn-sug-diff { white-space:normal; }
 }
+
+/* ---------- Learn: the guided flow (owner review, round 3): a white page, one question at a time, then the board ---------- */
+:root:root #learn:has(.learn-flow) { max-width:none; padding:0; background:var(--surface); min-height:calc(100dvh - var(--a-head, 56px)); }
+:root:root .learn-flow { background:var(--surface); color:var(--text); }
+:root:root .learn-flow-in {
+  display:flex; flex-direction:column; gap:var(--sp-3);
+  max-width:560px; margin-inline:auto; padding:var(--sp-5) var(--sp-5) var(--sp-6);
+}
+:root:root .learn-flow h2 { margin:0; font-size:24px; line-height:1.3; font-weight:700; }
+:root:root .learn-flow h2:focus { outline:none; }
+:root:root .learn-flow h2:focus-visible { outline:2px solid var(--primary); outline-offset:4px; border-radius:4px; }
+:root:root .learn-flow p { margin:0; }
+:root:root .learn-flow .learn-flow-lead { font-size:16px; line-height:1.6; color:var(--text-2); }
+:root:root .learn-flow-icon {
+  display:grid; place-items:center; width:64px; height:64px; border-radius:18px; background:var(--primary-soft); color:var(--primary);
+}
+:root:root .learn-flow-icon svg { width:32px; height:32px; }
+:root:root .learn-flow h3.learn-flow-cap { margin:var(--sp-2) 0 0; font-size:var(--fs-sm); font-weight:600; color:var(--text-3); }
+:root:root .learn-flow-steps { list-style:none; margin:0; padding:0; }
+:root:root .learn-flow-steps li { display:flex; gap:14px; align-items:flex-start; padding:var(--sp-3) 0; border-bottom:1px solid var(--border); }
+:root:root .learn-flow-steps li:last-child { border-bottom:0; }
+:root:root .learn-flow-steps b, :root:root .learn-flow-name b { display:block; font-size:16px; font-weight:600; }
+:root:root .learn-flow-steps small, :root:root .learn-flow-name small { display:block; margin-top:2px; font-size:14px; line-height:1.5; color:var(--text-2); }
+:root:root .learn-flow-num {
+  flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
+  background:var(--primary); color:var(--on-primary); font-size:14px; font-weight:600;
+}
+:root:root .learn-flow-steps .is-end .learn-flow-num { background:var(--primary-soft); color:var(--primary); }
+:root:root .learn-flow-num svg { width:16px; height:16px; }
+:root:root .learn-flow .learn-flow-found {
+  padding:var(--sp-3) 14px; border-radius:var(--radius); background:var(--surface-2); font-size:14px; line-height:1.5; color:var(--text-2);
+}
+:root:root .learn-flow-found b { color:var(--text); }
+:root:root .learn-flow-foot { margin-top:var(--sp-3); }
+:root:root .learn-flow-next { width:100%; min-height:52px; font-size:17px; font-weight:600; }
+
+/* the step head: back, "step n of 3" and a three-part bar */
+:root:root .learn-flow-top { display:flex; align-items:center; gap:var(--sp-3); margin:calc(-1 * var(--sp-3)) 0 var(--sp-1); }
+:root:root .learn-flow-back { flex:none; min-width:44px; min-height:44px; }
+:root:root .learn-flow-progress { flex:1; display:flex; flex-direction:column; gap:6px; font-size:var(--fs-sm); font-weight:500; color:var(--text-3); }
+:root:root .learn-flow-bars { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px; }
+:root:root .learn-flow-bars i { height:4px; border-radius:2px; background:var(--border); }
+:root:root .learn-flow-bars i.on { background:var(--primary); }
+:root:root .learn-flow-close { flex:none; min-height:44px; color:var(--primary); font-weight:600; }
+
+/* course cards */
+:root:root .learn-flow-cards { display:flex; flex-direction:column; gap:10px; }
+:root:root .learn-flow-card {
+  margin:0; min-width:0; padding:var(--sp-3); border:1px solid var(--border); border-radius:14px;
+  display:flex; flex-direction:column; gap:10px;
+}
+:root:root .learn-flow-card legend { float:left; width:100%; padding:0; display:flex; align-items:center; gap:var(--sp-2); font-size:16px; font-weight:600; }
+:root:root .learn-flow-card legend + * { clear:both; }
+:root:root .learn-flow-card .dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--cfg); }
+:root:root .learn-flow-opts, :root:root .learn-flow-seg { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--sp-2); }
+:root:root .learn-flow-opt { position:relative; display:block; cursor:pointer; }
+:root:root .learn-flow-opt input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+:root:root .learn-flow-opt > span {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:54px; padding:6px 4px;
+  border:1px solid var(--border-strong); border-radius:var(--radius); background:var(--surface); text-align:center;
+}
+:root:root .learn-flow-opt b { font-size:15px; font-weight:600; }
+:root:root .learn-flow-opt small { font-size:12px; font-weight:500; color:var(--text-2); font-variant-numeric:tabular-nums; }
+:root:root .learn-flow-opt input:checked + span { border:2px solid var(--primary); background:var(--primary-soft); }
+:root:root .learn-flow-opt input:checked + span small { color:var(--primary); }
+:root:root .learn-flow-opt input:focus-visible + span { outline:2px solid var(--primary); outline-offset:2px; }
+:root:root .learn-flow-opt.is-disabled { cursor:default; }
+:root:root .learn-flow-opt.is-disabled > span { opacity:.55; }
+:root:root .learn-flow .learn-flow-warn {
+  padding:6px 10px; border-radius:8px; background:var(--warning-soft); color:var(--warning); font-size:13px; line-height:1.45;
+}
+:root:root .learn-flow-row { display:flex; align-items:center; gap:var(--sp-2); min-height:44px; }
+:root:root .learn-flow-name { flex:1; min-width:0; }
+:root:root .learn-flow-row .learn-flow-name small { font-size:12px; color:var(--text-3); }
+:root:root .learn-flow-stepper { flex:none; display:flex; align-items:center; gap:6px; }
+:root:root .learn-flow-stepper .btn { min-width:44px; min-height:44px; padding:0; font-size:20px; line-height:1; }
+:root:root .learn-flow-stepper output { min-width:72px; text-align:center; font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+:root:root .learn-flow-seg .btn {
+  min-height:44px; border:1px solid var(--border-strong); border-radius:10px; background:var(--surface); font-size:15px; font-weight:500;
+}
+:root:root .learn-flow-seg .btn[aria-pressed="true"] {
+  border:2px solid var(--primary); background:var(--primary-soft); color:var(--primary); font-weight:600;
+}
+:root:root .learn-flow .learn-flow-total { font-size:15px; color:var(--text-2); }
+:root:root .learn-flow-total b { color:var(--text); }
+
+/* time */
+:root:root .learn-flow-field { display:flex; flex-direction:column; gap:6px; }
+:root:root .learn-flow-field b { font-size:15px; font-weight:600; }
+:root:root .learn-flow-field input {
+  min-height:48px; padding:0 14px; border:1px solid var(--border-input); border-radius:var(--radius); font:inherit; font-size:16px;
+}
+:root:root .learn-flow-caps { display:flex; flex-direction:column; }
+:root:root .learn-flow-cap-row { display:flex; align-items:center; gap:10px; min-height:44px; padding:10px 0; border-bottom:1px solid var(--border); }
+:root:root .learn-flow-cap-row:last-child { border-bottom:0; }
+:root:root .learn-flow-verdict {
+  display:flex; gap:10px; align-items:flex-start; padding:var(--sp-3) 14px; border-radius:var(--radius); font-size:15px; line-height:1.5;
+}
+:root:root .learn-flow-verdict.is-ok { background:var(--success-soft); }
+:root:root .learn-flow-verdict.is-ok svg { flex:none; width:20px; height:20px; margin-top:2px; color:var(--success); }
+:root:root .learn-flow-verdict.is-warn { flex-direction:column; background:var(--warning-soft); }
+:root:root .learn-flow-verdict ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:var(--sp-2); }
+:root:root .learn-flow-verdict li { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); }
+
+/* the board's head after the flow, and the one-tap "learnt" check in the list */
+:root:root .learn-ready { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-3); margin-bottom:var(--sp-3); }
+:root:root .learn-ready-text { flex:1 1 260px; min-width:0; }
+:root:root .learn-page .learn-ready h3 { display:flex; align-items:center; gap:var(--sp-2); margin:0 0 var(--sp-1); font-size:20px; }
+:root:root .learn-ready h3:focus { outline:none; }
+:root:root .learn-page .learn-ready p { margin:0; }
+:root:root .learn-ready-icon {
+  display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:var(--success-soft); color:var(--success);
+}
+:root:root .learn-ready-icon svg { width:16px; height:16px; }
+:root:root .learn-ready-restart { flex:none; min-height:44px; }
+:root:root .learn-item { display:flex; align-items:stretch; gap:var(--sp-2); }
+:root:root .learn-item .learn-block { flex:1; }
+:root:root .learn-check {
+  flex:none; display:grid; place-items:center; width:44px; min-height:44px; padding:0; border:2px solid var(--cfg); border-radius:10px;
+  background:var(--surface); color:transparent; cursor:pointer;
+}
+:root:root .learn-check svg { width:18px; height:18px; }
+:root:root .learn-check[aria-pressed="true"] { background:var(--cfg); color:var(--on-primary); }
+:root:root .learn-check:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+:root:root .learn-list .learn-block { justify-content:space-between; gap:var(--sp-2); }
+:root:root .learn-block-meta { flex:none; font-size:13px; font-weight:400; color:var(--text-2); }
+@media (min-width:1080px) {
+  :root:root #learn:has(.learn-flow) { grid-column:1 / -1; grid-row:1 / 3; width:100%; margin:0; }
+}

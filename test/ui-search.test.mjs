@@ -389,7 +389,7 @@ test('a search completed on #learn saves the year and redraws Learn without show
   assert.deepEqual(app.state.yearIds, ['A', 'Q0']);
   assert.deepEqual(JSON.parse(saved.get('afeka-sched-v1')).yearIds, ['A', 'Q0'], 'the year survives a reload');
   assert.deepEqual([...app.planIds], ['A', 'Q0']);
-  assert.match(document.getElementById('learn').innerHTML, /learn-exams/, 'Learn is redrawn');
+  assert.match(document.getElementById('learn').innerHTML, /learn-exams|learn-flow/, 'Learn is redrawn');
   assert.equal(document.getElementById('board')['aria-busy'], 'false');
   assert.equal(document.getElementById('alts').hidden, true);
   assert.equal(shownCount, 1, 'an open progress map still follows the result');

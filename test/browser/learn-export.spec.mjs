@@ -8,6 +8,7 @@ import { LEARN_KEY, selectLearnSource, emptyLearn, replanLearn } from '../../web
 import { decode, parseBackupFile } from '../../web/share.js';
 
 let browser;
+const GUIDED = 'afeka-sched-v1-learn-guided'; // the guided flow was done: these specs start on the board
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 const EDIT = 'afeka-sched-v1-edit', KEY = 'afeka-sched-v1', TODAY = '2027-01-23', CID = '30003';
@@ -44,7 +45,7 @@ async function fixture(t, { credits = 2 } = {}) {
   const initial = emptyLearn(source, TODAY);
   initial.serial = 87000; // Distinctive local block IDs make accidental payload embedding observable.
   const st = replanLearn(initial, source, TODAY).state;
-  const page = await visitIn(browser, t, 'desktop', { ...DONE, [KEY]: JSON.stringify(record), [EDIT]: JSON.stringify(edit), 'unrelated-learn-test': 'keep' }, '#learn');
+  const page = await visitIn(browser, t, 'desktop', { ...DONE, [KEY]: JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify([source.key]), 'unrelated-learn-test': 'keep' }, '#learn');
   await ready(page); await page.waitForLoadState('networkidle');
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00+02:00`));
   await page.context().route('**/data/afeka/2027-1/30-2026.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
