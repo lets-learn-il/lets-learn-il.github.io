@@ -31,8 +31,7 @@ import {
   outsideBoxes,
   outsideBox,
   $,
-  ui,
-  toolHelp
+  ui
 } from './ui-common.js';
 
 // ---------- status page (#me) ----------
@@ -116,8 +115,8 @@ const specForm = (saved) => {
   const aloneName = areas.find((s) => s.id === rule.alone[0])?.name,
     word = PICK_WORD[rule.pick] ?? `${rule.pick} תחומים`;
   const modes = [
-    ['none', 'עוד לא בחרתי'],
-    ...(rule.pick > 1 && aloneName ? [['alone', `${aloneName} בלבד`]] : []),
+    ['none', 'לא נבחרה'],
+    ...(rule.pick > 1 && aloneName ? [['alone', aloneName]] : []),
     ['pick', word]
   ].map(([v, t]) => [v, esc(t)]);
   return `${seg('p-spec', 'התמחות', modes, mode, 'data-chg="specMode"', true)}
@@ -287,37 +286,34 @@ export function renderMe() {
   const entry = entryScreen();
   const importBtn = (
     cls
-  ) => `<button type="button" class="btn${cls}" data-act="gradeImport" data-k="gradeImport">${icon('file')} ייבוא מגליון ציונים (PDF)</button>
+  ) => `<button type="button" class="btn${cls}" data-act="gradeImport" data-k="gradeImport">${icon('file')} ייבוא ציונים (PDF)</button>
     <input type="file" id="gradeFile" hidden accept="application/pdf" data-chg="gradeFile">`;
   const gradeMsg = `<p class="hint" id="gradeMsg" role="status">${esc(ui.gradeMsg)}</p>`;
-  const profile = `<section class="me-card profile" aria-labelledby="meProfile"><div class="a-help-head"><h2 id="meProfile">פרופיל</h2>${toolHelp(
-    'meProfileHelp', 'פרופיל', 'יש לכם כמה ציונים? בדקו מול המזכירות איזה מהם נחשב. הקיץ מתוכנן אחרי שנת הלימודים' +
-      (data.specializations?.length ? ' בוחרים התמחות בשנה ג׳. אפשר להשאיר ריק.' : ''))}</div>
+  // design A's panel (owner 2026-12-08): short labels, the hints in one line, no help button per section
+  const profile = `<section class="me-card profile" aria-labelledby="meProfile"><h2 id="meProfile">פרופיל</h2>
           ${identityPick(state.profile.year, true)}${unverified}
-          <label class="field">ציון אנגלית (אמירנט או פרק האנגלית בפסיכומטרי) <input type="number" inputmode="numeric" min="50" max="150" step="1" data-chg="amirnet" data-k="amirnet"
-            value="${esc(state.profile.amirnet ?? '')}" aria-describedby="amirnetHint"></label>
-          <p class="hint" id="amirnetHint"><bdi dir="ltr">50–150</bdi>. ריק אם לא ידוע.</p>
+          <div class="field eng-f"><label for="amirnetIn">ציון אנגלית</label><span class="eng-in"><input id="amirnetIn" type="number" inputmode="numeric" min="50" max="150" step="1"
+            data-chg="amirnet" data-k="amirnet" value="${esc(state.profile.amirnet ?? '')}" aria-describedby="amirnetHint">
+          <span class="hint" id="amirnetHint">אמירנט או פסיכומטרי, <bdi dir="ltr">50–150</bdi></span></span></div>
           ${turnPick(state.profile.turn)}
           ${data.specializations?.length ? `<div class="spec-sec">${specForm(state.profile.specs)}</div>` : ''}
-          <label class="check"><input type="checkbox" data-chg="summer" data-k="summer"${state.profile.summer ? ' checked' : ''}> אני מתכנן/ת סמסטר קיץ השנה</label>
+          <label class="check"><input type="checkbox" data-chg="summer" data-k="summer"${state.profile.summer ? ' checked' : ''}> כולל סמסטר קיץ</label>
           ${state.outsideDone.length
             ? `<p class="hint">סימנת שעשית מחוץ לתוכנית:</p>${state.outsideDone.map((n, i) => outsideBox(n, `me-${i}`)).join('')}`
             : ''}
           ${conflictsFor(app.settings, state.program, state.startYear)
             .map((t) => `<p class="hint warn-text">${esc(conflictLine(t))} בדקו מול המחלקה.</p>`)
             .join('')}</section>`;
-  const prog = `<section class="me-card" aria-labelledby="meProg">${pr.required
-    ? `<div class="a-help-head"><h2 id="meProg">התקדמות</h2>${toolHelp('meProgressHelp', 'התקדמות', 'יעד 70% (תקנון 11.4.4)')}</div>`
-    : '<h2 id="meProg">התקדמות</h2>'}
+  const prog = `<section class="me-card" aria-labelledby="meProg"><h2 id="meProg">התקדמות</h2>
           <div class="progress">${progressTop}
           ${pr.required // year א׳ has no target: no bar at a meaningless 100%
             ? `<div class="bar" role="progressbar" aria-label="התקדמות בתוכנית" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i
             style="width:${pct}%"></i><span class="target" aria-hidden="true"></span></div>`
             : ''}</div>
+          <div class="me-acts"><button type="button" class="btn" data-act="openMap" data-k="meMap" aria-haspopup="dialog">${icon('map')} מפת התקדמות</button>
+          ${entry ? '' : importBtn('')}</div>${entry ? '' : gradeMsg}
           ${checklist(data, state)}
-          <p class="hint" id="gradeAvg" aria-live="polite">${avgLine()}</p>
-          <button type="button" class="btn" data-act="openMap" data-k="meMap" aria-haspopup="dialog">${icon('map')} מפת התקדמות</button>
-          ${entry ? '' : importBtn('') + gradeMsg}</section>`;
+          <p class="hint" id="gradeAvg" aria-live="polite">${avgLine()}</p></section>`;
   // A first visit: the import first, the course list only after a choice (enterList).
   if (entry) {
     el.innerHTML = `<div class="me-entry"><div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
@@ -332,14 +328,13 @@ export function renderMe() {
         ${gradeMsg}</section></div>`;
     return;
   }
-  el.innerHTML = `<div class="me-head a-help-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
-    toolHelp('meHelp', 'המצב שלי', 'עדכנו מה עברתם או נכשלתם בו. מערכת השעות מתעדכנת לבד.')}${
+  el.innerHTML = `<div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
     panelTourBtn('panel-me', 'המצב שלי')}</div>
     <div class="me-grid">
       <div class="me-side">
         ${profile}
         ${prog}
-        <p class="hint">הכול נשמר רק בדפדפן הזה. <a href="legal.html#privacy" target="_blank" rel="noopener">פרטיות<span class="sr"> (נפתח בחלון חדש)</span></a></p>
+        <p class="hint">נשמר רק בדפדפן הזה. <a href="legal.html#privacy" target="_blank" rel="noopener">פרטיות<span class="sr"> (נפתח בחלון חדש)</span></a></p>
       </div>
       <section class="me-main" aria-labelledby="meCourses"><h2 id="meCourses" tabindex="-1">קורסים לפי שנה</h2>
         <div id="recordRegWarnings">${regWarnHtml()}</div>

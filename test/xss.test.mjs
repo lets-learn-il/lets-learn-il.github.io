@@ -546,7 +546,8 @@ test('the status page has the degree checklist, one row per requirement', () => 
 
 test('the English score field takes Amirnet or the psychometric English section (one 50-150 scale)', () => {
   const me = writes.filter((w) => w.scope === 'me').map((w) => w.html).join('');
-  assert.match(me, /ציון אנגלית \(אמירנט או פרק האנגלית בפסיכומטרי\) <input[^>]*data-chg="amirnet"/);
+  assert.match(me, /<label for="amirnetIn">ציון אנגלית<\/label><span class="eng-in"><input id="amirnetIn"[^>]*data-chg="amirnet"/);
+  assert.match(me, /<span class="hint" id="amirnetHint">אמירנט או פסיכומטרי, /);
 });
 
 test('the preferences page offers a campus-day cap', () => {

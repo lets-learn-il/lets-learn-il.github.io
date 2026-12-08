@@ -471,25 +471,23 @@ async function redraw(page) {
   await idle(page);
 }
 
-test('the courses tool: section help explains must / maybe / no, and keeps it open over a redraw', async (t) => {
+test('the courses tool: no section help, the search under the heading with its count inside the field', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#courses');
   await coursesReady(page);
-  const btn = page.getByRole('button', { name: 'הסבר: קורסים', exact: true }),
-    body = page.locator('#coursesHelp');
-  assert.equal(await btn.getAttribute('aria-expanded'), 'false');
-  assert.equal(await body.isVisible(), false);
-  await btn.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await btn.getAttribute('aria-expanded'), 'true');
-  assert.equal(flat(await body.innerText()), 'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.', 'the text, unchanged');
-  await redraw(page);
-  assert.equal(await btn.getAttribute('aria-expanded'), 'true', 'still open');
-  assert.equal(await body.isVisible(), true);
-  await btn.focus();
-  await page.keyboard.press('Space');
-  assert.equal(await body.isVisible(), false, 'and closed again by the keyboard');
+  assert.equal(await page.locator('#courses .a-help').count() - await page.locator('#side .a-help').count(), 0, 'no help button outside the list');
+  const order = await page.evaluate(() => {
+    const head = document.querySelector('#courses .me-head'), search = document.querySelector('#courses .a-course-search');
+    return !!(head.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.equal(order, true, 'the search comes after the heading');
+  const input = page.getByRole('searchbox', { name: 'חיפוש קורס: קוד, שם או מרצה', exact: true });
+  assert.equal(await input.getAttribute('placeholder'), 'חיפוש: קוד, שם או מרצה');
+  const inside = await page.evaluate(() => {
+    const f = document.getElementById('courseQuery').getBoundingClientRect(), c = document.getElementById('courseQueryStatus').getBoundingClientRect();
+    return c.top >= f.top && c.bottom <= f.bottom;
+  });
+  assert.equal(inside, true, 'the count sits inside the field');
 });
-
 test('a course card: the importance row, one status line, the warning tag alone, a short reason with "למה?"', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#courses');
   await coursesReady(page);
@@ -603,39 +601,37 @@ test('the line under the name does not start with a separator', async (t) => {
   assert.doesNotMatch(small, /^·/);
 });
 
-test('"מה חשוב לי": one label "לתכנן" over the scope, no "העדפות" and "תכנון" headings', async (t) => {
+test('"מה חשוב לי": one label "תקופה" beside the scope, the weights as one table under "עדיפויות"', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#prefs');
   await page.locator('#prefs input[name="scope"]').first().waitFor({ state: 'attached', timeout: 30000 });
   const heads = (await page.locator('#prefs h2, #prefs h3').allTextContents()).map(flat);
-  assert.deepEqual(heads.slice(0, 2), ['מה חשוב לי', 'מה חשוב לך?'], `the tool's heading, then the first section: ${heads}`);
+  assert.deepEqual(heads.slice(0, 2), ['מה חשוב לי', 'עדיפויות'], `the tool's heading, then the first section: ${heads}`);
   assert.ok(!heads.includes('העדפות') && !heads.includes('תכנון'), `headings: ${heads}`);
-  assert.equal(flat(await page.locator('#prefs legend', { hasText: 'לתכנן' }).first().innerText()), 'לתכנן');
+  assert.equal(flat(await page.locator('#prefs legend', { hasText: 'תקופה' }).first().innerText()), 'תקופה');
+  assert.equal(await page.locator('#prefs .prio-scale').innerText().then(flat), 'לא קצת חשוב מאוד', 'the scale is named once');
+  const row = page.getByRole('group', { name: 'חברים', exact: true });
+  assert.equal(await row.getByRole('radio').count(), 4);
+  await row.getByRole('radio', { name: 'מאוד', exact: true }).check();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('afeka-sched-v1')).weights.friends === 5);
   assert.equal(await page.locator('#prefs [aria-label="העדפות"]').count(), 1, 'the card keeps a name for assistive technology');
 });
 
-test('"המצב שלי": the grade scale stays beside the input, profile help keeps its state and focus over a redraw', async (t) => {
+test('"המצב שלי": the grade scale stays beside the input, and the profile carries no help button', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#me');
   const hint = page.locator('#amirnetHint');
   await hint.waitFor({ timeout: 30000 });
-  assert.equal(flat(await hint.innerText()), '50–150. ריק אם לא ידוע.');
+  assert.equal(flat(await hint.innerText()), 'אמירנט או פסיכומטרי, 50–150');
   const input = page.getByRole('spinbutton', { name: /ציון אנגלית/ });
-  assert.ok(!/עוד/.test((await input.evaluate((e) => e.labels[0].textContent)) ?? ''), 'the button is not in the label');
+  assert.ok(!/עוד|אמירנט/.test((await input.evaluate((e) => e.labels[0].textContent)) ?? ''), 'the label is short and holds no button');
   assert.equal(await input.getAttribute('aria-describedby'), 'amirnetHint');
-  const more = page.getByRole('button', { name: 'הסבר: פרופיל', exact: true });
-  assert.equal(await more.evaluate((b) => !!b.closest('label')), false, 'no control inside the label');
-  assert.equal(await more.getAttribute('aria-expanded'), 'false');
-  await more.focus();
-  await page.keyboard.press('Enter');
-  assert.equal(await more.getAttribute('aria-expanded'), 'true');
-  assert.match(await page.locator('#meProfileHelp').innerText(), /יש לכם כמה ציונים\? בדקו מול המזכירות איזה מהם נחשב\./);
-  await page.evaluate(async () => (await import('./app.js')).refresh()); // the record is drawn again through keepFocus
-  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), 'help-meProfileHelp', 'the focus is on the new button');
-  assert.equal(await page.locator('#meProfileHelp').isVisible(), true, 'still open');
-  await page.keyboard.press('Space');
-  assert.equal(await page.locator('#meProfileHelp').isVisible(), false, 'closed by the keyboard');
-  await page.evaluate(async () => (await import('./app.js')).refresh());
-  assert.equal(await page.locator('#meProfileHelp').isVisible(), false, 'and a closed one stays closed');
+  assert.equal(await page.getByRole('button', { name: 'הסבר: פרופיל', exact: true }).count(), 0);
+  const beside = await page.evaluate(() => {
+    const i = document.getElementById('amirnetIn').getBoundingClientRect(), h = document.getElementById('amirnetHint').getBoundingClientRect();
+    return Math.abs((i.top + i.bottom) / 2 - (h.top + h.bottom) / 2) < 12;
+  });
+  assert.equal(beside, true, 'the hint is on the input\'s line');
 });
+
 
 // improve mode: the seeded schedule of edit-a.spec.mjs
 const L = (course, name, type, group, day, start, end) => ({ course, name, type, group, day, start, end });
