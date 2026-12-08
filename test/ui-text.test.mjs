@@ -78,15 +78,15 @@ test('helpHtml: escapes ids, topics and explanation text as text, never executab
   assert.doesNotMatch(html, /<script>|<שם>/);
 });
 
-test('panelTourBtn: renders the "סיור" pill (a help mark hidden from screen readers) with escaped part, data-k, and aria-label', () => {
+test('panelTourBtn: renders ghost "סיור" button with escaped part, data-k, and aria-label', () => {
   const html = panelTourBtn('panel-me', 'המצב <שלי>');
   assert.match(html, /<button type="button" class="btn ghost a-tour-btn"/);
   assert.match(html, /data-act="panelTour" data-tour="panel-me" data-k="tour-panel-me"/);
-  assert.match(html, /aria-label="סיור: המצב &lt;שלי&gt;"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">.*<\/svg><span>סיור<\/span><\/button>$/);
+  assert.match(html, /aria-label="סיור: המצב &lt;שלי&gt;">סיור<\/button>/);
   assert.doesNotMatch(html, /\?|ⓘ/);
   const escaped = panelTourBtn('a"<&\'', '"נושא" & <x>');
   assert.match(escaped, /data-tour="a&quot;&lt;&amp;&#39;" data-k="tour-a&quot;&lt;&amp;&#39;"/);
-  assert.match(escaped, /aria-label="סיור: &quot;נושא&quot; &amp; &lt;x&gt;"><svg/);
+  assert.match(escaped, /aria-label="סיור: &quot;נושא&quot; &amp; &lt;x&gt;">סיור<\/button>/);
 });
 
 test('leftOutText: names and credits, one or many, and a long list is cut with its count', () => {

@@ -39,13 +39,10 @@ export function helpHtml(id, topic, text, open = false) {
     aria-controls="${esc(id)}" aria-label="הסבר: ${esc(topic)}"><span aria-hidden="true">ⓘ</span></button><p class="hint a-help-text" id="${esc(id)}"${open ? '' : ' hidden'}>${esc(text)}</p>`;
 }
 // Panel tour button: part is a TOUR_PANEL_* key and label is the panel's Hebrew name (both plain text, escaped).
-// the help mark (ui-grid.js ICON.help), inline: this module imports no icons
-const TOUR_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>' +
-  '<path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
 export function panelTourBtn(part, label) {
   return (
     `<button type="button" class="btn ghost a-tour-btn" data-act="panelTour" ` +
-    `data-tour="${esc(part)}" data-k="tour-${esc(part)}" aria-label="סיור: ${esc(label)}">${TOUR_ICON}<span>סיור</span></button>`
+    `data-tour="${esc(part)}" data-k="tour-${esc(part)}" aria-label="סיור: ${esc(label)}">סיור</button>`
   );
 }
 // Native row disclosure: name/id/key are text; body is trusted renderer markup.
