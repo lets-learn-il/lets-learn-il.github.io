@@ -217,7 +217,7 @@ for (const size of Object.keys(SIZES)) {
     await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(empty);
     await opened(empty);
-    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[0].text, TOUR_PANEL_LEARN[7].text]);
+    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[0].text, TOUR_PANEL_LEARN[8].text]);
     assert.match(await stored(empty), /panel-learn/);
 
     const data = realSemA();
@@ -232,7 +232,9 @@ for (const size of Object.keys(SIZES)) {
     const edit = registeredEdit(data);
     const page = await visit(
       t,
-      { ...DONE, ...TOUR_SEEN, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit) },
+      // the guided Learn flow was done already: this walks the board
+      { ...DONE, ...TOUR_SEEN, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit),
+        'afeka-sched-v1-learn-guided': JSON.stringify([JSON.stringify([2027, 'א', 30, 2026])]) },
       '#learn'
     );
     await page.locator('#learnExams').waitFor({ timeout: 30000 });
@@ -250,7 +252,8 @@ for (const size of Object.keys(SIZES)) {
       TOUR_PANEL_LEARN[1].text,
       TOUR_PANEL_LEARN[2].text,
       TOUR_PANEL_LEARN[5].text,
-      TOUR_PANEL_LEARN[6].text
+      TOUR_PANEL_LEARN[6].text,
+      TOUR_PANEL_LEARN[7].text
     ]);
     await page.locator('.dock [data-tool="moodle"]').click();
     await page.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
@@ -260,7 +263,8 @@ for (const size of Object.keys(SIZES)) {
       TOUR_PANEL_LEARN[2].text,
       TOUR_PANEL_LEARN[5].text,
       TOUR_PANEL_LEARN[6].text,
-      TOUR_PANEL_LEARN[7].text
+      TOUR_PANEL_LEARN[7].text,
+      TOUR_PANEL_LEARN[8].text
     ]);
   });
 

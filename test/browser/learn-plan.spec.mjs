@@ -8,6 +8,7 @@ import { planStudy } from '../../web/learn-engine.js';
 import { examWhen } from '../../web/ui-text.js';
 
 let browser;
+const GUIDED = 'afeka-sched-v1-learn-guided'; // the guided flow was done: these specs start on the board
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 const EDIT = 'afeka-sched-v1-edit', TODAY = '2027-01-23', IDS = ['30003', '30110'];
@@ -19,6 +20,7 @@ const course = (page, name) => page.locator('fieldset.learn-course').filter({
 });
 const item = (page, id) => page.locator(`#learnPlan button[data-learn-action="item"][data-learn-id="${id}"]`);
 const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
+const flowReady = page => page.locator('.learn-flow').waitFor({ timeout: 30000 });
 const enter = async page => { await page.locator('[data-k="tab-learn"]').click(); await ready(page); };
 const changed = async (page, predicate, arg) => assert.equal(predicate(await saved(page), arg), true);
 
@@ -32,7 +34,7 @@ async function waitForAsync(page, predicate, arg, { timeout = 30000 } = {}) {
 }
 
 // Only catalogue fields needed by a scenario change. The browser still loads both frozen semesters normally.
-async function fixture(t, { ids = IDS, today = TODAY, size = 'desktop', registered = true, modify = () => {}, patch = () => {} } = {}) {
+async function fixture(t, { ids = IDS, today = TODAY, size = 'desktop', registered = true, guided = true, modify = () => {}, patch = () => {} } = {}) {
   const data = real(1), next = real(2);
   ids.forEach((id, i) => data.courses[id].groups.forEach(g => {
     g.exams = [exam(1, i ? '2027-02-04' : '2027-01-29'), exam(2, i ? '2027-03-02' : '2027-02-15')];
@@ -50,15 +52,16 @@ async function fixture(t, { ids = IDS, today = TODAY, size = 'desktop', register
   const st = emptyLearn(source, today);
   patch(st, source);
   const planned = replanLearn(st, source, today);
-  const page = await visitIn(browser, t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT]: JSON.stringify(edit) }, '#learn');
-  await ready(page);
+  const page = await visitIn(browser, t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify(guided ? [source.key] : []) }, '#learn');
+  const settled = guided ? ready : flowReady;
+  await page.locator('#learnExams, .learn-flow').first().waitFor({ timeout: 30000 });
   await page.waitForLoadState('networkidle');
   await page.clock.setFixedTime(new Date(`${today}T12:00:00+02:00`));
   await page.context().route('**/data/afeka/2027-1/30-2026.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
   await page.context().route('**/data/afeka/2027-2/30-2026.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(next) }));
   await page.evaluate(({ key, st }) => localStorage.setItem(key, JSON.stringify(st)), { key: LEARN_KEY, st: planned.state });
   if (registered) {
-    await page.reload(); await ready(page);
+    await page.reload(); await settled(page);
   } else {
     // Open the build route in a fresh document, so Learn first mounts with an actual shown result.
     await page.goto(page.url().split('#')[0]);
@@ -1077,4 +1080,69 @@ test('zero "בלוק"/"בלוקים" copy across all three Learn tabs, course fo
   await page.locator('#learnMoodle').waitFor({ state: 'visible' });
   await page.locator('#learnMoodle [data-key="learn-faq"] > summary').click();
   await checkNoBlock(page.locator('#learn'), 'Moodle tab');
+});
+
+test('guided flow: a white intro, three steps that drive the same state, then the board; done once, reopened from the board', async t => {
+  for (const size of ['desktop', 'phone']) {
+    const { page, names } = await fixture(t, { guided: false, size });
+    const flow = page.locator('.learn-flow');
+    assert.equal(await flow.getAttribute('data-step'), 'intro');
+    assert.match(await page.locator('#learnTitle').innerText(), /לוח לימוד למבחנים/);
+    assert.match(await flow.innerText(), /2 קורסים עם מבחן/);
+    assert.equal(await page.locator('.dock').isVisible(), false, 'no tool dock over the flow');
+    assert.equal(await page.locator('.learn-stage').count(), 0);
+    await page.locator('[data-learn-guide="1"]').click();
+    assert.equal(await flow.getAttribute('data-step'), '1');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'learnTitle');
+    // step 1: the sitting
+    const card = flow.locator('fieldset.learn-flow-card').filter({ hasText: names[0] });
+    await card.locator('input[data-learn-choice="b"]').check({ force: true });
+    await changed(page, st => st.choices['30003'].choice === 'b');
+    assert.equal(await card.locator('input[data-learn-choice="b"]').isChecked(), true);
+    await page.locator('[data-learn-guide="2"]').click();
+    // step 2: how well they know it, in hours
+    const est = flow.locator(`.learn-estimate[data-course="${IDS[1]}"]`);
+    await est.locator('[data-learn-readiness="from-scratch"]').click();
+    await changed(page, st => st.choices[IDS[1]].readiness === 'from-scratch');
+    const before = (await saved(page)).choices[IDS[1]].target;
+    await est.locator('[data-learn-step="1"]').click();
+    await changed(page, (st, b) => st.choices[IDS[1]].target === b + 1, before);
+    assert.match(await est.locator('[data-learn-hours]').innerText(), /^כ-\d+ שעות$/);
+    assert.match(await flow.locator('.learn-flow-total').innerText(), /ביחד: כ-\d+ שעות לימוד/);
+    await page.locator('[data-learn-guide="back"]').click();
+    assert.equal(await flow.getAttribute('data-step'), '1');
+    await page.locator('[data-learn-guide="2"]').click();
+    await page.locator('[data-learn-guide="3"]').click();
+    // step 3: time
+    const fri = (await saved(page)).capacity.friday;
+    await flow.locator('[data-learn-cap-step="-1"][data-learn-capacity="friday"]').click();
+    await changed(page, (st, f) => st.capacity.friday === f - 1, fri);
+    assert.equal(await flow.locator('.learn-flow-verdict').count(), 1);
+    assert.equal(await page.locator('[data-learn-guide="close"]').count(), 0, 'no way around the steps the first time');
+    await page.locator('[data-learn-guide="finish"]').click();
+    await page.locator('.learn-stage').waitFor();
+    assert.match(await page.locator('#learnBoardTitle').innerText(), /הלוח שלכם מוכן/);
+    assert.equal((await page.evaluate(() => JSON.parse(localStorage.getItem('afeka-sched-v1-learn-guided')))).length, 1);
+    // the board again after a reload, and the steps again on request, with a way back
+    await page.reload(); await ready(page);
+    assert.equal(await page.locator('.learn-flow').count(), 0);
+    assert.match(await page.locator('#learnBoardTitle').innerText(), /לוח הלימוד שלכם/);
+    if (size === 'phone') await page.locator('.learn-sheet-x').click(); // a later visit opens the panel's sheet over the board
+    await page.locator('[data-learn-guide="restart"]').click();
+    assert.equal(await page.locator('.learn-flow').getAttribute('data-step'), '1');
+    await page.locator('[data-learn-guide="close"]').click();
+    await page.locator('.learn-stage').waitFor();
+  }
+});
+
+test('list view: one tap beside a study session marks it learnt', async t => {
+  const { page } = await fixture(t, { size: 'phone' });
+  await page.locator('.learn-sheet-x').click();
+  const check = page.locator('.learn-list .learn-check').first();
+  const id = await check.getAttribute('data-learn-id');
+  assert.equal(await check.getAttribute('aria-pressed'), 'false');
+  await check.click();
+  await changed(page, (st, i) => st.blocks.find(b => b.id === i)?.done === true, id);
+  assert.equal(await page.locator(`.learn-list .learn-check[data-learn-id="${id}"]`).getAttribute('aria-pressed'), 'true');
+  assert.match(await page.locator(`.learn-list button[data-learn-action="item"][data-learn-id="${id}"]`).innerText(), /כשעתיים/);
 });

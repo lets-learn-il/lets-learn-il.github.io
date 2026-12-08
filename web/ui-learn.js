@@ -2,7 +2,7 @@
 // a direct entry with a saved record may trigger the background build search (ui-plan.js) without changing its source.
 import { app, esc, keepFocus } from './app.js';
 import { peekEdit } from './edit-state.js';
-import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor } from './learn-state.js';
+import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor, LEARN_KEY } from './learn-state.js';
 import { add } from './learn-engine.js';
 import { studyToIcs } from './ics.js';
 import { examWhen, panelTourBtn } from './ui-text.js';
@@ -179,12 +179,22 @@ function suggestionsHtml() {
   }).join('');
 }
 
-function blockHtml(b) {
+function blockHtml(b, meta = false) {
   const periodLabel = PERIODS.find(([p]) => p === b.period)[1], courseName = nameOf(b.course);
-  const label = `${courseName} · ${periodLabel} · כשעתיים${b.done ? ' · בוצע' : ''}`;
+  // the list shows the period too: its name then starts with the visible words, as axe asks (label-content-name-mismatch)
+  const label = `${courseName}${meta ? ' ' : ' · '}${periodLabel} · כשעתיים${b.done ? ' · בוצע' : ''}`;
   return `<button type="button" class="learn-block ${courseColorClass(b.course)}${b.done ? ' is-done' : ''}" ` +
     `data-learn-action="item" data-learn-id="${esc(b.id)}" ${key(`item-${b.id}`)} title="${esc(courseName)}" ` +
-    `aria-label="${esc(label)}"><span class="learn-block-course">${esc(courseName)}</span></button>`;
+    `aria-label="${esc(label)}"><span class="learn-block-course">${esc(courseName)}</span>${
+      meta ? ` <span class="learn-block-meta">${periodLabel} · כשעתיים</span>` : ''}</button>`;
+}
+
+// The list view marks a study session as learnt in one tap, beside the session (the calendar keeps that in the session's dialog).
+function checkItemHtml(b) {
+  const name = nameOf(b.course), periodLabel = PERIODS.find(([p]) => p === b.period)[1];
+  return `<div class="learn-item"><button type="button" class="learn-check ${courseColorClass(b.course)}" data-learn-action="done" ` +
+    `data-learn-id="${esc(b.id)}" ${key(`check-${b.id}`)} aria-pressed="${b.done}" ` +
+    `aria-label="${esc(`למדתי: ${name} · ${periodLabel}`)}">${icon('check')}</button>${blockHtml(b, true)}</div>`;
 }
 
 function dayHtml(date, calendar) {
@@ -226,7 +236,7 @@ function dayHtml(date, calendar) {
       ${locked ? '<span class="learn-day-state">נעול</span>' : ''}
     </div>
     ${examItems}${clashTag}
-    ${visibleBlocks.map(blockHtml).join('')}${moreBtn}
+    ${visibleBlocks.map(b => calendar ? blockHtml(b) : checkItemHtml(b)).join('')}${moreBtn}
     ${isRest ? '<p class="learn-rest"><span>מנוחה</span><span class="sr"> ללא לימוד מתוכנן</span></p>' : ''}
   </section>`;
 }
@@ -277,7 +287,7 @@ function boardEmptyHtml(model) {
 function learnBoardHtml(model, dates, view, examCourses) {
   if (!examCourses.length) return boardEmptyHtml(model);
   const hasGrid = !model.missingInfo.length && dates.length > 0 && view === 'grid';
-  let titleHtml = '<h4>לוח לימוד</h4>';
+  let titleHtml = ''; // the list's title is the board's own head (readyHtml)
   if (hasGrid) {
     const months = planMonths();
     if (!months.includes(month)) month = months[0];
@@ -317,7 +327,27 @@ function learnBoardHtml(model, dates, view, examCourses) {
     ? '<p class="hint learn-export-tip" id="learnExportTip">' +
       'מומלץ לייבא ליומן נפרד בשם \'לימוד למבחנים\'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.</p>'
     : '';
-  return `${headHtml}${shortage}${notesHtml}${planHtml(model, dates, view)}${exportTip}`;
+  return `${readyHtml(examCourses)}${headHtml}${shortage}${notesHtml}${planHtml(model, dates, view)}${exportTip}`;
+}
+
+// The board's own head: what was built, in one line, and the way back into the guided steps.
+function readyHtml(examCourses) {
+  const taking = examCourses.filter(c => state.choices[c.id].choice !== 'defer');
+  const last = taking.map(c => c.exams[state.choices[c.id].choice]?.date).filter(Boolean).sort().at(-1);
+  const n = state.blocks.length;
+  const parts = [
+    taking.length === 1 ? 'מבחן אחד' : `${taking.length} מבחנים`,
+    n ? (n === 1 ? 'כשעתיים לימוד' : `כ-${n * 2} שעות לימוד`) : '',
+    last ? `עד ${shortDate(last)}` : ''
+  ].filter(Boolean).join(' · ');
+  return `<div class="learn-ready">
+    <div class="learn-ready-text">
+      <h3 id="learnBoardTitle" tabindex="-1">${ui.learnReady
+        ? `<span class="learn-ready-icon" aria-hidden="true">${icon('check')}</span>הלוח שלכם מוכן` : 'לוח הלימוד שלכם'}</h3>
+      <p class="hint">${parts}. סמנו כל מה שלמדתם. לחיצה על שעת לימוד מאפשרת להזיז אותה.</p>
+    </div>
+    <button type="button" class="btn learn-ready-restart" data-learn-guide="restart" data-k="learn-guide-restart">לשנות תשובות</button>
+  </div>`;
 }
 
 function guideHtml(openByDefault = false) {
@@ -493,6 +523,237 @@ function learnSettingsHtml(examCourses) {
   </section>`;
 }
 
+// ---------- the guided flow (owner review, round 3) ----------
+// A first visit walks the student through the board step by step: a white page that says what this is, then the exam sittings,
+// how well they know each course (hours), and how much time they have, and only then the board. It drives the same state and
+// actions as the panels (data-learn-choice, data-learn-readiness, data-learn-step, data-learn-cap-step...), so nothing is planned twice.
+const GUIDED_KEY = 'afeka-sched-v1-learn-guided';
+let guided = null;
+function guidedKeys() {
+  if (guided) return guided;
+  let raw = null, saved = null;
+  try { raw = JSON.parse(localStorage.getItem(GUIDED_KEY)); } catch { /* unavailable or corrupt */ }
+  guided = new Set(Array.isArray(raw) ? raw.filter(k => typeof k === 'string') : []);
+  if (raw === null) {
+    // Before the flow existed: a saved board is someone who already built one, so it opens on the board.
+    try { saved = JSON.parse(localStorage.getItem(LEARN_KEY)); } catch { /* unavailable or corrupt */ }
+    if (typeof saved?.sourceKey === 'string' && Array.isArray(saved.blocks) && saved.blocks.length) guided.add(saved.sourceKey);
+    storeGuided();
+  }
+  return guided;
+}
+function storeGuided() {
+  if (app.noSave || app.otherTab) return;
+  try { localStorage.setItem(GUIDED_KEY, JSON.stringify([...guided])); } catch { /* the flow shows again next time */ }
+}
+const examCoursesOf = model => source.courses.filter(c => !model.withoutExam.includes(c.id));
+const guideStep = examCourses => !examCourses.length ? null
+  : ui.learnGuide ?? (guidedKeys().has(source.key) ? null : 'intro');
+const hoursShort = n => n === 0 ? '0 שעות' : n === 1 ? 'כשעתיים' : `כ-${n * 2} שעות`;
+const examDay = date => `${WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()][0]} ${shortDate(date)}`;
+
+function flowTop(step) {
+  const bars = [1, 2, 3].map(n => `<i${n <= step ? ' class="on"' : ''}></i>`).join('');
+  const close = guidedKeys().has(source.key)
+    ? `<button type="button" class="btn ghost learn-flow-close" data-learn-guide="close" data-k="learn-guide-close">חזרה ללוח</button>` : '';
+  return `<div class="learn-flow-top">
+    <button type="button" class="btn icon-btn ghost learn-flow-back" data-learn-guide="back" data-k="learn-guide-back"
+      aria-label="${step === 1 ? 'חזרה להסבר' : 'חזרה לשלב הקודם'}">${icon('chevron-right')}</button>
+    <div class="learn-flow-progress"><span>שלב ${step} מתוך 3</span><div class="learn-flow-bars" aria-hidden="true">${bars}</div></div>
+    ${close}
+  </div>`;
+}
+
+const flowNext = (to, label, k) =>
+  `<div class="learn-flow-foot"><button type="button" class="btn primary learn-flow-next" data-learn-guide="${to}" data-k="learn-guide-${k}">${label}</button></div>`;
+
+function flowIntroHtml(examCourses) {
+  const n = examCourses.length;
+  const steps = [
+    ['בוחרים מועד לכל מבחן', 'מועד א׳, מועד ב׳, או לדחות את הקורס.'],
+    ['אומרים כמה אתם שולטים בחומר', 'ממנו נחשב כמה שעות ללמוד לכל קורס.'],
+    ['קובעים כמה זמן יש לכם', 'מתי מתחילים וכמה שעות ביום.'],
+    ['מקבלים לוח מוכן', 'אפשר לשנות בו הכול, לסמן מה למדתם ולשמור ליומן.']
+  ];
+  return `<div class="learn-flow-in">
+    <span class="learn-flow-icon" aria-hidden="true">${icon('calendar')}</span>
+    <h2 id="learnTitle" tabindex="-1">לוח לימוד למבחנים</h2>
+    <p class="learn-flow-lead">כאן בונים יחד, צעד אחרי צעד, תוכנית שאומרת מה ללמוד בכל יום עד המבחנים. זה לוקח בערך שתי דקות.</p>
+    <h3 class="learn-flow-cap">מה נעשה עכשיו</h3>
+    <ol class="learn-flow-steps">${steps.map(([t, s], i) =>
+      `<li${i === steps.length - 1 ? ' class="is-end"' : ''}><span class="learn-flow-num" aria-hidden="true">${
+        i === steps.length - 1 ? icon('check') : i + 1}</span><span><b>${t}</b><small>${s}</small></span></li>`).join('')}</ol>
+    <p class="learn-flow-found">מצאנו במערכת שלכם <b>${n === 1 ? 'קורס אחד עם מבחן' : `${n} קורסים עם מבחן`}</b>. המועדים מגיעים מהידיעון של אפקה.</p>
+    ${flowNext(1, 'בואו נתחיל', 'start')}
+  </div>`;
+}
+
+function flowChoiceHtml(examCourses, options) {
+  const cards = examCourses.map(c => {
+    const choice = state.choices[c.id].choice, courseOpts = options.filter(o => o.course === c.id);
+    const selected = courseOpts.find(o => o.moed === choice);
+    const opt = (value, title, meta, on, disabled) => `<label class="learn-flow-opt${disabled ? ' is-disabled' : ''}">
+        <input type="radio" name="learn-flow-${esc(c.id)}" data-learn-choice="${value}" data-course="${esc(c.id)}" data-k="learn-flow-${esc(c.id)}-${value}"
+          ${on ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+        <span><b>${title}</b><small>${meta}</small></span></label>`;
+    const sittings = ['a', 'b'].map(m => {
+      const o = courseOpts.find(x => x.moed === m);
+      return opt(m, m === 'a' ? 'מועד א׳' : 'מועד ב׳', o?.exam ? esc(examDay(o.exam.date)) : 'אין מועד', choice === m, !o?.exam);
+    }).join('');
+    const clash = selected?.clashes.length
+      ? `<p class="learn-flow-warn">באותו יום יש גם מבחן ב${selected.clashes.map(id => esc(nameOf(id))).join(', ')}.</p>` : '';
+    return `<fieldset class="learn-flow-card ${courseColorClass(c.id)}">
+      <legend><span class="dot" aria-hidden="true"></span>${esc(c.name)}</legend>
+      <div class="learn-flow-opts">${sittings}${opt('defer', 'לדחות', 'לסמסטר הבא', choice === 'defer', false)}</div>
+      ${clash}
+    </fieldset>`;
+  }).join('');
+  return `<div class="learn-flow-in">${flowTop(1)}
+    <h2 id="learnTitle" tabindex="-1">באיזה מועד תיגשו לכל מבחן?</h2>
+    <p class="learn-flow-lead">בחרנו מראש את מועד א׳. אפשר לשנות לכל קורס בנפרד.</p>
+    <div class="learn-flow-cards">${cards}</div>
+    ${flowNext(2, 'המשך', 'to-2')}
+  </div>`;
+}
+
+function flowLevelHtml(examCourses) {
+  const taking = examCourses.filter(c => state.choices[c.id].choice !== 'defer');
+  let total = 0;
+  const cards = taking.map(c => {
+    const choice = state.choices[c.id], { min, max } = needBounds(c);
+    const value = choice.target === null ? null : Math.max(min, choice.target);
+    total += value ?? 0;
+    const exam = c.exams[choice.choice];
+    const points = READINESS.map(([r]) => Math.max(min, needFor(c.credits, r) ?? 0));
+    const prefix = `flow-need-${c.id}`;
+    return `<div class="learn-flow-card learn-estimate ${courseColorClass(c.id)}" data-course="${esc(c.id)}" role="group" aria-label="${esc(c.name)}">
+      <div class="learn-flow-row">
+        <span class="dot" aria-hidden="true"></span>
+        <span class="learn-flow-name"><b>${esc(c.name)}</b><small>${exam
+          ? `מבחן ${esc(examDay(exam.date))}${choice.choice === 'b' ? ' · מועד ב׳' : ''}` : 'אין תאריך מבחן'}</small></span>
+        <span class="learn-flow-stepper">
+          <button type="button" class="btn learn-step" data-learn-step="-1" data-course="${esc(c.id)}" ${key(`${prefix}-less`)}
+            aria-label="פחות שעתיים ב${esc(c.name)}" ${value === null || value <= min ? 'disabled' : ''}>−</button>
+          <output data-learn-hours aria-live="polite">${value === null ? 'לא ידוע' : hoursShort(value)}</output>
+          <button type="button" class="btn learn-step" data-learn-step="1" data-course="${esc(c.id)}" ${key(`${prefix}-more`)}
+            aria-label="עוד שעתיים ב${esc(c.name)}" ${value !== null && value >= max ? 'disabled' : ''}>+</button>
+        </span>
+      </div>
+      <div class="learn-flow-seg">${READINESS.map(([r, label], i) =>
+        `<button type="button" class="btn learn-preset" data-learn-readiness="${r}" data-point="${points[i]}" ${key(`${prefix}-${r}`)} ` +
+        `aria-pressed="${choice.readiness === r}" ${c.credits === null ? 'disabled' : ''}>${label}</button>`).join('')}</div>
+    </div>`;
+  }).join('');
+  const body = taking.length
+    ? `<div class="learn-flow-cards">${cards}</div>
+      <p class="learn-flow-total">ביחד: <b>${total === 1 ? 'כשעתיים' : `כ-${total * 2} שעות לימוד`}</b></p>`
+    : '<p class="learn-flow-found">כל הקורסים נדחו, אז אין מה ללמוד בתקופת המבחנים הזו. אפשר לחזור ולבחור מועד.</p>';
+  return `<div class="learn-flow-in">${flowTop(2)}
+    <h2 id="learnTitle" tabindex="-1">כמה אתם שולטים בחומר?</h2>
+    <p class="learn-flow-lead">לפי התשובה נציע כמה שעות ללמוד לכל קורס. אפשר לתקן בפלוס ובמינוס.</p>
+    ${body}
+    ${flowNext(3, 'המשך', 'to-3')}
+  </div>`;
+}
+
+function flowTimeHtml(model) {
+  const hints = { teaching: 'אחרי הלימודים, בערב', ordinary: 'כולל ימי חופשה', friday: 'בבוקר ובצהריים' };
+  const rows = CAPACITIES.map(([day, label, max]) => {
+    const val = state.capacity[day];
+    return `<div class="learn-flow-cap-row" data-learn-capacity="${day}">
+      <span class="learn-flow-name"><b>${label}</b><small>${hints[day]}</small></span>
+      <span class="learn-flow-stepper">
+        <button type="button" class="btn learn-cap-btn" data-learn-cap-step="-1" data-learn-capacity="${day}"
+          data-k="learn-flow-cap-${day}-dec" aria-label="פחות שעתיים ב${label}" ${val <= 0 ? 'disabled' : ''}>−</button>
+        <output data-learn-cap-hours="${day}" aria-live="polite">${capHoursLabel(val)}</output>
+        <button type="button" class="btn learn-cap-btn" data-learn-cap-step="1" data-learn-capacity="${day}"
+          data-k="learn-flow-cap-${day}-inc" aria-label="עוד שעתיים ב${label}" ${val >= max ? 'disabled' : ''}>+</button>
+      </span>
+    </div>`;
+  }).join('');
+  let verdict;
+  if (model.missingInfo.length) {
+    verdict = `<div class="learn-flow-verdict is-warn" role="status"><p>חסרים נתונים כדי לחשב את הלוח: ${
+      model.missingInfo.map(id => esc(nameOf(id))).join(', ')}.</p></div>`;
+  } else if (!model.input.courses.length) {
+    verdict = '';
+  } else if (result.provenBlocks > 0) {
+    const sug = suggestionsHtml();
+    verdict = `<div class="learn-flow-verdict is-warn" id="learnShortage" role="status"><p>${
+      result.provenBlocks === 1 ? 'חסרות כשעתיים' : `חסרות כ-${result.provenBlocks * 2} שעות`}. אפשר להוסיף שעות ביום, ללמוד גם בשבת או להתחיל מוקדם יותר.</p>${
+      sug ? `<ul>${sug}</ul>` : ''}</div>`;
+  } else {
+    const need = result.assignments.length, have = result.slots.length;
+    verdict = `<div class="learn-flow-verdict is-ok" role="status">${icon('check')}<p>יש לכם <b>${hoursShort(have)}</b> עד המבחן האחרון וצריך <b>${
+      need === 1 ? 'כשעתיים' : `כ-${need * 2}`}</b>. זה מספיק.</p></div>`;
+  }
+  const again = guidedKeys().has(source.key);
+  return `<div class="learn-flow-in">${flowTop(3)}
+    <h2 id="learnTitle" tabindex="-1">כמה זמן יש לכם ללמוד?</h2>
+    <p class="learn-flow-lead">נשבץ את השעות רק בזמנים שתגדירו כאן, מסביב לשיעורים שלכם.</p>
+    <label class="learn-flow-field"><b>מתי מתחילים ללמוד?</b><input type="date" data-learn-start data-k="learn-flow-start" value="${state.start}"></label>
+    <h3 class="learn-flow-cap">כמה שעות ביום?</h3>
+    <div class="learn-flow-caps">${rows}
+      <label class="learn-flow-cap-row"><span class="learn-flow-name"><b>ללמוד גם בשבת</b><small>שעתיים בערב</small></span>
+        <input type="checkbox" class="learn-switch" data-learn-saturday data-k="learn-flow-saturday" ${state.saturday ? 'checked' : ''}></label>
+    </div>
+    ${verdict}
+    ${flowNext('finish', again ? 'לעדכן את הלוח' : 'לבנות את הלוח', 'finish')}
+  </div>`;
+}
+
+function flowHtml(step, model, options, examCourses) {
+  const inner = step === 'intro' ? flowIntroHtml(examCourses)
+    : step === 1 ? flowChoiceHtml(examCourses, options)
+      : step === 2 ? flowLevelHtml(examCourses)
+        : flowTimeHtml(model);
+  return `<div class="learn-flow" data-step="${step}">${inner}
+    <p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
+    <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p></div>`;
+}
+
+// Draws the flow's screen. A new screen starts at the top with its title focused (after a click); a redraw of the same one keeps focus.
+function drawFlow(root, step, model, options, examCourses) {
+  const flow = root.querySelector('.learn-flow'), html = flowHtml(step, model, options, examCourses);
+  if (flow && flow.dataset.step === String(step)) {
+    const focused = root.contains(document.activeElement) ? document.activeElement : null;
+    const fallback = planFocusFallback(focused);
+    keepFocus(() => { root.innerHTML = html; });
+    if (focused && !(root.contains(document.activeElement) && !document.activeElement.matches(':disabled'))) fallback();
+    return;
+  }
+  const moving = !!flow && root.contains(document.activeElement);
+  root.innerHTML = html;
+  if (!flow && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-stage'));
+  if (moving) {
+    $('learnTitle')?.focus({ preventScroll: true });
+    if (typeof scrollTo === 'function') scrollTo(0, 0);
+  }
+}
+
+function guide(to) {
+  if (to === 'back') ui.learnGuide = ui.learnGuide === 1 ? 'intro' : ui.learnGuide - 1;
+  else if (to === 'close' || to === 'finish') {
+    if (to === 'finish') {
+      guidedKeys().add(source.key);
+      storeGuided();
+      ui.learnReady = true;
+      ui.learnTool = 'exams';
+      ui.learnSheet = false; // the board, not the panel over it
+    }
+    ui.learnGuide = null;
+    draw();
+    $('learnBoardTitle')?.focus({ preventScroll: true });
+    if (typeof scrollTo === 'function') scrollTo(0, 0);
+    if (to === 'finish' && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
+    return;
+  } else if (to === 'restart') {
+    ui.learnGuide = 1;
+    ui.learnReady = false;
+  } else ui.learnGuide = Number(to);
+  draw();
+}
+
 function stageParts() {
   const model = buildStudyModel(source, state, today()), options = examOptions(source, state, today());
   const examCourses = source.courses.filter(c => !model.withoutExam.includes(c.id));
@@ -561,6 +822,14 @@ function draw() {
     selectDevice();
     if (!focused || ($('learnExams').contains(document.activeElement) && !document.activeElement.matches(':disabled'))) return;
     fallback();
+    return;
+  }
+  const model = buildStudyModel(source, state, today()), examCourses = examCoursesOf(model);
+  const step = guideStep(examCourses);
+  if (step !== null) {
+    assignColors(colors, examCourses.map(c => c.id));
+    ui.learnGuide = step;
+    drawFlow(root, step, model, examOptions(source, state, today()), examCourses);
     return;
   }
   const { tab, titleId, tool, board } = stageParts();
@@ -749,6 +1018,7 @@ function wire(root) {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
     if (el.hasAttribute('data-learn-cancel')) { el.closest('dialog').close(); return; }
+    if (el.dataset.learnGuide) { takeFocus(el); guide(el.dataset.learnGuide); return; }
     if (el.hasAttribute('data-learn-cap-step')) {
       takeFocus(el);
       const day = el.dataset.learnCapacity;
