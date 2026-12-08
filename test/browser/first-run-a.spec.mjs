@@ -837,7 +837,7 @@ test('the card is a card: the board, the strip and the dock are not drawn behind
 });
 
 for (const size of ['phone', { width: 1920, height: 400 }])
-  test(`${size.width ?? 'phone'}: a card taller than the window keeps its foot (the step's button, "חזרה", the legal line) at the window's bottom, and every control can be reached`, async (t) => {
+  test(`${size.width ?? 'phone'}: a card taller than the window ends with its foot in the page's flow (nothing drawn over the content), and every control can be reached`, async (t) => {
     const page = await visit(t, size, mid(3));
     await page.locator('.a-fr-foot').waitFor({ state: 'visible' });
     await page.evaluate(() => {
@@ -848,25 +848,28 @@ for (const size of ['phone', { width: 1920, height: 400 }])
     });
     const at = () =>
       page.evaluate(() => {
-        const f = document.querySelector('.a-fr-foot').getBoundingClientRect();
-        return { bottom: f.bottom, top: f.top, height: innerHeight };
+        const f = document.querySelector('.a-fr-foot');
+        const r = f.getBoundingClientRect();
+        return { pos: getComputedStyle(f).position, bottom: r.bottom, top: r.top, height: innerHeight };
       });
     const top = await at();
-    assert.ok(Math.abs(top.bottom - top.height) <= 1.5, `at the top of a tall card the foot is at the window's bottom (${top.bottom} of ${top.height})`);
+    assert.equal(top.pos, 'static', 'the foot is not sticky');
+    assert.ok(top.top > top.height, `at the top of a tall card the foot is below the window (${top.top} of ${top.height})`);
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const end = await at();
-    assert.ok(end.bottom <= end.height + 1.5, 'at the very end the foot is still inside the window');
+    assert.ok(end.bottom <= end.height + 1.5, 'at the very end the foot is inside the window');
     const reach = await page.evaluate(() => {
       const c = document.getElementById('lastCtl').getBoundingClientRect(), f = document.querySelector('.a-fr-foot').getBoundingClientRect();
       return { ctlBottom: c.bottom, footTop: f.top };
     });
-    assert.ok(reach.ctlBottom <= reach.footTop + 1, `the last control (${reach.ctlBottom}) is not under the foot (${reach.footTop})`);
+    assert.ok(reach.ctlBottom <= reach.footTop + 1, `the last control (${reach.ctlBottom}) comes before the foot (${reach.footTop})`);
+    await page.evaluate(() => scrollTo(0, 0));
     await page.evaluate(() => document.getElementById('lastCtl').focus());
     const focused = await page.evaluate(() => {
-      const c = document.getElementById('lastCtl').getBoundingClientRect(), f = document.querySelector('.a-fr-foot').getBoundingClientRect();
-      return c.bottom <= f.top + 1;
+      const c = document.getElementById('lastCtl').getBoundingClientRect();
+      return c.top >= 0 && c.bottom <= innerHeight;
     });
-    assert.equal(focused, true, 'a focused control scrolls into view above the foot');
+    assert.equal(focused, true, 'a focused control scrolls into view');
   });
 
 test('a new terms version in the middle of the pass shows the terms first, and the step reached is kept for after them', async (t) => {
@@ -1351,18 +1354,16 @@ test('step 3: an "עוד" opened in the same task as a choice stays open: the re
   assert.equal(r.later, 1, 'and still open once the queued event has run');
 });
 
-test('1920: step 3 gives every name one line, the three-way choice one width, the foot stays in the window, and nothing scrolls sideways', async (t) => {
+test('1920: step 3 gives every name one line, the three-way choice one width, and nothing scrolls sideways', async (t) => {
   const page = await atStep(t, 'courses', { size: WIDE });
   const m = await page.evaluate(() => {
     const widths = [...document.querySelectorAll('#firstRun .a-crs .seg')].map((e) => Math.round(e.getBoundingClientRect().width));
     const tall = [...document.querySelectorAll('#firstRun .a-crs-name')].filter((e) => e.getBoundingClientRect().height > 30).length;
-    const foot = document.querySelector('.a-fr-foot').getBoundingClientRect();
-    return { widths: [...new Set(widths)], tall, footBottom: Math.round(foot.bottom), h: innerHeight, sw: document.documentElement.scrollWidth <= innerWidth };
+    return { widths: [...new Set(widths)], tall, sw: document.documentElement.scrollWidth <= innerWidth };
   });
   assert.equal(m.widths.length, 1, `one width (${m.widths})`);
   assert.ok(m.widths[0] >= 180 && m.widths[0] <= 220, `about 200px (${m.widths[0]})`);
   assert.equal(m.tall, 0, 'no name wraps');
-  assert.ok(m.footBottom <= m.h + 1, `the foot is in the window (${m.footBottom} of ${m.h})`);
   assert.equal(m.sw, true);
 });
 

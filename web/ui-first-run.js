@@ -117,14 +117,7 @@ export function renderFirstRun() {
     host.innerHTML = html;
     drawn = html;
   }
-  measureFoot();
 }
-// the sticky foot's height: a focused control scrolls into view above it (style.css scroll-padding)
-function measureFoot() {
-  const foot = document.querySelector('.a-fr-foot');
-  document.documentElement.style.setProperty('--fr-foot-h', `${foot ? foot.offsetHeight : 0}px`);
-}
-addEventListener('resize', () => document.body.classList.contains('first-run') && measureFoot());
 
 // A step change: the card is drawn for the new step, at its top, with focus on its heading.
 export function toStep(mark) {
