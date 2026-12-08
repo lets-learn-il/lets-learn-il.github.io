@@ -4,11 +4,13 @@ import { app, esc, keepFocus } from './app.js';
 import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor, LEARN_KEY } from './learn-state.js';
 import { add } from './learn-engine.js';
-import { studyToIcs } from './ics.js';
-import { examWhen, panelTourBtn } from './ui-text.js';
-import { icon, assignColors } from './ui-grid.js';
-import { $, seg, details, current, shown, shownData, planned, colors, ui } from './ui-common.js';
+import { studyToIcs, examPeriodIcs, SEMESTER_DATES } from './ics.js';
+import { examWhen, panelTourBtn, hebYear } from './ui-text.js';
+import { icon, assignColors, groupIndex } from './ui-grid.js';
+import { $, seg, details, current, shown, shownData, planned, colors, ui, copy } from './ui-common.js';
 import { sheetExpandHtml } from './phone-sheet.js';
+import { cleanAgudaExams, agudaToastText, AGUDA_DATA_PATH } from './aguda-exams.js';
+import * as tb from './ui-learn-toolbox.js';
 
 const DEVICES = [
   ['google', 'Google Calendar (במחשב, שם זה עובד)'],
@@ -83,13 +85,7 @@ function courseHtml(c, options) {
   const selectedOpt = courseOpts.find(o => o.moed === choice.choice) ?? null, open = ui.learnFoldOpen.has(c.id);
   let underRow = '', facts = '';
   if (choice.choice === 'defer') {
-    const semesters = ['א', 'ב', 'קיץ'], index = semesters.indexOf(c.semester);
-    const nextSem = semesters[(index + 1) % semesters.length];
-    const part = source.parts.find(p => p.res.courses.includes(c.id));
-    const nextYear = part.dataset.year + (index === 2 ? 1 : 0);
-    const future = Object.values(app.sem ?? {}).filter(d => d && (d !== part.data));
-    const next = future.find(d => d.semester === nextSem && d.year === nextYear) ?? null;
-    const value = deferCost(source, state, c.id, next, future, app.state);
+    const value = costOf(c);
     const deps = value.dependents === null
       ? 'לא ידוע'
       : value.dependents.length ? value.dependents.map(d => esc(d.name)).join(', ') : 'אין';
@@ -145,6 +141,20 @@ function courseHtml(c, options) {
       ${facts}${retakeBtn}${choice.choice === 'defer' ? '' : estimateHtml(c, choice)}
     </div>
   </fieldset>`;
+}
+
+// What failing a course this year costs: credits, the next semester's courses it blocks (null: that semester is not loaded), when it is offered again.
+function costOf(c) {
+  const semesters = ['א', 'ב', 'קיץ'], index = semesters.indexOf(c.semester);
+  const nextSem = semesters[(index + 1) % semesters.length];
+  const part = source.parts.find(p => p.res.courses.includes(c.id));
+  if (!part) return null;
+  const nextYear = part.dataset.year + (index === 2 ? 1 : 0);
+  const future = Object.values(app.sem ?? {}).filter(d => d && (d !== part.data));
+  const next = future.find(d => d.semester === nextSem && d.year === nextYear) ?? null;
+  const value = deferCost(source, state, c.id, next, future, app.state);
+  if (value.dependents) value.dependents = value.dependents.map(d => ({ ...d, credits: next.courses[d.id]?.credits ?? null }));
+  return value;
 }
 
 function suggestionsHtml() {
@@ -350,7 +360,8 @@ function readyHtml(examCourses) {
   </div>`;
 }
 
-function guideHtml(openByDefault = false) {
+function guideHtml(openByDefault = false, bare = false) {
+  if (bare) return `<section class="learn-guide is-bare" id="learnMoodle" aria-labelledby="learnTitle">${moodleBodyHtml()}</section>`;
   const head = openByDefault
     ? `<div class="learn-head"><div class="learn-head-row"><h3 id="learnMoodleTitle" tabindex="-1">מטלות מ-Moodle ביומן</h3>${
       panelTourBtn('panel-learn', 'למידה')}</div></div>`
@@ -368,7 +379,14 @@ function guideHtml(openByDefault = false) {
       </summary>
       <div class="learn-moodle-body">
         <p>כל מטלה שהמרצים פותחים ב-Moodle מופיעה לבד ביומן, כולל מטלות חדשות</p>
-        <p class="hint">היומן לא יודע מה כבר הגשתם</p>
+        ${moodleBodyHtml()}
+      </div>
+    </details>
+  </section>`;
+}
+
+function moodleBodyHtml() {
+  return `<p class="hint">היומן לא יודע מה כבר הגשתם</p>
         <div class="dr-sec">
           <h4>1. להשיג את הכתובת ב-Moodle</h4>
           <ol class="learn-steps">
@@ -410,10 +428,7 @@ function guideHtml(openByDefault = false) {
             אופן החלפת המפתח <strong>לא אומת</strong>.</dd>
           <dt>אפשר לסמן מה הגשתי?</dt>
           <dd>לא. זה יומן לקריאה בלבד, ואי אפשר לסמן בו הגשות. את מצב ההגשה בודקים ב-Moodle.</dd>
-        </dl>`, true)}</div>
-      </div>
-    </details>
-  </section>`;
+        </dl>`, true)}</div>`;
 }
 
 function examsHtml() {
@@ -576,6 +591,8 @@ function flowIntroHtml(examCourses) {
     ['מקבלים לוח מוכן', 'אפשר לשנות בו הכול, לסמן מה למדתם ולשמור ליומן.']
   ];
   return `<div class="learn-flow-in">
+    <div class="learn-flow-top"><button type="button" class="btn icon-btn ghost learn-flow-back" data-tb="home" data-k="tb-back"
+      aria-label="חזרה לארגז הכלים">${icon('chevron-right')}</button></div>
     <span class="learn-flow-icon" aria-hidden="true">${icon('calendar')}</span>
     <h2 id="learnTitle" tabindex="-1">לוח לימוד למבחנים</h2>
     <p class="learn-flow-lead">כאן בונים יחד, צעד אחרי צעד, תוכנית שאומרת מה ללמוד בכל יום עד המבחנים. זה לוקח בערך שתי דקות.</p>
@@ -771,7 +788,9 @@ function stageParts() {
     ? ''
     : `<p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
       <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>`;
-  const board = `${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}${examCourses.length
+  const backbar = `<div class="ltb-backbar"><button type="button" class="btn ghost" data-tb="home" data-k="tb-back">${
+    icon('chevron-right')}<span>ארגז הכלים</span></button></div>`;
+  const board = `${backbar}${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}${examCourses.length
     ? `<p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>
     <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>` : ''}`;
   return { tab, titleId, tool, board };
@@ -801,6 +820,209 @@ function planFocusFallback(focused) {
   };
 }
 
+// ---------- the toolbox (owner review, round 4): Learn opens on small tools; the daily plan (the flow and the board) is one of them ----------
+const MIN_PREP_KEY = 'afeka-sched-v1-learn-minprep';
+let minPrep = null, aguda = null, agudaAsked = false, undo = null, freeFilter = 'all';
+const reminders = { week: true, evening: true, off: true };
+function minPrepDays() {
+  if (minPrep === null) {
+    let raw = null;
+    try { raw = Number(localStorage.getItem(MIN_PREP_KEY)); } catch { /* unavailable */ }
+    minPrep = Number.isInteger(raw) && raw >= 1 && raw <= 7 ? raw : 2;
+  }
+  return minPrep;
+}
+function loadAguda() {
+  if (agudaAsked || typeof fetch !== 'function') return;
+  agudaAsked = true;
+  fetch(AGUDA_DATA_PATH, { cache: 'no-cache' }).then(r => (r.ok ? r.json() : null)).catch(() => null).then(raw => {
+    aguda = cleanAgudaExams(raw);
+    const root = $('learn'), screen = root?.querySelector('.ltb')?.dataset.screen;
+    // the home card's line changes in place (a redraw would pull a tour's highlighted card from under it); the tool's own screen redraws
+    if (screen === 'aguda') draw();
+    else if (screen === 'home' && source) {
+      const line = root.querySelector('[data-k="tb-card-aguda"] .ltb-card-line');
+      if (line) line.textContent = tb.agudaLine({ aguda, source });
+    }
+  });
+}
+// This semester's weekly meetings, for me and for each shown friend (the first part: the semester the exams belong to).
+function weekMeetings() {
+  const part = source.parts[0];
+  if (!part) return { meetings: [], friends: [] };
+  const index = groupIndex(part.data), of = gids => gids.flatMap(gid => index.get(gid)?.g.meetings ?? [])
+    .filter(m => m.day >= 1 && m.day <= 6 && /^\d\d:\d\d$/.test(m.start ?? '') && /^\d\d:\d\d$/.test(m.end ?? ''));
+  const friends = (app.state?.friends ?? []).filter(f => f.active !== false && Array.isArray(f.groups))
+    .map(f => ({ name: f.name, meetings: of(f.groups) })).filter(f => f.meetings.length);
+  return { meetings: of(part.res.groups), friends };
+}
+// All-day markers for the calendar: the end of classes, the next semester's start, and the days without classes still ahead.
+function calMarkers() {
+  const out = [], seen = new Set(), now = today();
+  const label = sem => (sem === 'קיץ' ? 'סמסטר קיץ' : `סמסטר ${sem}׳`);
+  for (const part of source.parts) {
+    const year = part.dataset.year, sem = part.dataset.sem, dates = SEMESTER_DATES[year]?.[sem];
+    if (!dates || seen.has(`${year}${sem}`)) continue;
+    seen.add(`${year}${sem}`);
+    out.push({ kind: 'end', key: `end-${year}-${sem}`, date: dates.end, summary: `סוף הלימודים ב${label(sem)}` });
+    const order = ['א', 'ב', 'קיץ'], i = order.indexOf(sem), nextSem = order[(i + 1) % 3], nextYear = year + (i === 2 ? 1 : 0);
+    const next = SEMESTER_DATES[nextYear]?.[nextSem];
+    if (next) out.push({ kind: 'start', key: `start-${nextYear}-${nextSem}`, date: next.start, summary: `תחילת ${label(nextSem)}` });
+    for (const d of [dates, next].filter(Boolean)) for (const off of d.off ?? []) {
+      const [from, to] = Array.isArray(off) ? off : [off, off];
+      if (to >= now) out.push({ kind: 'off', key: `off-${from}`, date: from, ...(to !== from ? { to } : {}), summary: 'אין לימודים באפקה' });
+    }
+  }
+  return out.filter((m, i, all) => all.findIndex(o => o.key === m.key) === i);
+}
+function toolboxCtx(examCourses) {
+  const costs = new Map(source.courses.map(c => [c.id, costOf(c)]));
+  const choices = Object.fromEntries(source.courses.map(c => [c.id, state.choices[c.id]?.choice ?? 'a']));
+  const part = source.parts[0], { meetings, friends } = weekMeetings();
+  const taking = examCourses.filter(c => choices[c.id] !== 'defer');
+  const last = taking.map(c => c.exams[choices[c.id]]?.date).filter(Boolean).sort().at(-1);
+  const n = state.blocks.length;
+  return {
+    source, examCourses, choices, costs, minPrep: minPrepDays(), aguda, undo, meetings, friends, reminders, filter: freeFilter,
+    blocking: new Set([...costs].filter(([, v]) => v?.dependents?.length).map(([id]) => id)),
+    nextKnown: [...costs.values()].some(v => v && v.dependents !== null),
+    unpublished: examsUnpublished(), markers: calMarkers(), from: ui.learnFrom ?? 'map',
+    semLabel: part ? `${part.dataset.sem === 'קיץ' ? 'סמסטר קיץ' : `סמסטר ${part.dataset.sem}׳`} ${hebYear(part.dataset.year)}` : '',
+    planLine: n && last ? `${n === 1 ? 'כשעתיים לימוד' : `כ-${n * 2} שעות לימוד`} עד ${shortDate(last)}` : ''
+  };
+}
+function toolboxHtml(examCourses) {
+  const t = toolboxCtx(examCourses), screen = ui.learnScreen;
+  if (screen === 'map') return tb.mapHtml(t);
+  if (screen === 'course') return tb.courseHtml(t, ui.learnCourse);
+  if (screen === 'cost') return tb.costHtml(t);
+  if (screen === 'aguda') return tb.agudaHtml(t);
+  if (screen === 'cal') return tb.calHtml(t);
+  if (screen === 'free') return tb.freeHtml(t);
+  if (screen === 'moodle') return tb.moodleHtml(guideHtml(true, true));
+  return tb.homeHtml(t);
+}
+const markCourse = root => { const el = root.querySelector('.ltb'); if (el) el.dataset.course = ui.learnCourse ?? ''; };
+// A new screen starts at the top with its title focused (after a click); a redraw of the same screen keeps focus.
+function drawToolbox(root, examCourses) {
+  const was = root.querySelector('.ltb'), html = toolboxHtml(examCourses);
+  const hadStage = !!root.querySelector('.learn-stage, .learn-flow');
+  if (was && was.dataset.screen === ui.learnScreen && was.dataset.course === (ui.learnCourse ?? '')) {
+    const focused = root.contains(document.activeElement) ? document.activeElement : null;
+    const fallback = planFocusFallback(focused);
+    const openFaq = !!root.querySelector('[data-key="learn-faq"][open]');
+    keepFocus(() => { root.innerHTML = html; });
+    if (ui.learnScreen === 'moodle') { const faq = root.querySelector('[data-key="learn-faq"]'); if (faq) faq.open = openFaq; selectDevice(); }
+    markCourse(root);
+    if (focused && !(root.contains(document.activeElement) && !document.activeElement.matches(':disabled'))) fallback();
+    return;
+  }
+  const moving = root.contains(document.activeElement);
+  root.innerHTML = html;
+  markCourse(root);
+  if (ui.learnScreen === 'moodle') selectDevice();
+  if (hadStage && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-stage'));
+  if (moving) {
+    const back = ui.learnScreen === 'home' && ui.learnBackTo ? root.querySelector(`[data-k="tb-card-${ui.learnBackTo}"]`) : null;
+    (back ?? $('learnTitle'))?.focus({ preventScroll: true });
+    if (!back && typeof scrollTo === 'function') scrollTo(0, 0);
+  }
+  ui.learnBackTo = null;
+}
+// The screen survives a reload of the tab (sessionStorage), so a reload of the daily plan stays on it; a new visit opens the toolbox.
+const SCREEN_KEY = 'afeka-sched-v1-learn-screen', SCREENS = ['home', 'map', 'cost', 'aguda', 'cal', 'free', 'moodle', 'plan'];
+let screenRead = false;
+function readScreen() {
+  if (screenRead) return;
+  screenRead = true;
+  let saved = null;
+  try { saved = sessionStorage.getItem(SCREEN_KEY); } catch { /* unavailable */ }
+  if (SCREENS.includes(saved)) ui.learnScreen = saved;
+}
+function goScreen(screen, course = null) {
+  if (!SCREENS.includes(screen) && screen !== 'course') return;
+  try { sessionStorage.setItem(SCREEN_KEY, screen === 'course' ? 'map' : screen); } catch { /* this page view only */ }
+  if (screen === 'home' && ui.learnScreen !== 'home') ui.learnBackTo = ui.learnScreen === 'course' ? 'map' : ui.learnScreen;
+  if (screen === 'course') ui.learnFrom = ui.learnScreen === 'course' ? ui.learnFrom : ui.learnScreen;
+  if (screen !== 'map') undo = null;
+  ui.learnScreen = screen;
+  ui.learnCourse = course;
+  if (screen === 'plan') { ui.learnSheet = false; ui.learnReady = false; }
+  draw();
+  // the clicked control is gone: the new screen's title takes focus (the toolbox and the flow do that themselves)
+  const root = $('learn');
+  if (root && !root.contains(document.activeElement)) {
+    $('learnTitle')?.focus({ preventScroll: true });
+    if (typeof scrollTo === 'function') scrollTo(0, 0);
+  }
+}
+// Sets every course's sitting at once (a way through the map, or one course), keeping the previous ones for "ביטול".
+function setSittings(next, text) {
+  const before = Object.fromEntries(source.courses.map(c => [c.id, state.choices[c.id]?.choice]));
+  let st = state, res = result;
+  for (const c of source.courses) {
+    if (!next[c.id] || next[c.id] === st.choices[c.id]?.choice) continue;
+    const r = editLearn(st, source, res, { type: 'choice', course: c.id, choice: next[c.id] }, today());
+    if (r.error) continue;
+    st = r.state; res = r.result;
+  }
+  state = st; result = res; error = '';
+  if (!app.noSave && !app.otherTab) saveFailed = !saveLearn(state);
+  undo = text ? { text, choices: before } : null;
+}
+function wayText(next) {
+  const moved = source.courses.filter(c => next[c.id] && next[c.id] !== state.choices[c.id]?.choice);
+  if (!moved.length) return null;
+  return moved.map(c => `${c.name} ${next[c.id] === 'b' ? 'עבר למועד ב׳' : 'חזר למועד א׳'}`).join(', ') + '.';
+}
+function toolboxAction(el) {
+  const act = el.dataset.tbAct;
+  if (act === 'way') {
+    const examCourses = examCoursesOf(buildStudyModel(source, state, today()));
+    const t = toolboxCtx(examCourses);
+    const way = tb.wayList(t).find(w => w.key === el.dataset.way);
+    if (!way) return;
+    setSittings(way.choices, wayText(way.choices));
+  } else if (act === 'undo' && undo) {
+    setSittings(undo.choices, null);
+  } else if (act === 'sit') {
+    const next = { [el.dataset.course]: el.dataset.moed };
+    const text = wayText(next);
+    setSittings(next, text);
+    if (text) { ui.learnScreen = ui.learnFrom === 'cost' ? 'cost' : 'map'; ui.learnCourse = null; if (ui.learnScreen !== 'map') undo = null; }
+  } else if (act === 'minprep') {
+    minPrep = Math.max(1, Math.min(7, minPrepDays() + Number(el.dataset.step)));
+    if (!app.noSave && !app.otherTab) try { localStorage.setItem(MIN_PREP_KEY, String(minPrep)); } catch { /* this visit only */ }
+  } else if (act === 'filter') {
+    freeFilter = el.dataset.filter === 'friends' ? 'friends' : 'all';
+  } else if (act === 'ics') {
+    examsExport();
+    return;
+  }
+  const moving = act === 'sit' && ui.learnScreen !== 'course';
+  if (moving) {
+    const root = $('learn');
+    root.innerHTML = toolboxHtml(examCoursesOf(buildStudyModel(source, state, today())));
+    markCourse(root);
+    (root.querySelector('.ltb-done .btn') ?? $('learnTitle'))?.focus({ preventScroll: true });
+    if (typeof scrollTo === 'function') scrollTo(0, 0);
+    return;
+  }
+  draw();
+}
+function examsExport() {
+  const model = buildStudyModel(source, state, today()), t = toolboxCtx(examCoursesOf(model));
+  const items = tb.calItems(t), dataset = source.parts[0]?.dataset;
+  const exams = items.filter(i => i.kind === 'exam');
+  if (!exams.length) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([examPeriodIcs({ exams, markers: items.filter(i => i.kind !== 'exam'), reminders })],
+    { type: 'text/calendar;charset=utf-8' }));
+  a.download = `afeka-exams-${dataset?.year ?? ''}.ics`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 function draw() {
   const root = $('learn');
   if (!root) return;
@@ -825,6 +1047,12 @@ function draw() {
     return;
   }
   const model = buildStudyModel(source, state, today()), examCourses = examCoursesOf(model);
+  if (ui.learnScreen !== 'plan') {
+    loadAguda();
+    assignColors(colors, [...examCourses, ...source.courses.filter(c => !examCourses.includes(c))].map(c => c.id));
+    drawToolbox(root, examCourses);
+    return;
+  }
   const step = guideStep(examCourses);
   if (step !== null) {
     assignColors(colors, examCourses.map(c => c.id));
@@ -1012,11 +1240,17 @@ function wire(root) {
       takeFocus(el); apply({ type: 'start', date: el.value });
     } else if (el.matches('[data-learn-saturday]')) {
       takeFocus(el); apply({ type: 'saturday', on: el.checked });
+    } else if (el.matches('[data-tb-rem]') && Object.hasOwn(reminders, el.dataset.tbRem)) {
+      takeFocus(el); reminders[el.dataset.tbRem] = el.checked; draw();
     }
   });
   root.addEventListener('click', e => {
+    const link = e.target.closest('a[data-learn-aguda]');
+    if (link) { copy(link.dataset.course, agudaToastText(link.dataset.course), 'מספר הקורס, להדבקה בחיפוש באתר האגודה:'); return; }
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
+    if (el.dataset.tb) { takeFocus(el); goScreen(el.dataset.tb, el.dataset.course ?? null); return; }
+    if (el.dataset.tbAct) { takeFocus(el); toolboxAction(el); return; }
     if (el.hasAttribute('data-learn-cancel')) { el.closest('dialog').close(); return; }
     if (el.dataset.learnGuide) { takeFocus(el); guide(el.dataset.learnGuide); return; }
     if (el.hasAttribute('data-learn-cap-step')) {
@@ -1122,6 +1356,8 @@ export function renderLearn() {
     wired = true;
     wire(root);
   }
+  readScreen();
+  guidedKeys(); // before the first save below: a board saved by this visit must not count as one built before the guided flow
   const res = current() ? shown() : null, data = res ? shownData() : null, edit = peekEdit();
   source = selectLearnSource(app, edit, data ? [{ data, dataset: app.state, res }] : []);
   // A missing search result is temporary; only an empty course list clears a loaded plan.

@@ -152,3 +152,45 @@ export function studyToIcs({ dataset, blocks, names }, now = new Date()) {
   }
   return calendar(lines);
 }
+
+// Learn's "exams in the calendar" tool: the chosen sitting of each exam, with optional reminders (a week before, and at 20:00 the evening
+// before), and all-day markers (end of classes, start of the next semester, days without classes). Pure.
+// exams: [{ id, name, moed: 'a' | 'b', date, time }]; markers: [{ key, date, to?, summary }]; reminders: { week, evening }.
+export function examPeriodIcs({ exams, markers = [], reminders = {} }, now = new Date()) {
+  const stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+    lines = [];
+  const alarm = (trigger, what) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:${trigger}`, `DESCRIPTION:${text(what)}`, 'END:VALARM'];
+  for (const e of exams) {
+    const sitting = e.moed === 'b' ? 'ב' : 'א',
+      startMin = e.time ? Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) : 0;
+    const when = e.time
+      ? [`DTSTART${TZ}${compact(e.date, e.time)}`, `DTEND${TZ}${compact(e.date, addHours(e.time, 3))}`]
+      : [`DTSTART;VALUE=DATE:${compact(e.date)}`];
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:learn-exam-${text(e.id)}-${e.moed}-${compact(e.date)}@afeka-scheduler`,
+      `DTSTAMP:${stamp}`,
+      ...when,
+      `SUMMARY:${text(`מבחן: ${e.name} (מועד ${sitting}׳)`)}`,
+      `DESCRIPTION:${text(e.time ? `${EXAM_END_ESTIMATE}\n${DISCLAIMER}` : DISCLAIMER)}`,
+      ...(reminders.week ? alarm('-P7D', `בעוד שבוע: מבחן ב${e.name}`) : []),
+      // 20:00 the evening before, counted back from the exam's start (midnight for an exam without a time)
+      ...(reminders.evening ? alarm(`-PT${24 * 60 - 20 * 60 + startMin}M`, `מחר: מבחן ב${e.name}`) : []),
+      'END:VEVENT'
+    );
+  }
+  for (const m of markers) {
+    const end = ymd(utc(m.to ?? m.date) + DAY_MS);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:learn-${text(m.key)}-${compact(m.date)}@afeka-scheduler`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${compact(m.date)}`,
+      `DTEND;VALUE=DATE:${compact(end)}`,
+      `SUMMARY:${text(m.summary)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    );
+  }
+  return calendar(lines);
+}

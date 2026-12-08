@@ -98,7 +98,11 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
       };
       if (!sessionStorage.getItem('__seeded')) {
         sessionStorage.setItem('__seeded', '1');
-        for (const [k, v] of Object.entries({ ...tourSeen, ...mode, ...items })) localStorage.setItem(k, v);
+        // a key 'session:<name>' seeds sessionStorage (Learn's screen survives a reload there), the rest localStorage
+        for (const [k, v] of Object.entries({ ...tourSeen, ...mode, ...items })) {
+          if (k.startsWith('session:')) sessionStorage.setItem(k.slice(8), v);
+          else localStorage.setItem(k, v);
+        }
       }
     },
     { items: seed, tourSeen: withTour ? null : TOUR_SEEN, mode: withModeChoice ? null : MODE_BUILD }
@@ -183,3 +187,18 @@ export const yedionXlsx = (cells) => {
   }));
 };
 export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+// Learn opens on its toolbox. Opens its daily plan and, the first time, walks the guided steps to the board (or stops at Learn's page
+// without a schedule, which has no toolbox): resolves once #learnExams shows.
+export async function learnBoard(page) {
+  await page.locator('.ltb, .learn-flow, #learnExams').first().waitFor({ timeout: 30000 });
+  if (await page.locator('.ltb').count()) {
+    await page.locator('.ltb [data-tb="plan"]').click();
+    await page.locator('.learn-flow, #learnExams').first().waitFor({ timeout: 30000 });
+  }
+  for (let i = 0; i < 6 && (await page.locator('.learn-flow').count()); i++) {
+    await page.locator('.learn-flow .learn-flow-next').click();
+    await page.waitForTimeout(30);
+  }
+  await page.locator('#learnExams').waitFor({ timeout: 30000 });
+}
