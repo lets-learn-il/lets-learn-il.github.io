@@ -1215,6 +1215,131 @@ const best = (r) => r.results[0];
 const inA = (p, id) => p.a.courses.includes(id),
   inB = (p, id) => !!p.b?.courses.includes(id);
 
+test('searchYear: an unpassed year-1 required course stays in every year-2 alternative', () => {
+  const { dataA, dataB } = yearFixture();
+  const r = searchYear({
+    dataA, dataB, state: yState({ choices: {}, profile: { year: 2 } }),
+    yearList: new Set(['P', 'N', 'OB']), requiredList: new Set(['M', 'P', 'N', 'OB']), weights: W
+  });
+  assert.equal(classify(dataA, yState({ choices: {} })).statuses.M.status, 'available');
+  assert.ok(r.results.length > 0);
+  for (const p of r.results) assert.equal(inA(p, 'M') + inB(p, 'M'), 1);
+});
+
+test('searchYear: clashing A-only default musts still return plans and report the other as missing', () => {
+  const dataA = semData('א', { X: yc('X', 3, [grp('XA', 1)]), Y: yc('Y', 3, [grp('YA', 1)]) });
+  const dataB = semData('ב', { X: yc('X', 3, []), Y: yc('Y', 3, []) });
+  const r = searchYear({ dataA, dataB, state: yState({ choices: {} }), yearList: new Set(), requiredList: new Set(['X', 'Y']), weights: W });
+  assert.ok(r.results.length > 0);
+  for (const p of r.results) {
+    assert.equal(p.a.courses.length, 1);
+    assert.deepEqual(p.missing, ['X', 'Y'].filter((id) => !inA(p, id)));
+  }
+});
+
+test('searchYear: A fallback preserves required coverage before the shortlist under free-day weighting', () => {
+  const parallel = [{ kind: 'מקביל', anyOf: [{ id: 'E0', name: 'E0' }] }];
+  const electives = Object.fromEntries(Array.from({ length: 6 }, (_, i) => {
+    const start = `${8 + i * 2}:00`, end = `${9 + i * 2}:50`;
+    return [`E${i}`, yc(`E${i}`, 3, [grp(`E${i}A`, 1, start, end)])];
+  }));
+  const dataA = semData('א', {
+    X: yc('X', 3, [grp('XA', 2)], parallel),
+    Y: yc('Y', 3, [grp('YA', 2)], parallel),
+    ...electives
+  });
+  const dataB = semData('ב', Object.fromEntries(Object.keys(dataA.courses).map((id) => [id, yc(id, 3, [])])));
+  const args = {
+    dataA, dataB, state: yState({ choices: {} }), yearList: new Set(Object.keys(electives)),
+    requiredList: new Set(['X', 'Y']), weights: { freeDays: 5 }, timeLimitMs: Infinity
+  };
+  // Explicit X proves that an alternative with just one missing default fits and scores -2.
+  const forced = searchYear({ ...args, state: yState({ choices: { X: 'must' } }) });
+  assert.deepEqual(best(forced).missing, ['Y']);
+  assert.equal(best(forced).score, -2);
+  const r = searchYear(args);
+  assert.ok(r.results.length > 0);
+  assert.equal(best(r).missing.length, 1, 'elective-only subsets must not crowd both defaults out of A\'s top 50');
+  assert.equal(best(r).score, -2);
+  for (const p of r.results) {
+    assert.ok(inA(p, 'X') || inA(p, 'Y'));
+    assert.ok(inA(p, 'E0'), 'the retained required course still needs its corequisite');
+    assert.deepEqual(p.missing, ['X', 'Y'].filter((id) => !inA(p, id)));
+  }
+});
+
+test('searchYear: the A credit cap relaxes defaults while retakes and explicit musts stay hard', () => {
+  const dataA = semData('א', { X: yc('X', 3, [grp('XA', 1)]), Y: yc('Y', 4, [grp('YA', 2)]) });
+  const dataB = semData('ב', { X: yc('X', 3, []), Y: yc('Y', 4, []) });
+  const args = { dataA, dataB, yearList: new Set(), requiredList: new Set(['X', 'Y']), weights: W, constraints: { maxCredits: 4 } };
+  for (const hard of [{ choices: { X: 'must' } }, { choices: {}, failed: { X: 1 } }]) {
+    const r = searchYear({ ...args, state: yState(hard) });
+    assert.ok(r.results.length > 0);
+    for (const p of r.results) {
+      assert.deepEqual(p.a.courses, ['X']);
+      assert.deepEqual(p.missing, ['Y']);
+    }
+  }
+  const hard = searchYear({ ...args, state: yState({ choices: { X: 'must', Y: 'must' } }) });
+  assert.equal(hard.results.length, 0, 'explicit A musts are not relaxed');
+});
+
+test('searchYear: B relaxes defaults before a retake or an explicit must', () => {
+  const dataA = semData('א', { X: yc('X', 3, []), Y: yc('Y', 4, []) });
+  const dataB = semData('ב', { X: yc('X', 3, [grp('XB', 1)]), Y: yc('Y', 4, [grp('YB', 1)]) });
+  for (const hard of [{ choices: { X: 'must' } }, { choices: {}, failed: { X: 1 } }]) {
+    const r = searchYear({ dataA, dataB, state: yState(hard), yearList: new Set(), requiredList: new Set(['X', 'Y']), weights: W });
+    assert.ok(r.results.length > 0);
+    for (const p of r.results) {
+      assert.deepEqual(p.b.courses, ['X']);
+      assert.deepEqual(p.missing, ['Y']);
+    }
+  }
+});
+
+test('searchYear: default musts offered only in B or opened after A land in B', () => {
+  const { dataA, dataB } = yearFixture();
+  const r = searchYear({
+    dataA, dataB, state: yState({ choices: { M: 'no' }, semesterOf: { P: 'א' } }),
+    yearList: new Set(), requiredList: new Set(['P', 'N', 'OB']), weights: W
+  });
+  assert.ok(r.results.length > 0);
+  for (const p of r.results) {
+    assert.ok(inA(p, 'P') && inB(p, 'N') && inB(p, 'OB'));
+    assert.deepEqual(p.missing, []);
+  }
+});
+
+test('searchYear: a conditional default must keeps its parallel course', () => {
+  const parallel = [{ kind: 'מקביל', anyOf: [{ id: 'Q', name: 'Q' }] }];
+  const dataA = semData('א', { P: yc('P', 3, [grp('PA', 1)], parallel), Q: yc('Q', 3, [grp('QA', 2)]) });
+  const dataB = semData('ב', { P: yc('P', 3, [], parallel), Q: yc('Q', 3, []) });
+  const r = searchYear({ dataA, dataB, state: yState({ choices: {} }), yearList: new Set(['Q']), requiredList: new Set(['P']), weights: W });
+  assert.ok(r.results.length > 0);
+  for (const p of r.results) assert.ok(inA(p, 'P') && inA(p, 'Q'));
+});
+
+test('search: single-semester default musts are soft while explicit musts and pins stay hard', () => {
+  for (const clash of [true, false]) {
+    const data = semData('א', { X: yc('X', 3, [grp('XA', 1)]), Y: yc('Y', 4, [grp('YA', clash ? 1 : 2)]) });
+    const args = {
+      data, courses: [{ id: 'X', mode: 'must', soft: true }, { id: 'Y', mode: 'must', soft: true }],
+      constraints: clash ? {} : { maxCredits: 4 }, weights: W
+    };
+    const r = search(args);
+    assert.ok(r.results.length > 0);
+    assert.ok(r.results.every((p) => p.courses.length === 1));
+    for (const hard of [
+      { courses: [{ id: 'X', mode: 'must' }, args.courses[1]] },
+      { pins: ['XA'] }
+    ]) {
+      const kept = search({ ...args, ...hard });
+      assert.ok(kept.results.length > 0);
+      assert.ok(kept.results.every((p) => p.courses.includes('X')));
+    }
+  }
+});
+
 test('searchYear: a must course lands in exactly one semester', () => {
   const { dataA, dataB } = yearFixture();
   const r = searchYear({ dataA, dataB, state: yState(), yearList: new Set(), weights: W });
@@ -2124,6 +2249,57 @@ const splitData = () =>
     O: one([grp('O1', 3, '08:00', '09:50')]),
   });
 const gs = (options) => options.map((o) => o.groups);
+
+test('searchYear: relaxing A defaults keeps split alternatives beside regular ones', () => {
+  const dataA = semData('א', {
+    S: yc('S', 3, splitData().courses.S.groups),
+    X: yc('X', 3, [grp('XA', 4)]), Y: yc('Y', 3, [grp('YA', 4)])
+  });
+  const dataB = semData('ב', { S: yc('S', 3, []), X: yc('X', 3, []), Y: yc('Y', 3, []) });
+  const r = searchYear({
+    dataA, dataB, state: yState({ choices: { S: 'optional' } }), yearList: new Set(),
+    requiredList: new Set(['X', 'Y']), weights: W, constraints: { split: true }, onlySplit: true, timeLimitMs: Infinity
+  });
+  assert.ok(r.results.length > 0);
+  assert.equal(r.results[0].missing.length, 1, 'the best split alternative keeps one of the clashing defaults');
+  for (const p of r.results) {
+    assert.ok(p.a.split.includes('S'));
+    // Soft defaults also permit the lower-ranked S-only plan; missing must describe each actual selection.
+    assert.deepEqual([...p.missing].sort(), ['X', 'Y'].filter((id) => !p.a.courses.includes(id)));
+  }
+});
+
+test('searchAll year mode: successful regular A plans do not suppress the split-only default fallback', () => {
+  const dataA = semData('א', {
+    S: yc('S', 3, splitData().courses.S.groups),
+    X: yc('X', 3, [grp('XA', 1, '10:00', '11:50')])
+  });
+  const dataB = semData('ב', { S: yc('S', 3, []), X: yc('X', 3, []) });
+  const args = {
+    year: {
+      dataA, dataB, state: yState({ choices: { S: 'optional' } }), yearList: new Set(), requiredList: new Set(['X']),
+      weights: W, constraints: { split: true }, timeLimitMs: Infinity
+    }
+  };
+  // With X optional the split tutorial fits; regular S+X already fits without relaxing X.
+  const optional = searchAll({ ...args, year: { ...args.year, state: yState({ choices: { S: 'optional', X: 'optional' } }) } });
+  assert.ok(optional.results.some((p) => p.a.groups.includes('T2')));
+  const r = searchAll(args);
+  assert.ok(r.results.some((p) => !p.split.length && inA(p, 'S') && inA(p, 'X')));
+  const split = r.results.find((p) => p.a.groups.includes('T2'));
+  assert.ok(split, 'the empty split branch must retry defaults even when regular S+X succeeds');
+  assert.deepEqual(split.a.split, ['S']);
+  assert.deepEqual(split.missing, ['X']);
+  for (const hard of [
+    { state: yState({ choices: { S: 'optional', X: 'must' } }) },
+    { state: yState({ choices: { S: 'optional' }, failed: { X: 1 } }) },
+    { pins: ['XA'] }
+  ]) {
+    const kept = searchAll({ year: { ...args.year, ...hard } });
+    assert.ok(kept.results.length > 0);
+    assert.ok(kept.results.every((p) => inA(p, 'X') && !p.split.length), 'explicit musts, retakes and pins stay hard');
+  }
+});
 
 test('split off: a lecture takes only its linked tutorial, and no plan is split', () => {
   const d = splitData();

@@ -200,26 +200,31 @@ export function scenarios(data, seed = 1) {
   const pool = mand((y) => y === study).filter((id) => data.courses[id].offered && !earlier.includes(id)),
     fails = [];
   while (pool.length && fails.length < 3) fails.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
-  const yearList = new Set(mand((y) => y === study));
+  const yearList = new Set(mand((y) => y === study)),
+    requiredList = new Set(mand((y) => y <= study));
   return [
     { name: 'S1', state: base([]) },
     { name: 'S2', state: base(earlier) },
     ...fails.map((id) => ({ name: `S3:${id}`, state: base(earlier, { [id]: 1 }) }))
-  ].map((x) => ({ ...x, yearList }));
+  ].map((x) => ({ ...x, yearList, requiredList }));
 }
 
 // A witness that some plan exists without constraints: no mandatory course and one course that fits alone (an option, no corequisite
 // it lacks), or brute force over the mandatory courses only when that is small enough to enumerate (otherwise it cannot tell: false).
 export function fits(data, courses, statuses) {
-  const must = courses.filter((c) => c.mode === 'must');
+  // The solver retries default musts as optional; the witness must use the same feasibility rules.
+  const must = courses.filter((c) => c.mode === 'must' && !c.soft);
   if (!must.length)
     return courses.some((c) => buildOptions(data.courses[c.id]).length && !statuses[c.id]?.missingParallel?.length);
   return must.reduce((n, c) => n * buildOptions(data.courses[c.id]).length, 1) <= 2e5 && bestCredits(data, must, statuses) > 0;
 }
 
-const candidates = (data, statuses, yearList) =>
+const candidates = (data, statuses, yearList, requiredList) =>
   Object.keys(data.courses)
-    .map((id) => ({ id, mode: modeFor(statuses[id]?.status, undefined, yearList.has(id)) }))
+    .map((id) => ({
+      id, mode: modeFor(statuses[id]?.status, undefined, yearList.has(id), requiredList.has(id)),
+      soft: requiredList.has(id) && statuses[id]?.status !== 'retake'
+    }))
     .filter((c) => c.mode === 'must' || c.mode === 'optional');
 const run = (data, statuses, courses, constraints, timeLimitMs, solve = search) =>
   solve({ data, courses, statuses, constraints, weights: DEFAULT.weights, friends: [], topK: 5, timeLimitMs });
@@ -231,7 +236,7 @@ const noPlan = (r) => !r.results.length && !r.partial;
 export function checkFile(file, data, { scenarios: only = null, seed = 1, timeLimitMs = 1500, solve = search } = {}) {
   const out = [],
     C = structuredClone(DEFAULT.constraints);
-  for (const { name, state, yearList } of scenarios(data, seed)) {
+  for (const { name, state, yearList, requiredList } of scenarios(data, seed)) {
     if (only && !only.some((o) => name.startsWith(o))) continue;
     const at = `${file} ${name} seed ${seed}`,
       st = classify(data, state).statuses,
@@ -244,7 +249,7 @@ export function checkFile(file, data, { scenarios: only = null, seed = 1, timeLi
       const after = classify(data, { ...state, passed: [...state.passed, y] }).statuses;
       for (const id of open) if (after[id].status === 'blocked') out.push(`${at}: passing ${y} blocks ${id}`);
     }
-    const courses = candidates(data, st, yearList);
+    const courses = candidates(data, st, yearList, requiredList);
     if (!courses.length) continue;
     const r = run(data, st, courses, C, timeLimitMs, solve);
     for (const p of r.results) out.push(...checkPlan(data, state, p, C).map((e) => `${at}: ${e}`));
@@ -337,17 +342,26 @@ export function shuffleSame(data, statuses, courses, solve = search) {
 // The year view for one cohort (א and ב files): every pair checked, and "most credits" / "most unlocks" ordered by the year's totals.
 export function checkYear(file, dataA, dataB, { seed = 1, timeLimitMs = 3000, solveYear = searchYear } = {}) {
   const out = [];
-  for (const { name, state, yearList } of scenarios(dataA, seed))
+  for (const { name, state, yearList, requiredList } of scenarios(dataA, seed))
     for (const sortBy of ['credits', 'unlocks']) {
       const at = `${file} year ${name} ${sortBy}`;
-      const r = solveYear({
-        dataA, dataB, state: { ...state, sortBy }, yearList, constraints: DEFAULT.constraints,
+      const args = {
+        dataA, dataB, state: { ...state, sortBy }, yearList, requiredList, constraints: DEFAULT.constraints,
         weights: { ...DEFAULT.weights, [sortBy]: 1e5 }, friends: [], timeLimitMs
-      });
+      };
+      const r = solveYear(args);
       for (const p of r.results)
         out.push(...checkYearPlan({ dataA, dataB, state, plan: p, constraints: DEFAULT.constraints }).map((e) => `${at}: ${e}`));
       out.push(...yearOrder(dataA, dataB, state, r.results, sortBy).map((e) => `${at}: ${e}`));
       if (!r.results.length && !r.diagnosis?.length) out.push(`${at}: no year plan and no reason given`);
+      else if (!r.results.length && requiredList.size) {
+        // Check defaults against a real counterfactual, not the failing solver's diagnosis. S3 can force an A-only
+        // retake whose groups are all full: making every default optional still cannot honour that hard retake.
+        const choices = { ...state.choices };
+        for (const id of requiredList) if (!choices[id] && !state.failed[id]) choices[id] = 'optional';
+        const baseline = searchYear({ ...args, state: { ...args.state, choices } });
+        if (!noPlan(baseline) || !baseline.diagnosis?.length) out.push(`${at}: no year plan with required courses`);
+      }
     }
   return out;
 }

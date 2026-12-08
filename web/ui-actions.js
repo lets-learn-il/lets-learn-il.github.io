@@ -2,6 +2,7 @@
 import {
   app,
   applyPendingBackup,
+  loadBackupLink,
   cleanBlocks,
   upsertFriend,
   friendName,
@@ -14,11 +15,13 @@ import {
   setUiReset,
   summerScope,
   DEFAULT,
-  OLD_WEIGHTS
+  OLD_WEIGHTS,
+  setEditSaveFailed
 } from './app.js';
 import { setStatus, cleanProfile, specRule, classify } from './rules.js';
-import { friendLink, backupLink, backupReadable } from './share.js';
-import { backupEdit } from './edit-state.js';
+import { friendLink, backupLink, backupReadable, backupFileText, parseBackupFile, FILE_MAX, readHash } from './share.js';
+import { backupEdit, getEdit, setEdit, saveEdit } from './edit-state.js';
+import { ackChanges, comparisonData } from './changes.js';
 import { toIcs } from './ics.js';
 import { groupIndex, openPop, pinWith, resGroups } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
@@ -26,7 +29,6 @@ import { openFriendEditor } from './ui-friend-editor.js';
 import { friendToast, gradeInput, rangeError, shareText, waUrl, SPLIT_WARNING, lecturerToast } from './ui-text.js';
 import {
   colors,
-  markOnboarded,
   acceptTerms,
   setFirstRun,
   firstRun,
@@ -43,20 +45,19 @@ import {
   focusWeek,
   shownTitle,
   $,
-  ui,
-  designOn
+  ui
 } from './ui-common.js';
 import { pinsWithoutSplit } from './solver-core.js';
 import { scheduleRun, probeCap, applyCapProbe } from './ui-search.js';
-import { renderBanner, renderView, go } from './ui-view.js';
-import { startTour, dueIntro } from './tour.js';
+import { renderBanner, renderNotice, renderView, go } from './ui-view.js';
+import { startTour } from './tour.js';
 import { avgLine, specSave, specView, importGrades, renderMe, enterList, renderRecordRegWarnings } from './ui-me.js';
 import { advisorPdfAct } from './ui-advisor-pdf.js';
 import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-first-run.js';
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
-import { openLessonMenu } from './ui-edit.js';
+import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
 
 // ---------- actions ----------
@@ -134,7 +135,7 @@ const clearPrint = () => {
 };
 // Capture phase: consume Escape before the shell's bubble listener can close a phone sheet.
 export function onHelpKey(e) {
-  if (!designOn() || e.key !== 'Escape' || e.defaultPrevented) return;
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
   const root = e.target.closest?.('#panel, #drawer, .a-fr-card');
   if (!root || document.querySelector('dialog:modal:not(#drawer)')) return;
   const section = e.target.closest('section, .a-help-head');
@@ -152,18 +153,43 @@ export function onHelpKey(e) {
 }
 // Escape closes the innermost row fold before the phone sheet; native summaries supply Enter/Space.
 export function onCourseFoldKey(e) {
-  if (!designOn() || e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog:modal')) return;
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog:modal')) return;
   const fold = e.target.closest?.('#panel .a-course-more[open]');
   if (!fold) return;
   e.preventDefault();
   e.stopPropagation();
-  fold.open = false;
+  // Close twins before a redraw reads them while the toggle event is still queued.
+  const root = fold.closest('#me') ?? fold.closest('#courses');
+  for (const twin of root.querySelectorAll('.a-course-more'))
+    if (twin.dataset.course === fold.dataset.course) twin.open = false;
   ui.courseOpen[fold.closest('#me') ? 'me' : 'courses'].delete(fold.dataset.course);
   fold.querySelector('summary').focus({ preventScroll: true });
 }
+let backupInput = null;
 export const ACT = {
+  changesHide() {
+    app.changesHidden = true;
+    renderNotice();
+  },
+  changesSeen() {
+    const edit = getEdit(), next = ackChanges(edit, comparisonData(edit, app), app.state);
+    setEdit(next);
+    if (!app.otherTab) setEditSaveFailed(!saveEdit(next));
+    renderNotice();
+    if (location.hash.startsWith('#edit')) acknowledgedEdit();
+  },
+  changesOther(el) {
+    openOthers(el.dataset.course);
+  },
+  regLineLoad() {
+    loadRegistered();
+  },
+  regLineHide() {
+    app.regLineHidden = true;
+    try { localStorage.setItem('afeka-sched-v1-regline', '1'); } catch { /* memory dismissal still works */ }
+    renderBanner();
+  },
   help(el) {
-    if (!designOn()) return;
     const id = el.getAttribute('aria-controls'), body = $(id);
     if (!body) return;
     const open = el.getAttribute('aria-expanded') !== 'true';
@@ -177,9 +203,8 @@ export const ACT = {
   reloadPage: () => location.reload(),
   async acceptTerms() {
     acceptTerms();
-    // design A: a restored backup is a whole record, so it ends the first-run pass
-    if ((await applyPendingBackup()) && designOn()) setFirstRun('done');
-    dueIntro();
+    // a restored backup is a whole record, so it ends the first-run pass
+    if (await applyPendingBackup()) setFirstRun('done');
     refresh();
     shownTitle()?.focus();
   }, // a friend link waits in app.friendLanding, a backup in app.pendingBackup
@@ -219,7 +244,6 @@ export const ACT = {
       if (stale()) return refresh();
       setFirstRun('done');
       clearFirstDraft();
-      dueIntro();
       refresh();
       shownTitle()?.focus();
       return;
@@ -242,18 +266,14 @@ export const ACT = {
     toStep(typeof reached === 'number' && reached > 1 ? reached : markOf(nextStep('start', app.state.profile.year)));
   },
   tour() {
-    if (designOn()) {
-      // A: the replay is in ☰; the menu closes first, and the tour returns to the ☰ button (the step bar is not on screen)
-      const d = $('drawer'),
-        start = () => startTour('intro', () => document.querySelector('.menu-btn'));
-      if (d.open) {
-        d.addEventListener('close', () => setTimeout(start), { once: true });
-        d.close();
-      } else start();
-      return;
-    }
-    startTour('intro', () => $('tourBtn'));
-  }, // the replay button in the step bar (WebKit does not focus a clicked button: focus goes back to it anyway)
+    // the replay is in ☰; the menu closes first, and the tour returns to the ☰ button
+    const d = $('drawer'),
+      start = () => startTour('intro', () => document.querySelector('.menu-btn'));
+    if (d.open) {
+      d.addEventListener('close', () => setTimeout(start), { once: true });
+      d.close();
+    } else start();
+  },
   gateTrack() {
     ui.gateTrack = true;
     renderMe();
@@ -282,11 +302,6 @@ export const ACT = {
     app.data.lists[el.dataset.li].courses.forEach((id) => setStatus(app.state, id, 'passed'));
     refresh();
   },
-  statusDone(el, e) {
-    e.preventDefault();
-    markOnboarded();
-    location.hash = '#courses';
-  },
   skip(el, e) {
     e.preventDefault();
     ($('layout').hidden || $('aBoard')?.inert ? shownTitle() : $('week'))?.focus(); // A: behind its gate the board is inert
@@ -313,19 +328,8 @@ export const ACT = {
     ui.detailsOpen = d.open = true;
     $(el.dataset.to)?.focus();
   },
-  menu: (el) => openPanel('menu', el), // the ☰ button and the edit page's mode label
-  mode(el) {
-    setMode(el.dataset.mode);
-    $('drawer').close(); // the link itself navigates
-  },
-  pickMode(el) {
-    setMode(el.dataset.mode);
-    if (el.dataset.mode === 'edit') location.hash = '#edit';
-    else {
-      refresh();
-      shownTitle()?.focus();
-    }
-  },
+  menu: (el) => openPanel('menu', el), // the ☰ button
+  mode: (el) => setMode(el.dataset.mode), // the build / improve tabs of the top bar: the link itself navigates
   closeDrawer: () => $('drawer').close(),
   prev: () => go(-1),
   next: () => go(1),
@@ -440,6 +444,49 @@ export const ACT = {
     const left = 'הגיבוי בלי המערכת הערוכה: היא ארוכה מדי לקישור.';
     copy(await backupLink(base, app.state), left, `${left} ההעתקה האוטומטית נכשלה. העתיקו מכאן:`);
   },
+  async backupFile() {
+    const failed = 'לא הצלחנו ליצור קובץ גיבוי';
+    try {
+      const base = location.origin + location.pathname;
+      const link = await backupLink(base, app.state, backupEdit()), hash = link.slice(link.indexOf('#'));
+      if ((await readHash(hash, { ...app.state, file: true }))?.type !== 'backup') return toast(failed);
+      const now = new Date(), text = backupFileText(hash, now.toISOString());
+      if (parseBackupFile(text).error) return toast(failed);
+      const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json;charset=utf-8' }));
+      a.download = `afeka-sched-backup-${date}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast('קובץ הגיבוי ירד');
+    } catch {
+      toast(failed);
+    }
+  },
+  backupLoad() {
+    if (!backupInput) {
+      backupInput = document.createElement('input');
+      backupInput.type = 'file';
+      backupInput.accept = '.json,application/json';
+      backupInput.hidden = true;
+      document.body.append(backupInput);
+      backupInput.addEventListener('change', async () => {
+        const file = backupInput.files[0];
+        try {
+          if (!file) return;
+          if (file.size > FILE_MAX) return toast('הקובץ גדול מדי לקובץ גיבוי');
+          const parsed = parseBackupFile(await file.text());
+          const error = parsed.error ?? await loadBackupLink(parsed.link);
+          if (error) toast(error);
+        } catch {
+          toast('קובץ הגיבוי פגום');
+        } finally {
+          backupInput.value = '';
+        }
+      });
+    }
+    backupInput.click();
+  },
   landingAdd: () => addFriend(app.friendLanding),
   landingDrop() {
     app.friendLanding = null;
@@ -460,7 +507,7 @@ export const ACT = {
     app.state.friends.splice(Number(el.dataset.i), 1);
     refresh();
     if (passOpen()) $('frFriendsH')?.focus(); // step 5: the friends' heading (a field would raise a phone's keyboard)
-    else $(designOn() ? 'friendsPageTitle' : 'prefsTitle')?.focus();
+    else $('friendsPageTitle')?.focus();
   },
   openFriendEditor: (el) => openFriendEditor({ onSave: saveManualFriend, returnFocusId: el.id }), // the button's own id: step 5 has one of its own
   editFriend: (el) =>
@@ -744,8 +791,8 @@ export const CHG = {
     else delete app.state.semesterOf[el.dataset.id];
   }, // a pin still wins in the solver
   pyear: (el) => {
-    // design A: a year that makes earlier years of the record asks what was passed in them (a card over the board) before anything changes
-    if (designOn() && !passOpen()) return pickYearWithEarlier(el);
+    // a year that makes earlier years of the record asks what was passed in them (a card over the board) before anything changes
+    if (!passOpen()) return pickYearWithEarlier(el);
     applyYear(el);
   },
   // step 2 of the first-run pass: a tick is the record at once (unticked means not passed), "עברתי את כולם" ticks the list

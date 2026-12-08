@@ -1,6 +1,7 @@
 // The edit page's saved state (spec: "Data"). Its own localStorage key, read through its own normalize: unknown or bad
 // fields are dropped, never trusted. Nothing here touches the build page's save (`afeka-sched-v1`).
 export const EDIT_KEY = 'afeka-sched-v1-edit';
+export const SLOTS_MAX = 5, NAME_MAX = 30;
 
 const SEMS = ['א', 'ב', 'קיץ'], VIA = ['code', 'name', 'grid', 'xlsx'], CONF = ['sure', 'weak', 'tie', 'none'];
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -15,8 +16,10 @@ export const emptyEdit = () => ({
   dataset: null,
   registered: false,
   owned: [],
+  snap: null,
   original: [],
   baseline: [],
+  slots: [],
   movable: [],
   swaps: {},
   added: [],
@@ -32,6 +35,47 @@ const lesson = (l) =>
     ? { course: l.course, name: l.name, type: l.type, group: l.group, day: l.day, start: l.start, end: l.end }
     : null;
 const lessons = (a) => (Array.isArray(a) ? a.map(lesson).filter(Boolean).slice(0, 100) : []);
+
+const slotName = (name) => typeof name === 'string' ? name.trim().slice(0, NAME_MAX) : '';
+function slotsOf(raw) {
+  const out = [];
+  for (const s of Array.isArray(raw) ? raw : []) {
+    if (!isObj(s)) continue;
+    const name = slotName(s.name), ls = lessons(s.lessons);
+    if (!name || !ls.length || out.some((s) => s.name === name)) continue;
+    out.push({ name, lessons: ls, at: str(s.at, 40) ? s.at : '' });
+    if (out.length === SLOTS_MAX) break;
+  }
+  return out;
+}
+
+export function saveSlot(st, name, ls, at = new Date().toISOString()) {
+  name = slotName(name);
+  const valid = lessons(ls), index = st.slots.findIndex((s) => s.name === name);
+  if (!name || !valid.length || (index < 0 && st.slots.length >= SLOTS_MAX)) return st;
+  const slot = { name, lessons: valid, at: str(at, 40) ? at : '' };
+  return { ...st, slots: index < 0 ? [...st.slots, slot] : st.slots.map((s, i) => i === index ? slot : s) };
+}
+export const dropSlot = (st, name) => ({ ...st, slots: st.slots.filter((s) => s.name !== name) });
+
+function snapOf(raw, owned) {
+  if (!isObj(raw) || !str(raw.at, 40) || !isObj(raw.groups)) return null;
+  const groups = {};
+  for (const id of owned.filter((id) => !id.startsWith('fixed:')).slice(0, 100)) {
+    const g = Object.hasOwn(raw.groups, id) && raw.groups[id];
+    if (!isObj(g)) continue;
+    const meets = (Array.isArray(g.meets) ? g.meets : [])
+      .filter((m) => isObj(m) && day(m.day) && hhmm(m.start) && hhmm(m.end)).slice(0, 20)
+      .map((m) => ({ day: m.day, start: m.start, end: m.end, room: str(m.room, 60) ? m.room : null }));
+    const exams = (Array.isArray(g.exams) ? g.exams : []).filter((e) =>
+      isObj(e) && str(e.kind, 20) && (str(e.moed, 20) || (Number.isInteger(e.moed) && e.moed > 0 && e.moed <= 100)) &&
+      str(e.date, 20) && !!e.date && strOrNull(e.time, 20)).slice(0, 10)
+      .map(({ kind, moed, date, time }) => ({ kind, moed, date, time }));
+    Object.defineProperty(groups, id, { value: { meets, lecturer: str(g.lecturer, 100) ? g.lecturer : null, exams,
+      ...(g.gone === true ? { gone: true } : {}) }, enumerable: true });
+  }
+  return { at: raw.at, groups };
+}
 
 // ReviewRow (web/friend-schedule.js), field by field
 const reviewRow = (r) => {
@@ -71,8 +115,10 @@ export function normalizeEdit(raw) {
   out.registered = raw.registered === true;
   out.original = lessons(raw.original);
   out.baseline = lessons(raw.baseline);
+  out.slots = slotsOf(raw.slots);
   const inOriginal = new Set(out.original.map((l) => l.group).filter(Boolean));
   out.owned = strs(raw.owned).filter((id) => inOriginal.has(id));
+  out.snap = snapOf(raw.snap, out.owned);
   out.movable = strs(raw.movable, 20, 100);
   out.added = strs(raw.added, 20, 100);
   out.removed = strs(raw.removed, 20, 100);
@@ -115,6 +161,8 @@ export function saveEdit(st) {
 let E = null;
 let held = null;
 let restored = 0;
+// Build-page hints may inspect an unregistered save without taking ownership of it or watching another tab's edits.
+export const peekEdit = () => E ?? loadEdit();
 export const getEdit = () => {
   if (!E) {
     E = loadEdit();
@@ -180,11 +228,13 @@ export function lessonsOf(groupIds, data) {
 
 const copy = (l) => l.map((x) => ({ ...x }));
 const cleared = { movable: [], swaps: {}, added: [], removed: [] };
+const sameDs = (a, b) => !!a && !!b && ['year', 'sem', 'program', 'startYear'].every((k) => a[k] === b[k]);
 
 export function loadSchedule(st, ls, dataset, registered) {
   const owned = registered ? [...new Set(ls.map((l) => l.group).filter(Boolean))] : [];
   return {
-    ...emptyEdit(), dataset, registered: registered === true, owned, original: copy(ls), baseline: copy(ls)
+    ...emptyEdit(), dataset, registered: registered === true, owned, original: copy(ls), baseline: copy(ls),
+    slots: sameDs(st.dataset, dataset) ? st.slots : []
   };
 }
 

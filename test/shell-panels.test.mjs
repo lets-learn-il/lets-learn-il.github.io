@@ -1,10 +1,10 @@
-// Design A's route model (web/shell-routes.js): a hash is a mode (build or improve) and a tool; the stage is the board or the edit page; the
+// Design A's route model (web/shell-routes.js): a hash is a mode (build, improve or learn) and a tool; the stage is the board, edit page or Learn page; the
 // overlay is the one tool panel that is open. Pure functions, so the whole table of docs/superpowers/plans/2026-11-21-design-a-adoption.md
 // section 2.2 is tested here, and the browser spec only has to show that the page follows them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from '../web/shell-routes.js';
-import { routeOf } from '../web/app.js';
+import { routeOf, hashOf, STEPS } from '../web/app.js';
 
 const FORMS = [
   ['', 'plan', { mode: 'build', tool: null }],
@@ -14,6 +14,7 @@ const FORMS = [
   ['#prefs', 'prefs', { mode: 'build', tool: 'wishes' }],
   ['#friends', 'friends', { mode: 'build', tool: 'friends' }],
   ['#out', 'out', { mode: 'build', tool: 'out' }],
+  ['#learn', 'learn', { mode: 'learn', tool: null }],
   ['#edit', 'edit', { mode: 'improve', tool: 'edit' }],
   ['#edit/changes', 'edit', { mode: 'improve', tool: 'changes' }],
   ['#edit/zzz', 'edit', { mode: 'improve', tool: 'edit' }], // any #edit/... is the edit route, step 1
@@ -37,6 +38,21 @@ test('a hash that is neither #friends nor #out is the live router\'s answer: cla
   assert.notEqual(viewOf('#friends'), routeOf('#friends'), 'which is why A compares its own views when it closes the overlays');
   assert.deepEqual(TOOLS.build, ['me', 'courses', 'wishes', 'friends', 'out']);
   assert.deepEqual(TOOLS.improve, ['mine', 'changes', 'me'], 'improve: the two screens of the edit page, and the record as an overlay');
+  for (const hash of ['#zzz', '#week', '#f=abc', '#b=abc', '#f=', '#b=', '#learn/zzz']) {
+    assert.equal(routeOf(hash), 'plan', hash);
+    assert.equal(viewOf(hash), 'plan', hash);
+    assert.deepEqual(routeA(hash), { mode: 'build', tool: null }, hash);
+  }
+});
+
+test('Learn is a standalone third stage', () => {
+  assert.equal(routeOf('#learn'), 'learn');
+  assert.equal(hashOf('learn'), '#learn');
+  assert.equal(viewOf('#learn'), 'learn');
+  assert.deepEqual(routeA('#learn'), { mode: 'learn', tool: null });
+  assert.equal(stageOf(routeA('#learn')), 'learn');
+  assert.deepEqual(STEPS, ['me', 'courses', 'prefs', 'plan'], 'Learn is outside the ordered build steps');
+  assert.equal(hashOfTool('learn'), undefined, 'Learn has no dock tool address');
 });
 
 test('the stage is the board in build mode and the edit page in improve mode', () => {
@@ -47,6 +63,16 @@ test('the stage is the board in build mode and the edit page in improve mode', (
 });
 
 const ctx = (o = {}) => ({ wide: false, program: true, gated: false, termsOk: true, ...o });
+test('Learn has no build or improve tool panel', () => {
+  for (const wide of [false, true])
+    for (const program of [false, true])
+      for (const gated of [false, true])
+        for (const termsOk of [false, true])
+          for (const overlay of new Set([undefined, null, ...TOOLS.build, ...TOOLS.improve]))
+            assert.equal(panelOf(routeA('#learn'), ctx({ wide, program, gated, termsOk, overlay })), null,
+              JSON.stringify({ wide, program, gated, termsOk, overlay }));
+});
+
 test('panelOf: a phone shows a tool only when asked for it', () => {
   assert.equal(panelOf(routeA(''), ctx()), null);
   assert.equal(panelOf(routeA('#courses'), ctx()), 'courses');
@@ -87,4 +113,15 @@ test('panelOf: in improve mode the only panel is the record, and only when the o
   assert.equal(panelOf(routeA('#edit'), ctx({ termsOk: true, overlay: 'me' })), 'me');
   assert.equal(panelOf(routeA('#edit'), ctx({ termsOk: false })), 'me', 'the terms first');
   assert.equal(panelOf(routeA('#courses'), ctx({ overlay: 'me' })), 'courses', 'the overlay is improve mode only');
+});
+
+test('the route after a cancelled restore is the route the user was on', () => {
+  for (const h of ['#me', '#courses', '#prefs', '', '#friends', '#out', '#edit']) assert.equal(hashOf(viewOf(h)), h, JSON.stringify(h));
+});
+
+test('cancelled restore returns to Learn', () => {
+  const keep = hashOf(viewOf('#learn'));
+  assert.equal(keep, '#learn');
+  assert.deepEqual(routeA(keep), { mode: 'learn', tool: null });
+  assert.equal(stageOf(routeA(keep)), 'learn');
 });
