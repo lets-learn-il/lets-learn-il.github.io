@@ -421,6 +421,10 @@ export const ui = {
   learnFoldOpen: new Set(), // A: open per-course readiness folds in Learn
   learnDayExpanded: new Set(), // A: expanded day cells in Learn board
   learnGuide: null, // the guided Learn flow's screen: null (the board) | 'intro' | 1 | 2 | 3
-  learnReady: false // the board was just built by the guided flow: its head says so
+  learnReady: false, // the board was just built by the guided flow: its head says so
+  learnScreen: 'home', // Learn's toolbox screen: 'home' | 'map' | 'course' | 'cost' | 'aguda' | 'cal' | 'free' | 'moodle' | 'plan' (the flow and the board)
+  learnCourse: null, // the course of the 'course' screen
+  learnFrom: null, // the screen the 'course' screen goes back to ('map' | 'cost')
+  learnBackTo: null // the tool card to focus when going back to the toolbox home
 }; // onShown: set by the progress map, called after every renderView (a switched alternative or a search result)
 // onResult: set by ui-plan.js, called when step 4 shows at least one alternative (the plans part of the tour)

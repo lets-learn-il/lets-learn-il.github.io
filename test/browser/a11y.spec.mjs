@@ -83,17 +83,20 @@ function learnSeed() {
   return { data, next, record, edit, learnState: planned.state };
 }
 
-async function visitLearn(t, size, scheme) {
+async function visitLearn(t, size, scheme, screen = 'plan') {
   const { data, next, record, edit, learnState } = learnSeed();
-  const seed = { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit) };
+  // the daily plan is the open tool of the toolbox, its guided steps done; or the toolbox itself (screen 'home')
+  const seed = { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit), 'session:afeka-sched-v1-learn-screen': screen,
+    'afeka-sched-v1-learn-guided': JSON.stringify([JSON.stringify([2027, 'א', 30, 2026])]) };
   const page = await visitIn(browser, t, size, seed, '#learn', scheme);
-  await page.locator('#learnExams').waitFor({ timeout: 30000 });
+  await page.locator(screen === 'plan' ? '#learnExams' : '.ltb').first().waitFor({ timeout: 30000 });
   await page.waitForLoadState('networkidle');
   await page.clock.setFixedTime(new Date(`${LEARN_TODAY}T12:00:00+02:00`));
   await page.context().route('**/data/afeka/2027-1/30-2026.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
   await page.context().route('**/data/afeka/2027-2/30-2026.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(next) }));
   await page.evaluate(({ key, st }) => localStorage.setItem(key, JSON.stringify(st)), { key: LEARN_KEY, st: learnState });
   await page.reload();
+  if (screen !== 'plan') return page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 }).then(() => page);
   await page.locator('#learn .learn-stage').waitFor({ state: 'visible', timeout: 30000 });
   await page.locator('#learnExams fieldset.learn-course').first().waitFor({ state: 'visible', timeout: 30000 });
   return page;
@@ -126,6 +129,28 @@ for (const [size, scheme] of COMBOS) {
       await page.locator('.learn-sheet-x').click();
       await page.locator('#learn .learn-stage[data-sheet="closed"]').waitFor();
       await check(page, 'learn exams sheet closed');
+    }
+    done();
+  });
+
+  test(`${size}/${scheme}: axe, Learn's toolbox and every tool`, async (t) => {
+    const { check, done } = checker(scheme);
+    const page = await visitLearn(t, size, scheme, 'home');
+    await check(page, 'learn toolbox');
+    for (const tool of ['map', 'cost', 'aguda', 'cal', 'free', 'moodle']) {
+      await page.locator(`[data-tb="${tool}"]`).first().click();
+      await page.locator(`.ltb[data-screen="${tool}"]`).waitFor();
+      if (tool === 'aguda') await page.locator('.ltb-aguda, .ltb-rows .hint').first().waitFor();
+      await check(page, `learn tool ${tool}`);
+      if (tool === 'map') {
+        await page.locator('.ltb-rows button.ltb-row').first().click();
+        await page.locator('.ltb[data-screen="course"]').waitFor();
+        await check(page, 'learn tool course');
+        await page.locator('[data-k="tb-back"]').click();
+        await page.locator('.ltb[data-screen="map"]').waitFor();
+      }
+      await page.locator('[data-k="tb-back"]').click();
+      await page.locator('.ltb[data-screen="home"]').waitFor();
     }
     done();
   });
@@ -311,7 +336,7 @@ for (const scheme of ['light', 'dark']) {
     for (const [hash, titleId, btnSel] of [
       ['#out', 'outTitle', '#out .a-tour-btn'],
       ['#prefs', 'prefsTitle', '#prefs .a-tour-btn'],
-      ['#learn', 'learnExamsTitle', '#learnExams .a-tour-btn']
+      ['#learn', 'learnTitle', '#learn .ltb-head .a-tour-btn'] // Learn opens on its toolbox
     ]) {
       await page.evaluate((h) => (location.hash = h), hash);
       const btn = page.locator(btnSel);

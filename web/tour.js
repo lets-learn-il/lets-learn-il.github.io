@@ -148,6 +148,23 @@ export const TOUR_PANEL_EDIT_SEARCH = [
   { sel: '.cs-chips', text: 'מסננים לפי יום, שעה, סמסטר או תוכנית, ומוסיפים או מחליפים קבוצה בשינויים.' }
 ];
 export const TOUR_PANEL_LEARN = [
+  // the toolbox (owner review, round 4): Learn opens on small tools
+  {
+    sel: '.ltb[data-screen="home"] .ltb-hero',
+    text: 'מפת תקופת המבחנים: כל המבחנים לפי תאריך, כמה ימי הכנה יש לפני כל אחד, ושלוש דרכים לעבור אותם.'
+  },
+  {
+    sel: '.ltb [data-k="tb-card-cost"]',
+    text: 'מה קורה אם קורס לא עובר השנה: מה נחסם בסמסטר הבא, כמה נ״ז נדחות ומתי הקורס נפתח שוב.'
+  },
+  {
+    sel: '.ltb [data-k="tb-card-aguda"]',
+    text: 'כמה מבחנים מהשנים הקודמות יש בארכיון של אגודת הסטודנטים, לכל קורס שלכם.'
+  },
+  {
+    sel: '.ltb [data-k="tb-card-plan"]',
+    text: 'תוכנית לימוד יומית, למי שרוצה: מה ללמוד בכל יום עד המבחנים.'
+  },
   {
     sel: '#learnExams .learn-exits',
     text: 'כדי לתכנן את תקופת המבחנים בוחרים קודם מערכת חדשה או טוענים מערכת קיימת.'

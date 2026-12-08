@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DONE, STUDENT, launch, visit as visitIn } from './helpers.mjs';
+import { DONE, STUDENT, launch, visit as visitIn, learnBoard } from './helpers.mjs';
 import { emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
 import { LEARN_KEY, selectLearnSource, emptyLearn, replanLearn, buildStudyModel, examOptions } from '../../web/learn-state.js';
 import { planStudy } from '../../web/learn-engine.js';
@@ -9,6 +9,7 @@ import { examWhen } from '../../web/ui-text.js';
 
 let browser;
 const GUIDED = 'afeka-sched-v1-learn-guided'; // the guided flow was done: these specs start on the board
+const SCREEN = 'session:afeka-sched-v1-learn-screen'; // ...of the daily plan, the toolbox's open tool (sessionStorage)
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
 const EDIT = 'afeka-sched-v1-edit', TODAY = '2027-01-23', IDS = ['30003', '30110'];
@@ -19,7 +20,7 @@ const course = (page, name) => page.locator('fieldset.learn-course').filter({
   has: page.locator(':scope > legend', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
 });
 const item = (page, id) => page.locator(`#learnPlan button[data-learn-action="item"][data-learn-id="${id}"]`);
-const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
+const ready = page => learnBoard(page); // the toolbox's daily plan, past the guided steps the first time
 const flowReady = page => page.locator('.learn-flow').waitFor({ timeout: 30000 });
 const enter = async page => { await page.locator('[data-k="tab-learn"]').click(); await ready(page); };
 const changed = async (page, predicate, arg) => assert.equal(predicate(await saved(page), arg), true);
@@ -52,7 +53,7 @@ async function fixture(t, { ids = IDS, today = TODAY, size = 'desktop', register
   const st = emptyLearn(source, today);
   patch(st, source);
   const planned = replanLearn(st, source, today);
-  const page = await visitIn(browser, t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify(guided ? [source.key] : []) }, '#learn');
+  const page = await visitIn(browser, t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify(guided ? [source.key] : []), [SCREEN]: 'plan' }, '#learn');
   const settled = guided ? ready : flowReady;
   await page.locator('#learnExams, .learn-flow').first().waitFor({ timeout: 30000 });
   await page.waitForLoadState('networkidle');

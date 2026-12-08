@@ -217,7 +217,7 @@ for (const size of Object.keys(SIZES)) {
     await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(empty);
     await opened(empty);
-    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[0].text, TOUR_PANEL_LEARN[8].text]);
+    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[4].text, TOUR_PANEL_LEARN[12].text]);
     assert.match(await stored(empty), /panel-learn/);
 
     const data = realSemA();
@@ -232,9 +232,9 @@ for (const size of Object.keys(SIZES)) {
     const edit = registeredEdit(data);
     const page = await visit(
       t,
-      // the guided Learn flow was done already: this walks the board
+      // the guided Learn flow was done already, and the daily plan is the open tool: this walks the board
       { ...DONE, ...TOUR_SEEN, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit),
-        'afeka-sched-v1-learn-guided': JSON.stringify([JSON.stringify([2027, 'א', 30, 2026])]) },
+        'afeka-sched-v1-learn-guided': JSON.stringify([JSON.stringify([2027, 'א', 30, 2026])]), 'session:afeka-sched-v1-learn-screen': 'plan' },
       '#learn'
     );
     await page.locator('#learnExams').waitFor({ timeout: 30000 });
@@ -249,23 +249,30 @@ for (const size of Object.keys(SIZES)) {
     await replayTour(page);
     await opened(page);
     assert.deepEqual(await walk(page), [
-      TOUR_PANEL_LEARN[1].text,
-      TOUR_PANEL_LEARN[2].text,
       TOUR_PANEL_LEARN[5].text,
       TOUR_PANEL_LEARN[6].text,
-      TOUR_PANEL_LEARN[7].text
+      TOUR_PANEL_LEARN[9].text,
+      TOUR_PANEL_LEARN[10].text,
+      TOUR_PANEL_LEARN[11].text
     ]);
     await page.locator('.dock [data-tool="moodle"]').click();
     await page.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(page);
     await opened(page);
     assert.deepEqual(await walk(page), [
-      TOUR_PANEL_LEARN[2].text,
-      TOUR_PANEL_LEARN[5].text,
       TOUR_PANEL_LEARN[6].text,
-      TOUR_PANEL_LEARN[7].text,
-      TOUR_PANEL_LEARN[8].text
+      TOUR_PANEL_LEARN[9].text,
+      TOUR_PANEL_LEARN[10].text,
+      TOUR_PANEL_LEARN[11].text,
+      TOUR_PANEL_LEARN[12].text
     ]);
+    // back to the toolbox: its tour walks the map card and the tool cards (a phone closes the tool sheet over the board first)
+    if (size === 'phone') await page.locator('.learn-sheet-x').click();
+    await page.locator('.ltb-backbar [data-tb="home"]').click();
+    await page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(await walk(page), TOUR_PANEL_LEARN.slice(0, 4).map((s) => s.text));
   });
 
   test(`${size}: panel-edit-* tours cover empty load, step 1, changes with notice and slots, and course search`, async (t) => {

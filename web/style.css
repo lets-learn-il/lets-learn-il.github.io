@@ -3862,3 +3862,153 @@ body.gated .tour-btn { display:none; }
 @media (min-width:1080px) {
   :root:root #learn:has(.learn-flow) { grid-column:1 / -1; grid-row:1 / 3; width:100%; margin:0; }
 }
+
+/* ---------- Learn: the toolbox (owner review, round 4): small tools on a white page; the daily plan is one of them ---------- */
+:root:root #learn:has(.ltb) { max-width:none; padding:0; background:var(--surface); min-height:calc(100dvh - var(--a-head, 56px)); }
+:root:root .ltb { background:var(--surface); color:var(--text); }
+:root:root .ltb-in {
+  display:flex; flex-direction:column; gap:var(--sp-3);
+  max-width:560px; margin-inline:auto; padding:var(--sp-4) var(--sp-5) var(--sp-6);
+}
+:root:root .ltb p { margin:0; }
+:root:root .ltb-head { display:flex; align-items:center; gap:var(--sp-1); }
+:root:root .ltb-head h2 { flex:1 1 auto; margin:0; font-size:24px; line-height:1.3; font-weight:700; }
+:root:root .ltb-head h2:focus { outline:none; }
+:root:root .ltb-head h2:focus-visible { outline:2px solid var(--primary); outline-offset:4px; border-radius:4px; }
+:root:root .ltb-back { flex:none; min-width:44px; min-height:44px; margin-inline-start:-12px; }
+:root:root .ltb-lead { font-size:15px; line-height:1.55; color:var(--text-2); }
+:root:root .ltb-cap { margin:var(--sp-2) 0 0; font-size:var(--fs-sm); font-weight:600; color:var(--text-3); }
+:root:root .ltb-empty { padding:var(--sp-4); border-radius:var(--radius); background:var(--surface-2); line-height:1.6; }
+:root:root .ltb-foot { margin-top:var(--sp-2); }
+:root:root .ltb [data-tone="ok"] { --tfg:var(--success); --tbg:var(--success-soft); }
+:root:root .ltb [data-tone="bad"] { --tfg:var(--danger); --tbg:var(--danger-soft); }
+:root:root .ltb [data-tone="mid"] { --tfg:var(--warning); --tbg:var(--warning-soft); }
+:root:root .ltb [data-tone="brand"] { --tfg:var(--primary); --tbg:var(--primary-soft); }
+:root:root .ltb [data-tone="none"] { --tfg:var(--text-2); --tbg:var(--surface-2); }
+:root:root .ltb-tag, :root:root .ltb-pill {
+  flex:none; align-self:center; padding:3px 10px; border-radius:999px; background:var(--tbg); color:var(--tfg);
+  font-size:13px; font-weight:600; line-height:1.35; text-align:center;
+}
+:root:root .ltb-tag { max-width:150px; border-radius:10px; font-size:12px; }
+
+/* home: the map card, then two columns of tools */
+:root:root .ltb-hero {
+  display:flex; flex-direction:column; gap:var(--sp-2); width:100%; padding:14px; border:0; border-radius:16px;
+  background:var(--primary); color:var(--on-primary); font:inherit; font-size:14px; line-height:1.5; text-align:start; cursor:pointer;
+}
+:root:root .ltb-hero:hover { background:var(--primary-hover); }
+:root:root .ltb-hero.is-empty { background:var(--surface-2); color:var(--text); cursor:default; }
+:root:root .ltb-hero-top { display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); }
+:root:root .ltb-hero-top b { font-size:17px; }
+:root:root .ltb-hero-badge {
+  padding:3px 9px; border-radius:999px; background:var(--surface); color:var(--danger); font-size:12px; font-weight:600;
+}
+:root:root .ltb-hero-bar { display:flex; gap:4px; padding:6px; border-radius:8px; background:var(--surface); }
+:root:root .ltb-hero-bar i { flex:1 1 0; height:8px; border-radius:4px; background:var(--tfg); }
+:root:root .ltb-cards { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin:0; padding:0; list-style:none; }
+:root:root .ltb-card {
+  display:flex; flex-direction:column; align-items:flex-start; gap:6px; width:100%; height:100%; min-height:116px; padding:12px;
+  border:1px solid var(--border); border-radius:14px; background:var(--surface); color:var(--text); font:inherit; text-align:start; cursor:pointer;
+}
+:root:root .ltb-card:hover { border-color:var(--border-strong); background:var(--surface-2); }
+:root:root .ltb-card-icon { color:var(--primary); }
+:root:root .ltb-card-icon .icon { width:22px; height:22px; }
+:root:root .ltb-card b { font-size:15px; line-height:1.3; }
+:root:root .ltb-card-line { font-size:13px; line-height:1.4; color:var(--text-2); }
+:root:root .ltb-card .ltb-tag { align-self:flex-start; }
+
+/* rows: exams, courses, windows */
+:root:root .ltb-rows, :root:root .ltb-evs { display:flex; flex-direction:column; margin:0; padding:0; list-style:none; }
+:root:root .ltb-row {
+  display:flex; align-items:center; gap:10px; width:100%; min-height:52px; padding:6px 0; border:0; border-bottom:1px solid var(--border);
+  background:none; color:var(--text); font:inherit; text-align:start;
+}
+:root:root button.ltb-row { cursor:pointer; }
+:root:root button.ltb-row:hover { background:var(--surface-2); }
+:root:root .ltb-date { flex:none; display:flex; flex-direction:column; align-items:center; width:46px; }
+:root:root .ltb-date small { font-size:12px; color:var(--text-3); }
+:root:root .ltb-date b { font-size:15px; font-variant-numeric:tabular-nums; }
+:root:root .ltb-bar { flex:none; align-self:stretch; width:4px; border-radius:2px; background:var(--cfg, var(--border-strong)); }
+:root:root .ltb-dot { flex:none; width:10px; height:10px; border-radius:50%; background:var(--cfg); }
+:root:root .ltb-name { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:2px; }
+:root:root .ltb-name b { font-size:15px; font-weight:600; }
+:root:root .ltb-name small { font-size:12px; color:var(--text-3); }
+:root:root .ltb-row-note { margin:2px 56px 6px 0; font-size:13px; line-height:1.45; color:var(--tfg); }
+:root:root .ltb-mark { display:flex; align-items:center; gap:10px; min-height:36px; font-size:13px; color:var(--text-2); }
+:root:root .ltb-mark span:first-child { flex:none; width:46px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
+:root:root .ltb-mark i { flex:1 1 auto; border-top:1px dashed var(--border-strong); }
+
+/* the map: three ways, the minimum prep days */
+:root:root .ltb-ways { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--sp-2); }
+:root:root .ltb-way {
+  display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:8px; border:1px solid var(--border-strong); border-radius:12px;
+  background:var(--surface); color:var(--text); font:inherit; text-align:start; cursor:pointer;
+}
+:root:root .ltb-way[aria-pressed="true"] { border:2px solid var(--primary); padding:7px; background:var(--primary-soft); }
+:root:root .ltb-way b { font-size:14px; line-height:1.25; }
+:root:root .ltb-way small { font-size:12px; line-height:1.35; color:var(--tfg); }
+:root:root .ltb-way .ltb-tag { align-self:flex-start; padding:1px 7px; font-size:11px; }
+:root:root .ltb-why, :root:root .ltb-box {
+  display:flex; flex-direction:column; gap:var(--sp-2); padding:12px 14px; border-radius:12px; background:var(--surface-2);
+  font-size:14px; line-height:1.5;
+}
+:root:root .ltb-box h3 { margin:0; font-size:14px; font-weight:600; }
+:root:root .ltb-box ul { margin:0; padding-inline-start:18px; color:var(--text-2); font-size:13px; line-height:1.55; }
+:root:root .ltb-why-btns { display:flex; gap:var(--sp-2); }
+:root:root .ltb-stepper { display:flex; align-items:center; gap:var(--sp-2); min-height:48px; }
+:root:root .ltb-stepper span { flex:1 1 auto; font-size:14px; font-weight:600; }
+:root:root .ltb-stepper .btn { min-width:44px; min-height:44px; font-size:18px; }
+:root:root .ltb-stepper output { min-width:24px; text-align:center; font-size:16px; font-weight:700; }
+:root:root .ltb-done { display:flex; align-items:center; gap:var(--sp-2); padding:6px 6px 6px 12px; border-radius:12px; background:var(--success-soft); }
+:root:root .ltb-done > .icon { flex:none; color:var(--success); }
+:root:root .ltb-done p { flex:1 1 auto; font-size:14px; line-height:1.4; }
+:root:root .ltb-actions { display:flex; flex-direction:column; gap:var(--sp-2); margin-top:var(--sp-2); }
+:root:root .ltb-actions .btn { min-height:44px; justify-content:center; }
+:root:root .ltb-big { flex-direction:column; min-height:52px; }
+:root:root .ltb-big small { font-size:12px; font-weight:400; opacity:.9; }
+
+/* one course: moed A against moed B */
+:root:root .ltb-cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:10px; }
+:root:root .ltb-col { display:flex; flex-direction:column; gap:var(--sp-2); padding:12px 10px; border:1px solid var(--border-strong); border-radius:14px; }
+:root:root .ltb-col.is-now { border:2px solid var(--primary); padding:11px 9px; background:var(--primary-soft); }
+:root:root .ltb-col-top { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:16px; }
+:root:root .ltb-col-date { font-size:13px; color:var(--text-2); font-variant-numeric:tabular-nums; }
+:root:root .ltb-col ul { display:flex; flex-direction:column; gap:6px; margin:0; padding:0; list-style:none; }
+:root:root .ltb-col li { display:flex; gap:6px; align-items:flex-start; font-size:13px; line-height:1.45; }
+:root:root .ltb-ic { flex:none; margin-top:2px; color:var(--tfg); }
+:root:root .ltb-ic .icon { width:16px; height:16px; stroke-width:2.6; }
+:root:root .ltb-rec { display:flex; flex-direction:column; gap:4px; padding:12px 14px; border-radius:12px; background:var(--primary-soft); }
+:root:root .ltb-rec h3 { margin:0; font-size:15px; font-weight:700; color:var(--primary); }
+:root:root .ltb-rec p { font-size:14px; line-height:1.5; }
+
+/* past exams, calendar, windows */
+:root:root .ltb-aguda { flex:none; gap:6px; min-height:44px; color:var(--primary); font-weight:600; text-decoration:none; }
+:root:root .ltb-aguda .icon { width:14px; height:14px; }
+:root:root .ltb-ev { display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; }
+:root:root .ltb-ev .ltb-bar { height:30px; align-self:center; }
+:root:root .ltb-ev b { flex:1 1 auto; font-weight:600; }
+:root:root .ltb-ev > span:last-child { font-size:13px; color:var(--text-2); font-variant-numeric:tabular-nums; }
+:root:root .ltb-ev.is-mark { min-height:36px; color:var(--text-2); }
+:root:root .ltb-ev.is-mark .ltb-bar { height:22px; }
+:root:root .ltb-ev.is-mark > span:nth-child(2) { flex:1 1 auto; font-size:13px; }
+:root:root .ltb-switches { display:flex; flex-direction:column; }
+:root:root .ltb-switch { display:flex; align-items:center; gap:10px; min-height:52px; border-bottom:1px solid var(--border); }
+:root:root .ltb-switch > span { flex:1 1 auto; display:flex; flex-direction:column; }
+:root:root .ltb-switch b { font-size:15px; font-weight:600; }
+:root:root .ltb-switch small { font-size:12px; color:var(--text-3); }
+:root:root .ltb-filters { display:flex; gap:var(--sp-2); }
+:root:root .ltb-filter { min-height:40px; border-radius:20px; }
+:root:root .ltb-filter[aria-pressed="true"] { background:var(--text); border-color:var(--text); color:var(--surface); }
+:root:root .ltb-win { display:flex; flex-direction:column; gap:4px; padding:8px 0; border-bottom:1px solid var(--border); }
+:root:root .ltb-win > div:first-child { display:flex; align-items:center; gap:var(--sp-2); font-variant-numeric:tabular-nums; }
+:root:root .ltb-win-day { flex:none; width:28px; }
+:root:root .ltb-win > div:first-child b:nth-child(2) { flex:1 1 auto; text-align:start; }
+:root:root .ltb-win > div:first-child span { font-size:13px; color:var(--text-2); }
+:root:root .ltb-chips { display:flex; flex-wrap:wrap; gap:6px; padding-inline-start:36px; }
+:root:root .ltb-chip { padding:2px 8px; border-radius:999px; background:var(--friend-soft); color:var(--friend); font-size:12px; font-weight:600; }
+:root:root .learn-guide.is-bare { display:flex; flex-direction:column; gap:var(--sp-3); }
+:root:root .ltb-backbar { margin-bottom:var(--sp-2); }
+:root:root .ltb-backbar .btn { gap:4px; min-height:44px; padding-inline:4px 10px; }
+@media (min-width:1080px) {
+  :root:root #learn:has(.ltb) { grid-column:1 / -1; grid-row:1 / 3; width:100%; margin:0; }
+}

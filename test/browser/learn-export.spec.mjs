@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { DONE, STUDENT, launch, visit as visitIn } from './helpers.mjs';
+import { DONE, STUDENT, launch, visit as visitIn, learnBoard } from './helpers.mjs';
 import { emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
 import { LEARN_KEY, selectLearnSource, emptyLearn, replanLearn } from '../../web/learn-state.js';
 import { decode, parseBackupFile } from '../../web/share.js';
@@ -14,7 +14,7 @@ after(async () => { await browser?.close(); });
 const EDIT = 'afeka-sched-v1-edit', KEY = 'afeka-sched-v1', TODAY = '2027-01-23', CID = '30003';
 const TIP = "מומלץ לייבא ליומן נפרד בשם 'לימוד למבחנים'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.";
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), LEARN_KEY);
-const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
+const ready = page => learnBoard(page); // the toolbox's daily plan, past the guided steps the first time
 const item = (page, id) => page.locator(`#learnPlan [data-learn-action="item"][data-learn-id="${id}"]`);
 const dayLock = (scope, date) =>
   scope.getByRole('button', { name: new RegExp(`^(?:לנעול יום|יום נעול) ${date.split('-').reverse().join('[./]')}$`) }).and(scope.locator('[data-learn-action="lock"]'));
@@ -45,7 +45,7 @@ async function fixture(t, { credits = 2 } = {}) {
   const initial = emptyLearn(source, TODAY);
   initial.serial = 87000; // Distinctive local block IDs make accidental payload embedding observable.
   const st = replanLearn(initial, source, TODAY).state;
-  const page = await visitIn(browser, t, 'desktop', { ...DONE, [KEY]: JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify([source.key]), 'unrelated-learn-test': 'keep' }, '#learn');
+  const page = await visitIn(browser, t, 'desktop', { ...DONE, [KEY]: JSON.stringify(record), [EDIT]: JSON.stringify(edit), [GUIDED]: JSON.stringify([source.key]), 'session:afeka-sched-v1-learn-screen': 'plan', 'unrelated-learn-test': 'keep' }, '#learn');
   await ready(page); await page.waitForLoadState('networkidle');
   await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00+02:00`));
   await page.context().route('**/data/afeka/2027-1/30-2026.json', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));

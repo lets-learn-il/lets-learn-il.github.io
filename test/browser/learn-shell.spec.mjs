@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DONE, STUDENT, visit, launch } from './helpers.mjs';
+import { DONE, STUDENT, visit, launch, learnBoard } from './helpers.mjs';
 import { EDIT_KEY, emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
 
 let browser;
@@ -77,6 +77,8 @@ test('third tab navigates from both existing modes and Back works', async t => {
     await ready(page);
     await current(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'learnTitle');
+    await learnBoard(page); // the toolbox's daily plan: its board and dock
+    assert.ok(['learnTitle', 'learnBoardTitle'].includes(await page.evaluate(() => document.activeElement.id)));
     assert.equal(await page.locator('#aBoard').isVisible(), false);
     assert.equal(await page.locator('.dock').isVisible(), true);
     assert.deepEqual(await page.locator('.dock .dk:visible').allTextContents(), ['בחינות', 'הגדרות', 'Moodle']);
@@ -134,6 +136,7 @@ test('source projection is refreshed on entry and refresh without searching', as
       original: [{ course: '30003', name: c.name, type: g.type ?? 'הרצאה', group: g.id, day: 4, start: '14:00', end: '15:50' }] });
     refresh();
   });
+  await learnBoard(page);
   await page.locator('#learnExams').getByText('המבחנים מתוך: המערכת הרשומה.').waitFor();
   assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
   assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
@@ -163,6 +166,7 @@ test('direct reload wins over remembered edit and runs no search or onboarding',
   });
   await page.reload();
   await ready(page);
+  await learnBoard(page);
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => window.__learnSearches), 0);
   assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
@@ -181,6 +185,8 @@ test('direct reload of #learn with a saved record computes the schedule and fill
   await page.reload();
   await page.locator('#learnExams p[role="status"]', { hasText: 'מחשבים את המערכת…' }).waitFor({ state: 'visible', timeout: 30000 });
   await ready(page);
+  await page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 }); // once computed, Learn opens on its toolbox
+  await learnBoard(page);
   await page.locator('#learnExams fieldset.learn-course').first().waitFor({ state: 'visible', timeout: 30000 });
   assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
   assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת שעל המסך בבניית מערכת.'));
