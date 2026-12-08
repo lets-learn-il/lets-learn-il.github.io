@@ -298,7 +298,8 @@ function block({ cid, c, g }, m, from, cls, pinned, fr, sr = '', lane = null) {
     aria-haspopup="dialog" style="--s:${toMin(m.start) - from * 60};--d:${d}${at}">
     <span class="sr">יום ${DAYS[m.day]}׳, </span>${srs}<span class="blk-name" title="${esc(heb(c.name))}">${nameHtml(c.name)}</span>
     <span class="blk-meta"><bdi dir="ltr">${esc(m.start)}<span class="blk-end">–${esc(m.end)}</span></bdi></span>
-    <span class="blk-room">${esc(typeLabel(g.type))}${m.room ? ` · ${esc(m.room)}` : ''}</span>
+    <span class="blk-room"><span class="blk-type">${esc(typeLabel(g.type))}</span>${m.room ? `<span class="blk-where"> · ${esc(m.room)}</span>` : ''}</span>
+    ${g.lecturer ? `<span class="blk-lect">${esc(lecturerText(g.lecturer))}</span>` : ''}
     ${pinned ? `<span class="blk-pin">${icon('pin')}<span class="sr">, נעוץ</span></span>` : ''}
     ${fr.length ? `<span class="blk-fr">${friendAvs(fr)}<span class="sr">, עם ${fr.map((f) => esc(f.name)).join(', ')}</span></span>` : ''}
     <span class="sr"> (${esc(cid)})</span></button>`;

@@ -847,7 +847,7 @@ details[open] > summary::after { transform:rotate(-135deg); }
   font-size:clamp(11px, min(11cqi, 22cqb), 14px);
   line-height:1.2;
 }
-.blk-meta, .blk-room {
+.blk-meta, .blk-room, .blk-lect {
   flex:none;
   min-width:0;
   font-size:clamp(10.5px, min(9.5cqi, 16cqb), 12px);
@@ -855,11 +855,22 @@ details[open] > summary::after { transform:rotate(-135deg); }
   color:var(--text-2);
 }
 .blk-meta { white-space:nowrap; overflow:hidden; text-overflow:clip; }
-.blk-room { display:none; white-space:nowrap; }
+.blk-room, .blk-lect { display:none; white-space:normal; overflow-wrap:anywhere; }
 /* 4-tier block sizing: wrap first, shrink via cqi/cqb, shed room/meta/friends, ellipsis only as last resort */
 @container (min-height:76px) { .blk:not(.has-fr) .blk-room { display:block; } }
 @container (min-height:94px) { .blk.has-fr .blk-room { display:block; } }
-@container (max-height:46px) { .blk-meta { display:none; } }
+@container (min-height:96px) { .blk:not(.has-fr) .blk-lect { display:block; } }
+@container (min-height:112px) { .blk.has-fr .blk-lect { display:block; } }
+@container (max-height:30px) { .blk-meta { display:none; } }
+/* a short lesson (under 80 minutes) keeps its hour and its room on one line under the name: "11:00 · 302 פיקוס" (owner review, V2.1) */
+.blk.short { flex-flow:row wrap; align-content:flex-start; column-gap:0; }
+.blk.short .blk-name { flex:1 0 100%; }
+.blk.short .blk-meta { flex:none; }
+.blk.short .blk-room { display:block; flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:clip; }
+.blk.short .blk-type, .blk.short .blk-lect { display:none; }
+.blk.short.has-fr .blk-room { display:none; }
+/* the build board drops the end hour to make room for the room; the improve page keeps the whole range (its lessons are compared side by side) */
+:root:root #week .blk.short .blk-end { display:none; }
 @container (max-height:58px) { .blk.has-fr .blk-meta { display:none; } }
 @container (max-width:96px) { .blk-end { display:none; } }
 @container (max-height:36px) {
@@ -3163,14 +3174,10 @@ body.gated .tour-btn { display:none; }
 :root:root .me-head > .busy { order:3; }
 :root:root .me-head > .a-tour-btn { margin-inline-start:auto; }
 :root:root .a-tour-btn {
-  flex:none; display:inline-flex; align-items:center; gap:6px; min-width:44px; min-height:36px; padding:0 var(--sp-3);
-  border:1px solid var(--primary); border-radius:999px; background:var(--primary-soft);
+  flex:none; min-width:44px; min-height:44px; padding:0 var(--sp-3);
   color:var(--primary); font-size:var(--fs-sm); font-weight:600;
 }
-:root:root .a-tour-btn .icon { width:16px; height:16px; }
 :root:root .a-tour-btn:hover { background:var(--surface-2); }
-/* a 44px target on touch, the pill drawn smaller inside it */
-@media (pointer:coarse) { :root:root .a-tour-btn { min-height:44px; } }
 :root:root .a-tour-btn:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
 /* One panel surface: the sections and course rows use dividers, including every status and selected course (Task B). */
 :root:root #panel :is(.me-card, .me-main, .course:not(.a-crs), .crs:not(.a-crs)) {
