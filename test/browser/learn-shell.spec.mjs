@@ -30,6 +30,8 @@ test('fresh direct Learn entry shows the guide and two exits', async t => {
   assert.equal(await page.title(), 'למידה · המערכת שלי · אפקה');
   await current(page);
   assert.equal(await page.locator('#firstRun').isVisible(), false);
+  assert.equal(await page.locator('.dock').isVisible(), false);
+  assert.equal(await page.locator('#learn .learn-stage').count(), 0);
   assert.equal(await page.locator('#learnExams p').textContent(), 'כדי לתכנן את תקופת המבחנים צריך קודם מערכת.');
   assert.deepEqual(await page.locator('#learnExams a').allTextContents(), ['מערכת חדשה', 'שיפור מערכת קיימת']);
   assert.equal(await page.locator('#learnExams input, #learnPlan').count(), 0);
@@ -76,10 +78,24 @@ test('third tab navigates from both existing modes and Back works', async t => {
     await current(page);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'learnTitle');
     assert.equal(await page.locator('#aBoard').isVisible(), false);
-    assert.equal(await page.locator('.dock').isVisible(), false);
+    assert.equal(await page.locator('.dock').isVisible(), true);
+    assert.deepEqual(await page.locator('.dock .dk:visible').allTextContents(), ['בחינות', 'הגדרות', 'Moodle']);
     assert.equal(await page.locator('#alts').isVisible(), false);
     assert.equal(await page.locator('#learnExams .learn-exits').count(), 0, 'a displayed schedule is a source');
     assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת שעל המסך בבניית מערכת.'));
+    for (const tool of ['learnSettings', 'moodle', 'exams']) {
+      await page.locator(`.dock [data-tool="${tool}"]`).click();
+      assert.equal(new URL(page.url()).hash, '#learn');
+      assert.equal(await page.locator(`.dock [data-tool="${tool}"]`).getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.evaluate(() => window.__learnSearches), 0, `switching to ${tool} does not search`);
+      if (tool === 'learnSettings') {
+        assert.equal(await page.locator('#learnSettingsTitle').isVisible(), true);
+        assert.equal(await page.locator('#learn input[type="number"]').count(), 0);
+      } else if (tool === 'moodle') {
+        assert.equal(await page.locator('#learnMoodle .learn-moodle-fold').evaluate(el => el.open), true);
+        assert.equal(await page.locator('#learn-device-google').isVisible(), true);
+      }
+    }
     assert.equal(await page.evaluate(async () => JSON.stringify((await import('/edit-state.js')).peekEdit())), before);
     assert.deepEqual(await page.evaluate(async () => (await import('/edit-state.js')).peekEdit().draft), draft);
     assert.equal(await page.evaluate(async () => {
@@ -218,6 +234,7 @@ test('Moodle guide has every verified label and no URL input', async t => {
   assert.deepEqual(await page.locator('#learnMoodle .seg label span').allTextContents(), ['Google Calendar (במחשב, שם זה עובד)', 'אנדרואיד', 'אייפון (יומן של אפל)']);
   assert.equal(await page.locator('#learn input:not([type="radio"]), #learn textarea, #learn input[type="file"]').count(), 0);
   assert.equal(await page.locator('#learnMoodle a').count(), 0, 'the calendar address is guide text');
+  assert.equal(await page.locator('#learnMoodle .learn-moodle-fold').getAttribute('open'), null);
   assert.equal(await page.locator('[data-key="learn-faq"]').getAttribute('open'), null);
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-learn')), null);
 });

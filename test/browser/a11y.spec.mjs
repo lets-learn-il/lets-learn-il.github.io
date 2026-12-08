@@ -3,8 +3,11 @@
 // The first-visit tour is marked seen for these specs (helpers.mjs); the tour test below shows it on purpose.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { SITE, SIZES, STUDENT, DONE, gradeSheetPdf, visit as visitIn, launch } from './helpers.mjs';
+import { emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
+import { LEARN_KEY, selectLearnSource, emptyLearn, replanLearn } from '../../web/learn-state.js';
 
 let browser;
 before(async () => {
@@ -53,7 +56,48 @@ function checker(scheme) {
 }
 
 const TERMS = { 'afeka-sched-v1-terms': '2' };
+const EDIT_KEY = 'afeka-sched-v1-edit';
+const LEARN_TODAY = '2027-01-23';
+const LEARN_IDS = ['30003', '30110'];
 const COMBOS = Object.keys(SIZES).flatMap((size) => ['light', 'dark'].map((scheme) => [size, scheme]));
+
+function learnSeed() {
+  const data = JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
+  const next = JSON.parse(readFileSync(new URL('../fixtures/real/2027-2/30-2026.json', import.meta.url), 'utf8'));
+  const exam = (moed, date, time = '09:00') => ({ kind: 'בחינה', moed, date, time });
+  LEARN_IDS.forEach((id, i) => data.courses[id].groups.forEach((g) => {
+    g.exams = [exam(1, i ? '2027-02-04' : '2027-01-29'), exam(2, i ? '2027-03-02' : '2027-02-15')];
+  }));
+  const groups = LEARN_IDS.flatMap((id) => {
+    const g = data.courses[id].groups.find((x) => x.primary);
+    return [g.id, ...g.linked];
+  });
+  const res = { courses: LEARN_IDS, groups }, dataset = datasetOf(data, STUDENT);
+  const edit = loadSchedule(emptyEdit(), lessonsOf(groups, data), dataset, true);
+  const record = {
+    ...STUDENT, scope: 'א', passed: [...STUDENT.passed.filter((id) => !LEARN_IDS.includes(id)), '30127'],
+    pins: groups, choices: Object.fromEntries(Object.keys(data.courses).map((id) => [id, LEARN_IDS.includes(id) ? 'must' : 'no']))
+  };
+  const source = selectLearnSource({ data, sem: { 'א': data, 'ב': next }, state: record }, edit, [{ data, dataset, res }]);
+  const planned = replanLearn(emptyLearn(source, LEARN_TODAY), source, LEARN_TODAY);
+  return { data, next, record, edit, learnState: planned.state };
+}
+
+async function visitLearn(t, size, scheme) {
+  const { data, next, record, edit, learnState } = learnSeed();
+  const seed = { ...DONE, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit) };
+  const page = await visitIn(browser, t, size, seed, '#learn', scheme);
+  await page.locator('#learnExams').waitFor({ timeout: 30000 });
+  await page.waitForLoadState('networkidle');
+  await page.clock.setFixedTime(new Date(`${LEARN_TODAY}T12:00:00+02:00`));
+  await page.context().route('**/data/afeka/2027-1/30-2026.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) }));
+  await page.context().route('**/data/afeka/2027-2/30-2026.json', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(next) }));
+  await page.evaluate(({ key, st }) => localStorage.setItem(key, JSON.stringify(st)), { key: LEARN_KEY, st: learnState });
+  await page.reload();
+  await page.locator('#learn .learn-stage').waitFor({ state: 'visible', timeout: 30000 });
+  await page.locator('#learnExams fieldset.learn-course').first().waitFor({ state: 'visible', timeout: 30000 });
+  return page;
+}
 
 for (const [size, scheme] of COMBOS) {
   const visit = (t, seed, hash) => visitIn(browser, t, size, seed, hash, scheme);
@@ -71,6 +115,18 @@ for (const [size, scheme] of COMBOS) {
       });
     await page.locator('dialog.dlg-rows[open]').waitFor({ timeout: 30000 });
     await check(page, 'grade-sheet preview');
+    done();
+  });
+
+  test(`${size}/${scheme}: axe, Learn with a registered schedule`, async (t) => {
+    const { check, done } = checker(scheme);
+    const page = await visitLearn(t, size, scheme);
+    await check(page, size === 'phone' ? 'learn exams sheet open' : 'learn exams');
+    if (size === 'phone') {
+      await page.locator('.learn-sheet-x').click();
+      await page.locator('#learn .learn-stage[data-sheet="closed"]').waitFor();
+      await check(page, 'learn exams sheet closed');
+    }
     done();
   });
 }

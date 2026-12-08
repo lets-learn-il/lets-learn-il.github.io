@@ -23,7 +23,7 @@ import { renderPrefs } from './ui-drawer.js';
 import { addFriend, ACT, CHG, onHelpKey, onCourseFoldKey } from './ui-actions.js';
 import { tourCheck, tourOnce, introPending, shellPending, onTourEnd } from './tour.js';
 import { shellInit, applyShell, openTool, closeTool, routeFocus, routeScroll, navReason, viewOf, boardClear, toggleEditSheet,
-  expandPhoneSheet } from './ui-shell.js';
+  toggleLearnSheet, expandPhoneSheet } from './ui-shell.js';
 
 // Read at module load, before init() (awaiting the data) strips a friend or backup hash: a visit with a link is not a first visit.
 // Someone who already made the entry choice ("מאיפה מתחילים") is not on a first visit, even if they never left step 1: they open on the week
@@ -93,6 +93,7 @@ function onHash() {
     if (app.data) renderTop();
     if (search) scheduleRun();
     renderLearn();
+    applyShell();
     settle(reason);
     return;
   }
@@ -151,6 +152,7 @@ function renderAll(runSearch = true) {
     renderTop();
     if (search) scheduleRun();
     renderLearn();
+    applyShell();
     return;
   }
   if (isEditHash(location.hash)) {
@@ -326,6 +328,7 @@ ACT.tool = (el) => openTool(el.dataset.tool, el); // design A's dock (ui-shell.j
 ACT.closeTool = () => closeTool();
 ACT.learnExport = () => learnExport();
 ACT.editSheet = () => toggleEditSheet(); // the phone's sheet over the improve week
+ACT.learnSheet = () => toggleLearnSheet(); // the phone's sheet over the Learn board
 ACT.expandSheet = (el) => expandPhoneSheet(el);
 // a card of A's alternatives column (ui-view.js renderAltColumn). WebKit does not focus a clicked button: take focus so keepFocus finds the twin card
 ACT.altPick = (el) => {

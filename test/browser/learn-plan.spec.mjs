@@ -14,11 +14,10 @@ const EDIT = 'afeka-sched-v1-edit', TODAY = '2027-01-23', IDS = ['30003', '30110
 const real = sem => JSON.parse(readFileSync(new URL(`../fixtures/real/2027-${sem}/30-2026.json`, import.meta.url), 'utf8'));
 const exam = (moed, date, time = '09:00') => ({ kind: 'בחינה', moed, date, time });
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)), LEARN_KEY);
-const need = (page, name) => page.getByRole('slider', { name: `כמה זמן להשקיע ב${name}?`, exact: true });
 const course = (page, name) => page.locator('fieldset.learn-course').filter({
   has: page.locator(':scope > legend', { hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
 });
-const done = (page, id) => page.locator(`[data-learn-action="done"][data-learn-id="${id}"]`);
+const item = (page, id) => page.locator(`#learnPlan button[data-learn-action="item"][data-learn-id="${id}"]`);
 const ready = page => page.locator('#learnExams').waitFor({ timeout: 30000 });
 const enter = async page => { await page.locator('[data-k="tab-learn"]').click(); await ready(page); };
 const changed = async (page, predicate, arg) => assert.equal(predicate(await saved(page), arg), true);
@@ -69,26 +68,55 @@ async function fixture(t, { ids = IDS, today = TODAY, size = 'desktop', register
   }
   return { page, data, next, source, st: planned.state, result: planned.result, names: ids.map(id => data.courses[id].name) };
 }
-async function slide(page, name, value) {
-  const input = need(page, name);
-  assert.equal(await input.getAttribute('type'), 'range');
-  assert.equal(await input.evaluate(el => el.hasAttribute('data-learn-need')), true);
-  await input.evaluate((el, value) => {
-    el.value = String(value);
-    el.dispatchEvent(new Event('input', { bubbles: true }));
-  }, value);
-  await input.dispatchEvent('change');
+async function openCourseFold(page, name) {
+  const toggle = course(page, name).locator('[data-learn-fold]');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  await course(page, name).locator('.learn-course-fold').waitFor({ state: 'visible' });
+}
+async function stepHours(page, name, deltaSteps) {
+  await openCourseFold(page, name);
+  const dir = deltaSteps < 0 ? '-1' : '1';
+  const btn = course(page, name).locator(`.learn-estimate [data-learn-step="${dir}"]`);
+  for (let i = 0; i < Math.abs(deltaSteps); i++) await btn.click();
+}
+async function openItem(page, id) {
+  const button = item(page, id);
+  await button.scrollIntoViewIfNeeded();
+  await button.click();
+  const dialog = page.locator('dialog.learn-dialog[open]').last();
+  await dialog.waitFor({ state: 'visible' });
+  return dialog;
+}
+async function closeDialog(dialog) {
+  await dialog.locator('[data-learn-cancel]').click();
+  await dialog.waitFor({ state: 'detached' });
+}
+async function toggleDone(page, id) {
+  const dialog = await openItem(page, id);
+  await dialog.locator(`[data-learn-action="done"][data-learn-id="${id}"]`).click();
+  await closeDialog(dialog);
+}
+async function readItemDialog(page, id) {
+  const dialog = await openItem(page, id);
+  const donePressed = await dialog.locator(`[data-learn-action="done"][data-learn-id="${id}"]`).getAttribute('aria-pressed');
+  const lockBtn = dialog.locator('[data-learn-action="lock"]');
+  const lockPressed = await lockBtn.getAttribute('aria-pressed');
+  const lockLabel = await lockBtn.getAttribute('aria-label');
+  await closeDialog(dialog);
+  return { donePressed, lockPressed, lockLabel };
 }
 async function move(page, id, date, period) {
-  const button = page.locator(`[data-learn-action="move"][data-learn-id="${id}"]`);
+  const button = item(page, id);
+  await button.scrollIntoViewIfNeeded();
   await button.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.locator('dialog[open]').last();
+  const dialog = page.locator('dialog.learn-dialog[open]').last();
+  await dialog.waitFor({ state: 'visible' });
   await dialog.locator('input[type="date"]').fill(date);
   await dialog.locator('select').selectOption(period);
-  await dialog.getByRole('button', { name: /אישור|שמירה|להזיז|הזזה/ }).click();
+  await dialog.locator('[data-learn-action="move"]').click();
+  await dialog.waitFor({ state: 'detached' });
 }
-const lock = (page, date) => page.getByRole('button', { name: new RegExp(`^(?:לנעול יום|יום נעול) ${date.split('-').reverse().join('[./]')}$`) }).and(page.locator('[data-learn-action="lock"]'));
 
 test('registered source wins and line names it', async t => {
   const { page, data, names } = await fixture(t);
@@ -102,9 +130,10 @@ test('registered source wins and line names it', async t => {
     (await import('/ui-learn.js')).renderLearn();
   });
   assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const a = course(page, names[0]).getByLabel('מועד א', { exact: true });
   assert.equal(await a.isChecked(), true);
+  await openCourseFold(page, names[0]);
   assert.ok((await course(page, names[0]).innerText()).includes(examWhen({ date: '2027-01-29' })));
   const original = await page.evaluate(async () => (await import('/edit-state.js')).peekEdit().original);
   assert.deepEqual(original.map(l => l.group).sort(), lessonsOf(['273000302', '273000302/1', '273011005', '273011005/1'], data).map(l => l.group).sort());
@@ -116,7 +145,7 @@ test('registered source wins and line names it', async t => {
       (await import('/ui-learn.js')).renderLearn();
     }, mismatch);
     assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת שעל המסך בבניית מערכת.'));
-    assert.equal(await need(page, names[0]).count(), 0);
+    assert.equal(await course(page, names[0]).count(), 0);
   }
   const watch = await visitIn(browser, t, 'desktop', DONE);
   await watch.locator('#week .blk').first().waitFor({ timeout: 30000 });
@@ -137,30 +166,33 @@ test('A B and defer update dates free days and same-day warning', async t => {
   }, patch(st) {
     st.blocks = [{ id: 'b1', course: IDS[0], date: '2027-01-22', period: 'evening', kind: 'main', done: true, fixed: false }]; st.serial = 1;
   } });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
+  assert.deepEqual(await course(page, names[0]).locator('.learn-opt-title').allTextContents(), ['א׳', 'ב׳', 'דחייה']);
   for (const name of names) assert.equal(await course(page, name).getByLabel('מועד א', { exact: true }).isChecked(), true);
   assert.match(await course(page, names[0]).innerText(), /התנגש|אותו יום/);
-  // The unselected B option also reports its hypothetical date, free dates and clash after the other course selects B.
   await course(page, names[1]).getByLabel('מועד ב', { exact: true }).check();
   await changed(page, st => st.choices['30110'].choice === 'b');
   const options = examOptions(source, { ...st, choices: { ...st.choices, '30110': { ...st.choices['30110'], choice: 'b' } } }, TODAY);
+  const optA = options.find(o => o.course === IDS[0] && o.moed === 'a');
+  const optB = options.find(o => o.course === IDS[0] && o.moed === 'b');
   const row = course(page, names[0]);
-  for (const option of options.filter(o => o.course === IDS[0])) {
-    const label = row.getByLabel(option.moed === 'a' ? 'מועד א' : 'מועד ב', { exact: true }).locator('xpath=ancestor::label[1]');
-    assert.match(await label.innerText(), new RegExp(option.freeDays === 1 ? 'יום פנוי אחד' : `${option.freeDays} ימים פנויים`));
-    assert.equal(/התנגש|אותו יום/.test(await label.innerText()), option.clashes.length > 0);
-  }
+  await openCourseFold(page, names[0]);
+  assert.match(await row.innerText(), new RegExp(optA.freeDays === 1 ? 'יום פנוי אחד' : `${optA.freeDays} ימים פנויים`));
+  assert.equal(await row.locator('.learn-clash-line').count(), 0);
+  await openCourseFold(page, names[1]);
   assert.match(await course(page, names[1]).innerText(), /לא ידוע/, 'unknown time stays unknown');
   await row.getByLabel('מועד ב', { exact: true }).check();
   await changed(page, st => st.choices['30003'].examDate === '2027-02-15');
-  await row.getByLabel('לדחות', { exact: true }).check();
+  assert.match(await row.locator('.learn-clash-line').innerText(), /התנגש|אותו יום/);
+  assert.match(await row.innerText(), new RegExp(optB.freeDays === 1 ? 'יום פנוי אחד' : `${optB.freeDays} ימים פנויים`));
+  await row.getByLabel('דחייה', { exact: true }).check();
   await changed(page, st => st.choices['30003'].choice === 'defer');
   const after = await saved(page);
   assert.deepEqual(after.blocks.filter(b => b.course === IDS[0]).map(b => [b.id, b.done]), [['b1', true]]);
   assert.equal(after.choices[IDS[0]].examDate, null);
   assert.match(await row.innerText(), /2\.5/);
   const unknown = await fixture(t, { ids: [IDS[0]], modify(data) { data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, null), exam(2, null)]; }); } });
-  await need(unknown.page, unknown.names[0]).waitFor();
+  await openCourseFold(unknown.page, unknown.names[0]);
   assert.match(await course(unknown.page, unknown.names[0]).innerText(), /לא ידוע/);
   assert.equal(await course(unknown.page, unknown.names[0]).getByLabel('מועד ב', { exact: true }).isDisabled(), true);
 });
@@ -173,8 +205,8 @@ test('defer shows credits dependents and unknown future', async t => {
     next.courses[IDS[1]].noHours = false;
     next.courses[IDS[0]].offered = true;
   } });
-  await need(page, names[0]).waitFor();
-  await course(page, names[0]).getByLabel('לדחות', { exact: true }).check();
+  await course(page, names[0]).waitFor();
+  await course(page, names[0]).getByLabel('דחייה', { exact: true }).check();
   await changed(page, st => st.choices['30003'].choice === 'defer');
   const text = await course(page, names[0]).innerText();
   assert.match(text, /2\.5/);
@@ -195,27 +227,65 @@ test('weights start date Saturday and manual need replan', async t => {
   const { page, names } = await fixture(t, { today: '2027-01-09', modify(data) {
     data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, '2027-01-31'), exam(2, '2027-02-15')]; });
   } });
-  await need(page, names[0]).waitFor();
-  assert.equal(await page.getByRole('spinbutton', { name: /יום עם (שיעורים|לימודים)/ }).inputValue(), '1');
-  assert.equal(await page.getByRole('spinbutton', { name: /ימים? (רגילים|רגיל|בלי לימודים)/ }).inputValue(), '3');
-  assert.equal(await page.getByRole('spinbutton', { name: 'שישי' }).inputValue(), '2');
-  assert.equal(await page.getByRole('checkbox', { name: /שבת/ }).isChecked(), false);
+  await course(page, names[0]).waitFor();
   const teaching = (await saved(page)).blocks.filter(b => b.date <= '2027-01-22');
   assert.ok(teaching.length && teaching.every(b => b.period === 'evening'));
   assert.ok(Object.values(Object.groupBy(teaching, b => b.date)).every(bs => bs.length <= 1));
+  await page.locator('.dock [data-tool="learnSettings"]').click();
+  await page.locator('#learnSettings').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#learn input[type="number"]').count(), 0);
+  assert.equal(await page.locator('[data-learn-cap-hours="teaching"]').textContent(), 'כשעתיים');
+  assert.equal(await page.locator('[data-k="learn-cap-teaching-inc"]').isDisabled(), true);
+  assert.equal(await page.locator('[data-k="learn-cap-teaching-dec"]').isDisabled(), false);
+  assert.equal(await page.locator('[data-learn-cap-hours="ordinary"]').textContent(), '6 שעות');
+  assert.equal(await page.locator('[data-k="learn-cap-ordinary-inc"]').isDisabled(), true);
+  assert.equal(await page.locator('[data-k="learn-cap-ordinary-dec"]').isDisabled(), false);
+  assert.equal(await page.locator('[data-learn-cap-hours="friday"]').textContent(), '4 שעות');
+  assert.equal(await page.locator('[data-k="learn-cap-friday-dec"]').isDisabled(), false);
+  assert.equal(await page.locator('[data-k="learn-cap-friday-inc"]').isDisabled(), false);
+  assert.equal(await page.getByRole('checkbox', { name: /לימוד בשבת · שעתיים בערב/ }).isChecked(), false);
+  for (const btn of await page.locator('#learnSettings .learn-cap-btn').all()) {
+    const box = await btn.boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, 'capacity stepper is >= 44x44');
+  }
+  await page.locator('[data-k="learn-cap-teaching-dec"]').click();
+  await changed(page, st => st.capacity.teaching === 0);
+  assert.equal(await page.locator('[data-learn-cap-hours="teaching"]').textContent(), '0 שעות');
+  assert.equal(await page.locator('[data-k="learn-cap-teaching-dec"]').isDisabled(), true);
+  await page.locator('[data-k="learn-cap-teaching-inc"]').click();
+  await changed(page, st => st.capacity.teaching === 1);
+  assert.equal(await page.locator('[data-learn-cap-hours="teaching"]').textContent(), 'כשעתיים');
+  assert.equal(await page.locator('[data-k="learn-cap-teaching-inc"]').isDisabled(), true);
+  await page.locator('[data-k="learn-cap-friday-inc"]').click();
+  await changed(page, st => st.capacity.friday === 3);
+  assert.equal(await page.locator('[data-learn-cap-hours="friday"]').textContent(), '6 שעות');
+  assert.equal(await page.locator('[data-k="learn-cap-friday-inc"]').isDisabled(), true);
+  await page.locator('[data-k="learn-cap-friday-dec"]').click();
+  await changed(page, st => st.capacity.friday === 2);
+  assert.equal(await page.locator('[data-learn-cap-hours="friday"]').textContent(), '4 שעות');
+  const rules = page.locator('.learn-rules-fold');
+  assert.equal(await rules.locator('[data-k="sum-learn-rules"]').textContent(), 'איך מחושבות שעות הלימוד והימים הפנויים?');
+  await rules.locator('[data-k="sum-learn-rules"]').click();
+  assert.ok((await rules.innerText()).includes('ומתוכננות עד 4 שעות'));
+  assert.doesNotMatch(await page.locator('#learnSettings').innerText(), /בלוק/);
+  await page.locator('.dock [data-tool="exams"]').click();
+  await course(page, names[0]).waitFor();
+  await openCourseFold(page, names[0]);
   for (const [label, total] of [['שולט', 3], ['חלקית', 5], ['מאפס', 8]]) {
     await course(page, names[0]).getByRole('button', { name: label, exact: true }).click();
     await changed(page, (st, n) => st.choices['30003'].target === n, total);
-    assert.equal(await need(page, names[0]).inputValue(), String(total));
+    assert.equal(await course(page, names[0]).locator('[data-learn-hours]').textContent(), `כ-${total * 2} שעות לימוד`);
     if (label === 'שולט') assert.ok((await saved(page)).blocks.filter(b => b.course === IDS[0]).every(b => b.date >= '2027-01-23'));
   }
+  await page.locator('.dock [data-tool="learnSettings"]').click();
   const start = page.getByLabel(/תאריך התחלה|מתחילים ללמוד/);
   const beforeStart = new Set((await saved(page)).blocks.map(b => b.id));
   await start.fill('2027-01-24'); await start.dispatchEvent('change');
   await changed(page, st => st.start === '2027-01-24');
   await page.getByRole('checkbox', { name: /שבת/ }).check();
   await changed(page, st => st.saturday);
-  await slide(page, names[1], 10);
+  await page.locator('.dock [data-tool="exams"]').click();
+  await stepHours(page, names[1], 10 - (await saved(page)).choices[IDS[1]].target);
   let state = await saved(page);
   assert.ok(state.blocks.filter(b => new Date(`${b.date}T00:00:00Z`).getUTCDay() === 6).every(b => b.period === 'evening'));
   assert.ok(state.blocks.filter(b => !beforeStart.has(b.id)).every(b => b.date >= '2027-01-24'));
@@ -225,12 +295,10 @@ test('weights start date Saturday and manual need replan', async t => {
     const recovery = state.blocks.filter(b => b.date === date);
     assert.ok(recovery.length <= 2 && recovery.every(b => b.period !== 'morning'));
   }
+  await page.locator('.dock [data-tool="learnSettings"]').click();
   const before = await saved(page);
   await start.fill(''); await start.dispatchEvent('change');
-  const ordinary = page.getByRole('spinbutton', { name: /ימים? (רגילים|רגיל|בלי לימודים)/ });
-  await ordinary.evaluate(el => { el.value = '4'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.getByRole('spinbutton', { name: /יום עם (שיעורים|לימודים)/ }).evaluate(el => { el.value = '2'; el.dispatchEvent(new Event('change', { bubbles: true })); });
-  assert.deepEqual(await saved(page), before, 'invalid date and capacity keep the last valid plan');
+  assert.deepEqual(await saved(page), before, 'invalid date keeps the last valid plan');
   await page.getByRole('checkbox', { name: /שבת/ }).uncheck(); await changed(page, st => !st.saturday);
   state = await saved(page);
   assert.ok(state.blocks.every(b => new Date(`${b.date}T00:00:00Z`).getUTCDay() !== 6));
@@ -239,23 +307,23 @@ test('weights start date Saturday and manual need replan', async t => {
     (await import('/ui-learn.js')).renderLearn();
   });
   assert.equal(await page.locator('#learnShortage:visible').count(), 0);
-  assert.equal(await page.locator('#learnPlan [data-learn-action="done"]:visible').count(), 0, 'missing calendar cannot claim a plan');
+  assert.equal(await page.locator('#learnPlan [data-learn-action="item"]:visible').count(), 0, 'missing calendar cannot claim a plan');
 });
 
 test('proven shortage precedes the plan with useful suggestions', async t => {
   const f = await fixture(t, { ids: [IDS[0]], modify(data) { data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, '2027-01-25'), exam(2, '2027-02-15')]; }); } });
   const { page, names } = f;
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   assert.equal(f.result.missing, 2);
   const shortage = page.locator('#learnShortage[role="status"]');
   await shortage.waitFor();
-  assert.ok((await shortage.innerText()).includes('חסרים 2 בלוקים'));
+  assert.ok((await shortage.innerText()).includes('חסרות כ-4 שעות'));
   assert.equal(await shortage.evaluate(el => !!(el.compareDocumentPosition(document.getElementById('learnPlan')) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
   assert.equal(await shortage.getByText('לפתוח את השבת', { exact: true }).isVisible(), true);
   assert.equal(await shortage.getByText(`להעביר ${names[0]} למועד ב`, { exact: true }).isVisible(), true);
-  assert.equal(await shortage.getByText('להוסיף בלוק בימים בלי לימודים', { exact: true }).count(), 0, 'ordinary is already 3');
-  assert.equal(await shortage.getByText('להוסיף בלוק בשישי', { exact: true }).count(), 0, 'no Friday before this exam');
-  assert.doesNotMatch(await shortage.innerText(), /להקדים|בעבר/);
+  assert.equal(await shortage.getByText('להוסיף שעתיים בימים בלי לימודים', { exact: true }).count(), 0, 'ordinary is already 3');
+  assert.equal(await shortage.getByText('להוסיף שעתיים בשישי', { exact: true }).count(), 0, 'no Friday before this exam');
+  assert.doesNotMatch(await shortage.innerText(), /להקדים|בעבר|בלוק/);
   await shortage.getByText('לפתוח את השבת', { exact: true }).click();
   await changed(page, st => st.saturday);
   assert.equal(planStudy(buildStudyModel(f.source, await saved(page), TODAY).input).missing, 1);
@@ -272,25 +340,26 @@ test('proven shortage precedes the plan with useful suggestions', async t => {
     data.courses[IDS[0]].credits = 4;
     data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, '2027-02-01'), exam(2, '2027-01-31')]; });
   }, patch(st) { st.capacity.ordinary = 1; st.capacity.friday = 1; } });
-  await need(five.page, five.names[0]).waitFor();
+  await course(five.page, five.names[0]).waitFor();
   assert.equal(five.result.missing, 5);
   const suggestions = five.page.locator('#learnShortage');
-  assert.ok((await suggestions.innerText()).includes('חסרים 3 במקום 5'));
+  assert.ok((await suggestions.innerText()).includes('חסרות כ-6 שעות במקום כ-10 שעות'));
   assert.equal(await suggestions.getByText(`להעביר ${five.names[0]} למועד ב`, { exact: true }).count(), 0);
-  for (const [day, label] of [['ordinary', 'להוסיף בלוק בימים בלי לימודים'], ['friday', 'להוסיף בלוק בשישי']]) {
+  for (const [day, label] of [['ordinary', 'להוסיף שעתיים בימים בלי לימודים'], ['friday', 'להוסיף שעתיים בשישי']]) {
     const trial = structuredClone(five.st); trial.capacity[day]++;
     assert.ok(planStudy(buildStudyModel(five.source, trial, '2027-01-28').input).missing < 5);
     assert.equal(await suggestions.getByText(label, { exact: true }).isVisible(), true);
   }
   const free = await fixture(t, { modify(data) { data.courses[IDS[0]].groups.forEach(g => { g.exams = [exam(1, '2027-01-25')]; }); }, patch(st) { st.choices[IDS[1]].target = 0; } });
-  await need(free.page, free.names[0]).waitFor();
+  await course(free.page, free.names[0]).waitFor();
   assert.ok(free.result.missing > 0 && free.result.freeBlocks > 0);
-  assert.ok((await free.page.locator('#learn').innerText()).includes(`נשארו ${free.result.freeBlocks} בלוקים פנויים`));
+  const freeExpected = free.result.freeBlocks === 1 ? 'נשארו כשעתיים פנויות' : `נשארו כ-${free.result.freeBlocks * 2} שעות פנויות`;
+  assert.ok((await free.page.locator('#learn').innerText()).includes(freeExpected));
 });
 
 test('consecutive exams show the exact preparation warning', async t => {
   const { page, names } = await fixture(t, { modify(data) { data.courses[IDS[1]].groups.forEach(g => { g.exams = [exam(1, '2027-01-30')]; }); } });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   assert.equal(await page.getByText(`אין יום הכנה מלא לפני ${names[1]}: המבחן הקודם יום לפני`, { exact: true }).isVisible(), true);
   assert.ok((await saved(page)).blocks.every(b => !['2027-01-29', '2027-01-30'].includes(b.date)));
   for (const [date, gap] of [['2027-01-23', 7], ['2027-01-24', 6]]) {
@@ -298,67 +367,79 @@ test('consecutive exams show the exact preparation warning', async t => {
       st.choices[IDS[0]].target = 1;
       st.blocks = [{ id: 'b1', course: IDS[0], date, period: 'evening', kind: 'main', done: true, fixed: false }]; st.serial = 1;
     } });
-    await need(f.page, f.names[0]).waitFor();
+    await course(f.page, f.names[0]).waitFor();
     assert.equal(await f.page.getByText(`${f.names[0]}: לא נלמד ${gap} ימים לפני המבחן`, { exact: true }).count(), gap === 7 ? 1 : 0);
     assert.equal((await saved(f.page)).blocks.length, 1, 'no maintenance beyond the target');
   }
 });
 
-test('need slider value is the total', async t => {
+test('readiness fold starts closed and פחות/יותר step total hours in 2-hour increments', async t => {
   const { page, names } = await fixture(t, { ids: [IDS[0]], modify(data) { data.courses[IDS[0]].credits = 2; }, patch(st) {
     st.choices[IDS[0]].target = 8;
     st.blocks = ['20', '21', '22'].map((d, i) => ({ id: `b${i + 1}`, course: IDS[0], date: `2027-01-${d}`, period: 'evening', kind: 'main', done: true, fixed: false })); st.serial = 3;
   } });
-  const slider = need(page, names[0]); await slider.waitFor();
-  assert.equal(await slider.inputValue(), '8');
-  assert.equal(await slider.getAttribute('aria-valuetext'), '8 בלוקים, כ-16 שעות');
-  assert.ok((await course(page, names[0]).innerText()).includes('מתוכם 3 בוצעו'));
-  assert.equal(await slider.getAttribute('step'), '1');
-  assert.equal(await slider.getAttribute('min'), '3');
-  assert.equal(await slider.getAttribute('max'), '11');
-  assert.equal(await slider.evaluate(el => el.list?.options.length), 3);
-  assert.equal(await course(page, names[0]).locator('input[type="number"]').count(), 0);
-  // RTL native ranges increase to the left. Exercise both keys without assuming browser direction defaults.
-  await slider.focus(); await page.keyboard.press('ArrowRight');
-  const afterRight = Number(await need(page, names[0]).inputValue());
-  assert.equal(Math.abs(afterRight - 8), 1);
-  // WebKit does not mirror range arrows in RTL; use the direction this engine actually showed.
-  const decrease = afterRight < 8 ? 'ArrowRight' : 'ArrowLeft';
-  await page.keyboard.press('ArrowLeft');
-  assert.equal(await need(page, names[0]).inputValue(), '8');
-  await need(page, names[0]).press('Home');
-  assert.equal(await need(page, names[0]).inputValue(), '3');
-  await need(page, names[0]).press(decrease);
-  assert.equal(await need(page, names[0]).inputValue(), '3', 'keyboard cannot go below completed work');
-  await slide(page, names[0], 6);
-  await page.evaluate(key => {
-    window.__learnWrites = 0; const set = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (k, v) { if (k === key) window.__learnWrites++; return set.call(this, k, v); };
-  }, LEARN_KEY);
-  await slider.evaluate(el => { el.value = '7'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  assert.equal(await slider.getAttribute('aria-valuetext'), '7 בלוקים, כ-14 שעות');
-  assert.equal((await saved(page)).choices[IDS[0]].target, 6, 'input changes only the readout');
-  await slider.evaluate(el => { el.value = '8'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  await slider.dispatchEvent('change');
-  assert.equal(await page.evaluate(() => window.__learnWrites), 1, 'one change persists one edit');
-  assert.equal((await saved(page)).choices[IDS[0]].target, 8, '3 done plus 5 remaining, never 11');
-  for (const [label, total] of [['שולט', 3], ['חלקית', 4], ['מאפס', 6]]) {
-    await course(page, names[0]).getByRole('button', { name: label, exact: true }).click();
+  const row = course(page, names[0]);
+  await row.waitFor();
+  const toggle = row.locator('[data-learn-fold]');
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(await row.locator('.learn-estimate').isVisible(), false);
+  assert.equal(await page.locator('input[type="range"]').count(), 0);
+  await openCourseFold(page, names[0]);
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+  const est = row.locator('.learn-estimate');
+  const hours = est.locator('[data-learn-hours]');
+  const less = est.locator('[data-learn-step="-1"]');
+  const more = est.locator('[data-learn-step="1"]');
+  assert.ok((await est.innerText()).includes('כמה אתם שולטים בחומר?'));
+  assert.equal(await hours.textContent(), 'כ-16 שעות לימוד');
+  assert.ok((await est.innerText()).includes('מתוכן כ-6 שעות בוצעו'));
+  assert.equal(await less.textContent(), 'פחות');
+  assert.equal(await more.textContent(), 'יותר');
+  assert.equal(await row.locator('input[type="number"]').count(), 0);
+  await stepHours(page, names[0], -1);
+  await changed(page, st => st.choices[IDS[0]].target === 7);
+  assert.equal(await hours.textContent(), 'כ-14 שעות לימוד');
+  await stepHours(page, names[0], -4);
+  await changed(page, st => st.choices[IDS[0]].target === 3);
+  assert.equal(await hours.textContent(), 'כ-6 שעות לימוד');
+  assert.equal(await less.isDisabled(), true, 'cannot step below completed work');
+  await stepHours(page, names[0], 8);
+  await changed(page, st => st.choices[IDS[0]].target === 11);
+  assert.equal(await hours.textContent(), 'כ-22 שעות לימוד');
+  assert.equal(await more.isDisabled(), true, 'cannot step above max');
+  for (const [label, total, expected] of [
+    ['שולט', 3, 'כ-6 שעות לימוד'],
+    ['חלקית', 4, 'כ-8 שעות לימוד'],
+    ['מאפס', 6, 'כ-12 שעות לימוד']
+  ]) {
+    await row.getByRole('button', { name: label, exact: true }).click();
     await changed(page, (st, total) => st.choices['30003'].target === total, total);
+    assert.equal(await hours.textContent(), expected);
   }
+  const small = await fixture(t, { ids: [IDS[0]], modify(data) { data.courses[IDS[0]].credits = 2; }, patch(st) {
+    st.choices[IDS[0]].target = 1;
+  } });
+  await openCourseFold(small.page, small.names[0]);
+  const smallHours = course(small.page, small.names[0]).locator('[data-learn-hours]');
+  assert.equal(await smallHours.textContent(), 'כשעתיים');
+  await stepHours(small.page, small.names[0], -1);
+  await changed(small.page, st => st.choices[IDS[0]].target === 0);
+  assert.equal(await smallHours.textContent(), '0 שעות לימוד');
+  assert.equal(await course(small.page, small.names[0]).locator('[data-learn-step="-1"]').isDisabled(), true);
   const unknown = await fixture(t, { ids: [IDS[0]], modify(data) { data.courses[IDS[0]].credits = null; } });
-  await need(unknown.page, unknown.names[0]).waitFor();
-  assert.ok((await course(unknown.page, unknown.names[0]).innerText()).includes('לא נקבע'));
+  await openCourseFold(unknown.page, unknown.names[0]);
+  assert.equal(await course(unknown.page, unknown.names[0]).locator('[data-learn-hours]').textContent(), 'לא נקבע');
   assert.equal(await unknown.page.locator('#learnShortage:visible').count(), 0);
-  assert.equal(await unknown.page.locator('#learnPlan [data-learn-action="done"]:visible').count(), 0);
-  await slide(unknown.page, unknown.names[0], 4);
+  assert.equal(await unknown.page.locator('#learnPlan [data-learn-action="item"]:visible').count(), 0);
+  await stepHours(unknown.page, unknown.names[0], 4);
   await changed(unknown.page, st => st.choices['30003'].target === 4);
-  assert.equal(await unknown.page.locator('#learnPlan [data-learn-action="done"]:visible').count(), 4);
+  assert.equal(await course(unknown.page, unknown.names[0]).locator('[data-learn-hours]').textContent(), 'כ-8 שעות לימוד');
+  assert.equal(await unknown.page.locator('#learnPlan [data-learn-action="item"]:visible').count(), 4);
 });
 
 test('move lock and done replan the rest and survive reload', async t => {
   const { page, names } = await fixture(t);
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const before = await saved(page), b = before.blocks.find(b => b.course === IDS[0]);
   // Choose an unused legal slot rather than assuming where the chooser leaves a gap.
   const destination = await page.evaluate(async ({ key, today }) => {
@@ -371,18 +452,24 @@ test('move lock and done replan the rest and survive reload', async t => {
   assert.ok(destination, 'fixture has a legal empty slot');
   await move(page, b.id, destination.date, destination.period);
   await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.fixed), b.id);
-  const lockBtn = lock(page, destination.date);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), `learn-item-${b.id}`,
+    'closing the move dialog returns focus to the study item');
+  const lockDlg = await openItem(page, b.id);
+  assert.doesNotMatch(await lockDlg.innerText(), /בלוק/);
+  const lockBtn = lockDlg.locator('[data-learn-action="lock"]');
   assert.equal(await lockBtn.getAttribute('aria-pressed'), 'false');
   assert.equal(await lockBtn.getAttribute('aria-label'), `לנעול יום ${examWhen({ date: destination.date })}`);
   await lockBtn.click();
   await changed(page, (st, date) => st.locks.some(l => l.date === date), destination.date);
   assert.equal(await lockBtn.getAttribute('aria-pressed'), 'true');
   assert.equal(await lockBtn.getAttribute('aria-label'), `יום נעול ${examWhen({ date: destination.date })}`);
-  const other = (await saved(page)).blocks.find(x => x.date !== destination.date && x.id !== b.id);
-  await done(page, other.id).click();
+  assert.equal(await lockDlg.locator('[data-learn-action="move"]').isDisabled(), true, 'locked day disables move');
+  await closeDialog(lockDlg);
+  const other = (await saved(page)).blocks.find(x => x.date !== destination.date && x.id !== b.id && x.date.startsWith('2027-01'));
+  await toggleDone(page, other.id);
   await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), other.id);
   const fixed = await saved(page), dayLock = fixed.locks.find(l => l.date === destination.date);
-  await slide(page, names[0], 8);
+  await stepHours(page, names[0], 8 - fixed.choices[IDS[0]].target);
   await changed(page, st => st.choices['30003'].target === 8);
   const after = await saved(page);
   assert.deepEqual(after.blocks.find(x => x.id === b.id), fixed.blocks.find(x => x.id === b.id));
@@ -390,16 +477,17 @@ test('move lock and done replan the rest and survive reload', async t => {
   assert.deepEqual(after.blocks.filter(x => x.date === destination.date).map(x => x.id).sort(), dayLock.blocks.map(x => x.id).sort(), 'locked empty periods remain empty');
   assert.notDeepEqual(after.blocks.filter(x => !x.done && !x.fixed), fixed.blocks.filter(x => !x.done && !x.fixed));
   assert.equal(new Set(after.blocks.map(x => x.id)).size, after.blocks.length);
-  assert.equal(Number(await need(page, names[0]).getAttribute('min')), after.blocks.filter(x => x.course === IDS[0] && (x.done || x.fixed || dayLock.blocks.some(y => y.id === x.id))).length);
-  await page.reload(); await need(page, names[0]).waitFor();
+  const expectedMin = after.blocks.filter(x => x.course === IDS[0] && (x.done || x.fixed || dayLock.blocks.some(y => y.id === x.id))).length;
+  await page.reload(); await course(page, names[0]).waitFor();
   assert.deepEqual(await saved(page), after);
-  const movable = after.blocks.find(x => !x.done && !x.fixed && !after.locks.some(l => l.date === x.date));
+  const movable = after.blocks.find(x => !x.done && !x.fixed && !after.locks.some(l => l.date === x.date) && x.date.startsWith('2027-01'));
   await move(page, movable.id, '2027-01-29', 'morning');
   assert.deepEqual(await saved(page), after);
   assert.match(await page.locator('#learn').innerText(), /לא ניתן|לא אפשר|יום מבחן|לא חוקי/);
-  const minimum = await need(page, names[0]).getAttribute('min');
-  await need(page, names[0]).focus(); await page.keyboard.press('Home');
-  assert.equal(await need(page, names[0]).inputValue(), minimum);
+  await openCourseFold(page, names[0]);
+  const lessBtn = course(page, names[0]).locator('[data-learn-step="-1"]');
+  while (!(await lessBtn.isDisabled())) await lessBtn.click();
+  assert.equal((await saved(page)).choices[IDS[0]].target, expectedMin);
   const reduced = await saved(page);
   assert.ok(reduced.blocks.some(x => x.id === b.id && x.fixed));
   assert.ok(reduced.blocks.some(x => x.id === other.id && x.done));
@@ -411,8 +499,8 @@ test('move lock and done replan the rest and survive reload', async t => {
       kind: 'main', done: false, fixed: true }]; st.serial = 1;
   } });
   await move(cross.page, 'b1', '2027-02-07', 'evening');
-  await cross.page.locator('dialog.learn-dialog').waitFor({ state: 'detached' });
-  assert.equal(await cross.page.evaluate(() => document.activeElement.dataset.k), 'learn-lock-2027-01-24',
+  assert.equal(await cross.page.evaluate(() =>
+    !!document.activeElement?.closest('.learn-board') && !!document.activeElement.dataset.k && !document.activeElement.disabled), true,
     'moving out of the visible month returns focus to the nearest enabled plan control');
 });
 
@@ -421,16 +509,18 @@ test('retake explicitly reassesses and preserves completed work', async t => {
     st.start = '2027-01-23';
     st.blocks = ['24', '25', '26'].map((d, i) => ({ id: `b${i + 1}`, course: IDS[0], date: `2027-01-${d}`, period: 'evening', kind: 'main', done: true, fixed: false })); st.serial = 3;
   } });
-  await need(page, names[0]).waitFor();
+  await openCourseFold(page, names[0]);
   const before = await saved(page);
   await course(page, names[0]).locator('[data-learn-action="retake"]').click();
   const dialog = page.locator('dialog[open]').last();
+  assert.equal(await dialog.locator('[data-learn-need], input[type="range"]').count(), 0);
   assert.equal(await dialog.getByLabel('מועד ב', { exact: true }).isChecked(), true);
   assert.equal(await dialog.getByRole('button', { name: 'חלקית', exact: true }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await dialog.locator('[data-learn-need]').inputValue(), '7', '3 done plus partial remaining 4');
+  assert.equal(await dialog.locator('[data-learn-hours]').textContent(), 'כ-14 שעות לימוד', '3 done plus partial remaining 4');
+  assert.equal(await dialog.locator('[data-learn-remaining]').textContent(), 'נותרו כ-8 שעות');
   assert.deepEqual(await saved(page), before, 'opening reassessment does not silently switch sitting');
-  await dialog.locator('[data-learn-need]').evaluate(el => { el.value = '8'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-  await dialog.locator('[data-learn-need]').dispatchEvent('change');
+  await dialog.locator('[data-learn-step="1"]').click();
+  assert.equal(await dialog.locator('[data-learn-hours]').textContent(), 'כ-16 שעות לימוד');
   assert.deepEqual(await saved(page), before, 'changing the reassessment still waits for confirmation');
   await dialog.getByRole('button', { name: /אישור|לבנות|בנייה|שמירה/ }).click();
   await changed(page, st => st.choices['30003'].choice === 'b');
@@ -444,10 +534,12 @@ test('retake explicitly reassesses and preserves completed work', async t => {
 
 test('a build search with no results preserves Learn progress', async t => {
   const { page, names } = await fixture(t, { registered: false });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const block = (await saved(page)).blocks[0];
-  await done(page, block.id).click();
-  await lock(page, block.date).click();
+  const dlg = await openItem(page, block.id);
+  await dlg.locator(`[data-learn-action="done"][data-learn-id="${block.id}"]`).click();
+  await dlg.locator('[data-learn-action="lock"]').click();
+  await closeDialog(dlg);
   const before = await page.evaluate(key => localStorage.getItem(key), LEARN_KEY);
   assert.ok(JSON.parse(before).blocks.some(b => b.id === block.id && b.done));
   assert.ok(JSON.parse(before).locks.some(l => l.date === block.date));
@@ -476,16 +568,19 @@ test('a build search with no results preserves Learn progress', async t => {
     return !ui.running && !!current();
   });
   await enter(page);
-  assert.equal(await done(page, block.id).getAttribute('aria-pressed'), 'true');
-  assert.equal(await lock(page, block.date).getAttribute('aria-pressed'), 'true');
+  const restoredState = await readItemDialog(page, block.id);
+  assert.equal(restoredState.donePressed, 'true');
+  assert.equal(restoredState.lockPressed, 'true');
 });
 
 test('entering Learn without a completed search preserves progress', async t => {
   const { page, names } = await fixture(t, { registered: false });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const block = (await saved(page)).blocks[0];
-  await done(page, block.id).click();
-  await lock(page, block.date).click();
+  const dlg = await openItem(page, block.id);
+  await dlg.locator(`[data-learn-action="done"][data-learn-id="${block.id}"]`).click();
+  await dlg.locator('[data-learn-action="lock"]').click();
+  await closeDialog(dlg);
   const before = await page.evaluate(key => localStorage.getItem(key), LEARN_KEY);
   assert.ok(JSON.parse(before).blocks.some(b => b.id === block.id && b.done));
   assert.ok(JSON.parse(before).locks.some(l => l.date === block.date));
@@ -507,8 +602,9 @@ test('entering Learn without a completed search preserves progress', async t => 
       (await import('/ui-common.js')).ui.last = last;
       (await import('/ui-learn.js')).renderLearn();
     }, last);
-    assert.equal(await done(page, block.id).getAttribute('aria-pressed'), 'true');
-    assert.equal(await lock(page, block.date).getAttribute('aria-pressed'), 'true');
+    const restoredState = await readItemDialog(page, block.id);
+    assert.equal(restoredState.donePressed, 'true');
+    assert.equal(restoredState.lockPressed, 'true');
   }
 });
 
@@ -517,11 +613,14 @@ test('removing a source course leaves no Learn residue', async t => {
     // Removing the course drops its pin; keep it available when it is added again.
     data.courses[IDS[1]].groups.forEach(g => { g.full = false; });
   } });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const initial = await saved(page), removed = initial.blocks.find(b => b.course === IDS[0]), survivor = initial.blocks.find(b => b.course === IDS[1]);
-  await done(page, removed.id).click(); await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), removed.id);
-  await lock(page, removed.date).click();
-  await done(page, survivor.id).click(); await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), survivor.id);
+  const remDlg = await openItem(page, removed.id);
+  await remDlg.locator(`[data-learn-action="done"][data-learn-id="${removed.id}"]`).click();
+  await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), removed.id);
+  await remDlg.locator('[data-learn-action="lock"]').click();
+  await closeDialog(remDlg);
+  await toggleDone(page, survivor.id); await changed(page, (st, id) => st.blocks.some(b => b.id === id && b.done), survivor.id);
   await page.locator('[data-k="tab-build"]').click();
   await page.locator('.dock [data-tool="courses"]').click();
   await page.locator('#courseQuery').fill(IDS[0]);
@@ -535,9 +634,13 @@ test('removing a source course leaves no Learn residue', async t => {
   assert.equal(Object.hasOwn(after.choices, IDS[0]), false);
   assert.ok(after.blocks.every(b => b.course !== IDS[0]));
   assert.ok(after.locks.every(l => l.blocks.every(b => b.course !== IDS[0])));
-  assert.equal(await need(page, names[0]).count(), 0);
+  assert.equal(await course(page, names[0]).count(), 0);
   assert.ok(after.blocks.some(b => b.id === survivor.id && b.done));
-  if (await lock(page, survivor.date).getAttribute('aria-pressed') !== 'true') await lock(page, survivor.date).click();
+  const survDlg = await openItem(page, survivor.id);
+  if (await survDlg.locator('[data-learn-action="lock"]').getAttribute('aria-pressed') !== 'true') {
+    await survDlg.locator('[data-learn-action="lock"]').click();
+  }
+  await closeDialog(survDlg);
   await changed(page, (st, date) => st.locks.some(l => l.date === date), survivor.date);
   await page.locator('[data-k="tab-build"]').click();
   await page.locator('.dock [data-tool="courses"]').click();
@@ -576,7 +679,7 @@ test('group change normalizes on returning to Learn', async t => {
   }, modify(data) {
     data.courses[IDS[0]].groups.filter(g => g.id.startsWith('273000303')).forEach(g => { g.exams = [exam(1, '2027-01-26'), exam(2, '2027-02-15')]; });
   } });
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   await page.locator('[data-k="tab-build"]').click();
   await page.locator('#week [data-gid="273000302"]').first().click();
   await page.locator('#pop [data-act="pin"][data-gid="273000303"]').click();
@@ -584,7 +687,7 @@ test('group change normalizes on returning to Learn', async t => {
     const { ui, shown } = await import('/ui-common.js');
     return !ui.running && shown()?.groups.includes('273000303');
   }, null, { timeout: 60000 });
-  await enter(page); await need(page, names[0]).waitFor();
+  await enter(page); await course(page, names[0]).waitFor();
   const after = await saved(page);
   assert.equal(after.choices[IDS[0]].examDate, '2027-01-26');
   assert.ok(after.blocks.some(b => b.id === 'b1' && b.done));
@@ -598,7 +701,7 @@ test('group change normalizes on returning to Learn', async t => {
   }, data);
   for (const raw of ['{broken', JSON.stringify({ v: 999, blocks: null })]) {
     await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: LEARN_KEY, raw });
-    await page.reload(); await need(page, names[0]).waitFor();
+    await page.reload(); await course(page, names[0]).waitFor();
     const fresh = await saved(page);
     assert.equal(fresh.v, 1); assert.deepEqual(fresh.locks, []);
     assert.equal(fresh.blocks.some(b => b.done), false);
@@ -606,25 +709,38 @@ test('group change normalizes on returning to Learn', async t => {
 });
 
 test('all non-exam courses remain visible in disclosure', async t => {
-  for (const count of [2, 1]) {
-    const { page, names } = await fixture(t, { modify(data) { IDS.slice(0, count).forEach(id => data.courses[id].groups.forEach(g => { g.exams = []; })); } });
-    const summary = page.getByText(`קורסים במערכת בלי בחינה (${count})`, { exact: true });
+  for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }]) {
+    const { page, names } = await fixture(t, {
+      size,
+      modify(data) { IDS.forEach(id => data.courses[id].groups.forEach(g => { g.exams = []; })); }
+    });
+    const summary = page.getByText('קורסים במערכת בלי בחינה (2)', { exact: true });
     await summary.waitFor();
+    assert.equal(await page.locator('.dock').isVisible(), true);
+    assert.equal(await page.locator('#learnExams .learn-exits').count(), 0);
+    assert.equal(await page.locator('#learnExams').getByText('אין במערכת קורסים עם בחינה.', { exact: true }).isVisible(), true);
     const disclosure = summary.locator('xpath=ancestor-or-self::summary/parent::details');
     assert.equal(await disclosure.evaluate(el => el.open), false);
     await summary.click();
-    for (const name of names.slice(0, count)) assert.ok((await disclosure.innerText()).includes(name));
+    for (const name of names) assert.ok((await disclosure.innerText()).includes(name));
     assert.equal(await page.getByText('כדי לתכנן את תקופת המבחנים צריך קודם מערכת.', { exact: true }).count(), 0);
-    if (count === 2) {
-      assert.equal(await page.locator('#learnShortage:visible, #learnPlan [data-learn-action="done"]:visible').count(), 0);
-      assert.equal(await page.locator('#learnPlan [role="table"]:visible').count(), 0);
-    } else {
-      await course(page, names[1]).getByLabel('לדחות', { exact: true }).check();
-      await changed(page, st => st.choices['30110'].choice === 'defer');
-      assert.equal((await saved(page)).blocks.length, 0);
-      assert.equal(await page.locator('#learnShortage:visible').count(), 0);
-    }
+    assert.equal(await page.locator('#learnShortage').count(), 0);
+    assert.equal(await page.locator('#learnPlan [role="table"]').count(), 0);
+    const exportBtn = page.locator('[data-act="learnExport"]');
+    assert.ok((await exportBtn.count()) === 0 || await exportBtn.isDisabled());
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${size.width}px fits`);
   }
+  const { page, names } = await fixture(t, { modify(data) { data.courses[IDS[0]].groups.forEach(g => { g.exams = []; }); } });
+  const summary = page.getByText('קורסים במערכת בלי בחינה (1)', { exact: true });
+  await summary.waitFor();
+  const disclosure = summary.locator('xpath=ancestor-or-self::summary/parent::details');
+  assert.equal(await disclosure.evaluate(el => el.open), false);
+  await summary.click();
+  assert.ok((await disclosure.innerText()).includes(names[0]));
+  await course(page, names[1]).getByLabel('דחייה', { exact: true }).check();
+  await changed(page, st => st.choices['30110'].choice === 'defer');
+  assert.equal((await saved(page)).blocks.length, 0);
+  assert.equal(await page.locator('#learnShortage:visible').count(), 0);
 });
 
 test('list defaults through 768px and desktop defaults to grid', async t => {
@@ -634,60 +750,72 @@ test('list defaults through 768px and desktop defaults to grid', async t => {
     st.blocks = [{ id: 'b1', course: IDS[0], date: '2027-01-22', period: 'evening',
       kind: 'main', done: true, fixed: false }]; st.serial = 1;
   } }).then(async ({ page, names }) => {
-    await need(page, names[0]).waitFor();
+    await course(page, names[0]).waitFor();
     await page.locator('[data-learn-month="1"]').click();
     return page.locator('#learnPlan time').first().getAttribute('datetime');
   }), '2027-03-01', 'month navigation skips the gap between January history and March');
+  const closeSheet = async page => {
+    await page.locator('.learn-sheet-x').click();
+    await page.locator('.learn-stage[data-sheet="closed"]').waitFor();
+  };
   for (const width of [320, 768, 769, 1280]) {
     const { page, names } = await fixture(t, { size: { width, height: 900 }, patch(st) { st.choices[IDS[0]].target = 10; st.choices[IDS[1]].choice = 'b'; } });
-    await need(page, names[0]).waitFor();
+    await course(page, names[0]).waitFor();
+    if (width < 1080) await closeSheet(page);
     const view = width <= 768 ? 'list' : 'grid';
     assert.equal(await page.locator(`[data-learn-view="${view}"]`).getAttribute('aria-pressed'), 'true');
     if (view === 'grid') {
       assert.equal(await page.locator('#learnPlan [role="table"]').isVisible(), true);
       const month = await page.locator('#learnPlan').innerText();
-      await page.locator('#learnPlan').getByRole('button', { name: /חודש הבא|החודש הבא/ }).click();
+      await page.locator('.learn-board').getByRole('button', { name: /חודש הבא|החודש הבא/ }).click();
       assert.notEqual(await page.locator('#learnPlan').innerText(), month);
       const second = await page.locator('#learnPlan').innerText();
-      await page.locator('#learnPlan').getByRole('button', { name: /חודש הבא|החודש הבא/ }).click();
+      await page.locator('.learn-board').getByRole('button', { name: /חודש הבא|החודש הבא/ }).click();
       assert.notEqual(await page.locator('#learnPlan').innerText(), second, 'navigation reaches the B sitting month');
-      await page.locator('#learnPlan').getByRole('button', { name: /חודש הקודם|החודש הקודם/ }).click();
-      await page.locator('#learnPlan').getByRole('button', { name: /חודש הקודם|החודש הקודם/ }).click();
+      await page.locator('.learn-board').getByRole('button', { name: /חודש הקודם|החודש הקודם/ }).click();
+      await page.locator('.learn-board').getByRole('button', { name: /חודש הקודם|החודש הקודם/ }).click();
       await page.locator('[data-learn-view="list"]').click();
     }
     const state = await saved(page);
-    const rendered = await page.locator('#learnPlan [data-learn-action="done"]').evaluateAll(els => els.map(el => el.dataset.learnId));
+    const rendered = await page.locator('#learnPlan [data-learn-action="item"]').evaluateAll(els => els.map(el => el.dataset.learnId));
     assert.deepEqual(rendered, [...state.blocks].sort((a, b) => a.date.localeCompare(b.date) || ['morning', 'afternoon', 'evening'].indexOf(a.period) - ['morning', 'afternoon', 'evening'].indexOf(b.period)).map(b => b.id));
     assert.equal(new Set(rendered).size, state.blocks.length, 'list includes the entire A/B horizon');
     if (width === 320) {
       const day = Object.values(Object.groupBy(state.blocks, b => b.date)).find(bs => bs.length === 3);
       assert.ok(day, 'fixture contains a three-block day');
-      for (const label of ['בוקר', 'צהריים', 'ערב']) assert.ok((await page.locator('#learnPlan').innerText()).includes(label));
-      for (const b of day) for (const action of ['done', 'move']) {
-        const control = page.locator(`[data-learn-action="${action}"][data-learn-id="${b.id}"]`);
+      const aria = await page.locator('#learnPlan [data-learn-action="item"]').evaluateAll(els => els.map(el => el.getAttribute('aria-label')).join(' '));
+      for (const label of ['בוקר', 'צהריים', 'ערב']) assert.ok(aria.includes(label));
+      for (const b of day) {
+        const control = item(page, b.id);
         await control.scrollIntoViewIfNeeded(); await control.focus();
         assert.equal(await control.evaluate(el => el === document.activeElement), true);
-        const box = await control.boundingBox(); assert.ok(box.x >= 0 && box.x + box.width <= width);
+        const box = await control.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 1);
+        assert.ok(box.height >= 44, 'list study item keeps 44px touch target');
       }
-      const locks = page.locator('[data-learn-action="lock"]');
-      assert.ok(await locks.count()); await locks.first().scrollIntoViewIfNeeded(); await locks.first().focus();
+      const dlg = await openItem(page, day[0].id);
+      for (const sel of ['[data-learn-action="done"]', '[data-learn-action="lock"]', '[data-learn-action="move"]']) {
+        assert.equal(await dlg.locator(sel).count(), 1);
+      }
+      await closeDialog(dlg);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     }
     await page.locator('[data-learn-view="grid"]').click();
     await changed(page, st => st.view === 'grid');
-    await page.reload(); await need(page, names[0]).waitFor();
+    await page.reload(); await course(page, names[0]).waitFor();
     await page.setViewportSize({ width: width <= 768 ? 1280 : 320, height: 900 });
+    if (width > 768) await closeSheet(page);
     assert.equal(await page.locator('[data-learn-view="grid"]').getAttribute('aria-pressed'), 'true');
     await page.locator('[data-learn-view="list"]').click();
     await changed(page, st => st.view === 'list');
-    await page.reload(); await need(page, names[0]).waitFor();
+    await page.reload(); await course(page, names[0]).waitFor();
     assert.equal(await page.locator('[data-learn-view="list"]').getAttribute('aria-pressed'), 'true');
   }
 });
 
 test('Learn edits and renders respect save guards without reporting failure', async t => {
   const { page, names } = await fixture(t);
-  await need(page, names[0]).waitFor();
+  await course(page, names[0]).waitFor();
   const newer = JSON.stringify({ ...await saved(page), saturday: true });
   for (const guard of ['otherTab', 'noSave']) {
     await page.evaluate(async ({ guard, key, newer }) => {
@@ -716,27 +844,219 @@ test('Learn edits and renders respect save guards without reporting failure', as
 
 test('local persistence and diagnostics copy', async t => {
   const { page, names, result } = await fixture(t);
-  await need(page, names[0]).waitFor();
-  assert.equal(await page.getByText(`נשארו ${result.freeBlocks} בלוקים פנויים`, { exact: true }).isVisible(), true);
+  await course(page, names[0]).waitFor();
+  const freeCopy = result.freeBlocks === 0
+    ? 'אין שעות פנויות'
+    : result.freeBlocks === 1
+      ? 'נשארו כשעתיים פנויות'
+      : `נשארו כ-${result.freeBlocks * 2} שעות פנויות`;
+  assert.equal(await page.getByText(freeCopy, { exact: true }).isVisible(), true);
   assert.equal(await page.getByText('הלוח נשמר במכשיר הזה בלבד.', { exact: true }).isVisible(), true);
   assert.equal(await page.getByText('חומרי לימוד לפי קורס: בקרוב.', { exact: true }).count(), 1);
   const before = await saved(page);
-  await page.locator('#learnMoodle [data-k="sum-learn-moodle"]').click();
+  await page.locator('.dock [data-tool="moodle"]').click();
+  await page.locator('#learnMoodle').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#learnMoodle .learn-moodle-fold').evaluate(el => el.open), true,
+    'Moodle fold is open by default in the Moodle tab');
   const faq = page.locator('#learnMoodle [data-key="learn-faq"]');
   await faq.locator('summary').click();
   await page.locator('[data-learn-view="list"]').click();
   await page.locator('label:has([data-learn-device="android"])').click();
   assert.deepEqual((await saved(page)).blocks, before.blocks);
   assert.equal(await faq.evaluate(el => el.open), true);
+  assert.equal(await page.locator('#learn-device-android').isVisible(), true);
   await page.evaluate(key => {
     const set = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) { if (k === key) throw new Error('full'); return set.call(this, k, v); };
   }, LEARN_KEY);
   const b = before.blocks[0];
-  await done(page, b.id).click();
+  await toggleDone(page, b.id);
   assert.match(await page.locator('#learn').innerText(), /לא הצלחנו לשמור את הלוח במכשיר הזה\./);
   assert.deepEqual((await saved(page)).blocks, before.blocks, 'blocked storage cannot change the saved plan');
   await page.locator('[data-learn-view="grid"]').click();
-  const control = done(page, b.id);
-  assert.equal(await control.evaluate(el => el.matches(':checked') || el.getAttribute('aria-pressed') === 'true'), true, 'the in-memory edit survives a redraw');
+  const { donePressed } = await readItemDialog(page, b.id);
+  assert.equal(donePressed, 'true', 'the in-memory edit survives a redraw');
+});
+
+test('desktop 1280px and 1120px: Learn uses build-mode column widths with .learn-tool inline-start of .learn-board', async t => {
+  const { page } = await fixture(t, { size: { width: 1280, height: 800 } });
+  const tool = page.locator('#learn .learn-tool'), board = page.locator('#learn .learn-board');
+  await tool.waitFor({ state: 'visible' });
+  await board.waitFor({ state: 'visible' });
+  const t1280 = await tool.boundingBox(), b1280 = await board.boundingBox();
+  assert.ok(t1280 && b1280, 'both .learn-tool and .learn-board are visible at 1280px');
+  assert.ok(Math.abs(t1280.width - 400) <= 2, `1280px .learn-tool width ${t1280.width} should be 400 ± 2px`);
+  assert.ok(t1280.x >= b1280.x + b1280.width - 2, `1280px RTL inline-start: tool.left (${t1280.x}) >= board.right (${b1280.x + b1280.width}) - 2`);
+  await page.setViewportSize({ width: 1120, height: 800 });
+  await page.waitForFunction(() => Math.abs(document.querySelector('#learn .learn-tool').getBoundingClientRect().width - 336) <= 2);
+  const t1120 = await tool.boundingBox(), b1120 = await board.boundingBox();
+  assert.ok(Math.abs(t1120.width - 336) <= 2, `1120px .learn-tool width ${t1120.width} should be 336 ± 2px`);
+  assert.ok(t1120.x >= b1120.x + b1120.width - 2, `1120px RTL inline-start: tool.left (${t1120.x}) >= board.right (${b1120.x + b1120.width}) - 2`);
+});
+
+test('phone 375px & 320px: Learn bottom sheet expands, keeps expanded state when switching moed A->B, closes on Escape/button, and fits 320px', async t => {
+  const { page, names } = await fixture(t, { size: 'phone' });
+  const stage = page.locator('#learn .learn-stage');
+  const tool = stage.locator('.learn-tool');
+  const board = stage.locator('.learn-board');
+  const expand = tool.locator('.a-sheet-expand');
+  await tool.waitFor({ state: 'visible' });
+  const toolRect = await tool.boundingBox(), boardRect = await board.boundingBox();
+  assert.ok(toolRect.y > boardRect.y, `sheet top (${toolRect.y}) sits below board top (${boardRect.y})`);
+  assert.equal(await stage.getAttribute('data-sheet'), 'open');
+  assert.equal(await tool.getAttribute('data-expanded'), 'false');
+  assert.equal(await board.evaluate(el => el.inert), true);
+  await expand.click();
+  assert.equal(await tool.getAttribute('data-expanded'), 'true');
+  assert.equal(await expand.getAttribute('aria-expanded'), 'true');
+  assert.equal(await page.locator('#learnPlan .learn-day.is-exam time[datetime="2027-02-15"]').count(), 0);
+  await course(page, names[0]).getByLabel('מועד ב', { exact: true }).check();
+  await changed(page, st => st.choices[IDS[0]].choice === 'b');
+  assert.equal(await tool.getAttribute('data-expanded'), 'true');
+  assert.equal(await page.evaluate(async () => (await import('/ui-common.js')).ui.sheetExpanded.learn), true);
+  assert.equal(await page.evaluate(() => document.activeElement !== document.body), true, 'focus stays out of body');
+  assert.equal(await page.locator('#learnPlan .learn-day.is-exam time[datetime="2027-02-15"]').count(), 1, '#learnPlan reflects updated exam date');
+  await page.keyboard.press('Escape');
+  assert.equal(await stage.getAttribute('data-sheet'), 'closed');
+  assert.equal(await tool.isVisible(), false);
+  assert.equal(await board.evaluate(el => el.inert), false);
+  assert.equal(await page.locator('.dock [data-tool="exams"]').evaluate(el => el === document.activeElement), true);
+  await page.locator('.dock [data-tool="exams"]').click();
+  assert.equal(await stage.getAttribute('data-sheet'), 'open');
+  assert.equal(await tool.isVisible(), true);
+  const closeBtn = tool.locator('.learn-sheet-x');
+  assert.equal(await closeBtn.getAttribute('aria-label'), 'סגירת החלונית');
+  await closeBtn.click();
+  assert.equal(await stage.getAttribute('data-sheet'), 'closed');
+  assert.equal(await tool.isVisible(), false);
+  assert.equal(await board.evaluate(el => el.inert), false);
+  await page.setViewportSize({ width: 320, height: 640 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px sheet closed fits');
+  await page.locator('.dock [data-tool="exams"]').click();
+  assert.equal(await stage.getAttribute('data-sheet'), 'open');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '320px sheet open fits');
+});
+
+test('center study board: button items without icons, Swiss exam/today/Saturday cells, +N cap, secondary export, and 400/600 typography', async t => {
+  const longName = 'מבוא להנדסת חשמל ואלקטרוניקה ומעגלים ליניאריים מתקדמים';
+  const { page } = await fixture(t, {
+    size: { width: 1080, height: 900 },
+    modify(data) { data.courses[IDS[0]].name = longName; },
+    patch(st) { st.choices[IDS[0]].target = 10; }
+  });
+  await page.locator('#learnPlan [role="table"]').waitFor({ state: 'visible' });
+  const items = page.locator('#learnPlan .learn-block');
+  assert.ok(await items.count() > 0, 'study items rendered');
+  assert.equal(await items.evaluateAll(els => els.every(el => el.tagName === 'BUTTON' && el.dataset.learnAction === 'item')), true);
+  assert.equal(await page.locator('#learnPlan .learn-block svg, #learnPlan .learn-block button').count(), 0,
+    'study items have zero inline icons or nested buttons');
+  const exportBtn = page.locator('[data-act="learnExport"]');
+  assert.equal(await exportBtn.evaluate(el => el.classList.contains('btn') && el.classList.contains('learn-export-btn') && !el.classList.contains('primary')),
+    true, 'export button is secondary, not primary');
+  const satOff = await page.locator('#learnPlan .learn-calendar .learn-weekdays [role="columnheader"].is-sat').boundingBox();
+  assert.ok(satOff && satOff.width <= 44, `Saturday off column width ${satOff?.width} should be <= 44px`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '1080px Saturday off fits');
+  const examCell = page.locator('#learnPlan .learn-day.is-exam').first();
+  const examStyle = await examCell.evaluate(el => {
+    const surfaceBg = getComputedStyle(document.querySelector('.learn-board')).backgroundColor;
+    const nameEl = el.querySelector('.learn-exam-name');
+    return {
+      bg: getComputedStyle(el).backgroundColor, surfaceBg,
+      nameWeight: nameEl ? getComputedStyle(nameEl).fontWeight : '',
+      text: el.innerText
+    };
+  });
+  assert.notEqual(examStyle.bg, examStyle.surfaceBg, 'exam day cell has tinted course background');
+  assert.notEqual(examStyle.bg, 'rgba(0, 0, 0, 0)', 'exam day background is non-transparent');
+  assert.equal(examStyle.nameWeight, '600', 'exam course name uses 600 weight');
+  assert.ok(examStyle.text.includes('מבחן'), 'exam day shows מבחן label');
+  const todayOutline = await page.locator('#learnPlan .learn-day.is-today').evaluate(el => {
+    const st = getComputedStyle(el);
+    return { width: st.outlineWidth, style: st.outlineStyle };
+  });
+  assert.equal(todayOutline.width, '2px');
+  assert.equal(todayOutline.style, 'solid');
+  const wrapCheck = await items.evaluateAll(els => els.map(el => {
+    const st = getComputedStyle(el);
+    const span = el.querySelector('.learn-block-course');
+    const sst = span ? getComputedStyle(span) : st;
+    return {
+      ws: st.whiteSpace, spanWs: sst.whiteSpace,
+      clipped: el.scrollHeight > el.clientHeight + 1 || (span ? span.scrollHeight > span.clientHeight + 1 : false)
+    };
+  }));
+  assert.ok(wrapCheck.every(x => x.ws === 'normal' && x.spanWs === 'normal' && !x.clipped),
+    `long course names wrap without ellipsis: ${JSON.stringify(wrapCheck[0])}`);
+  const badWeights = await page.evaluate(() => [...document.querySelectorAll('#learn *')]
+    .map(el => ({ tag: el.tagName, cls: el.className, w: getComputedStyle(el).fontWeight }))
+    .filter(x => x.w !== '400' && x.w !== '600'));
+  assert.deepEqual(badWeights, [], 'all computed font weights inside #learn are 400 or 600');
+  await page.locator('.dock [data-tool="learnSettings"]').click();
+  await page.locator('[data-learn-saturday]').check();
+  await changed(page, st => st.saturday);
+  const satOn = await page.locator('#learnPlan .learn-calendar.has-sat .learn-weekdays [role="columnheader"].is-sat').boundingBox();
+  assert.ok(satOn && satOn.width > satOff.width + 20, `Saturday on column (${satOn?.width}) widens over ${satOff.width}`);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, '1080px Saturday on fits');
+  // Inject a 4th block on a 3-block day to verify the 3-item cap and '+1' in-place expansion.
+  const fourDate = await page.evaluate(async () => {
+    const { learnState } = await import('/ui-learn.js');
+    const st = learnState();
+    const byDate = Object.groupBy(st.blocks.filter(b => b.date.startsWith('2027-01')), b => b.date);
+    const targetDate = Object.keys(byDate).find(d => byDate[d].length === 3);
+    if (!targetDate) return null;
+    const sample = byDate[targetDate][0];
+    st.blocks.push({ id: 'b999', course: sample.course, date: targetDate, period: 'evening', kind: 'main', done: false, fixed: false });
+    dispatchEvent(new CustomEvent('a-learn-tool'));
+    return targetDate;
+  });
+  assert.ok(fourDate, 'found a 3-block January day');
+  const cappedDay = page.locator('#learnPlan .learn-day').filter({ has: page.locator(`time[datetime="${fourDate}"]`) });
+  assert.equal(await cappedDay.locator('.learn-block').count(), 3, 'calendar cell caps visible study items to 3');
+  const moreBtn = cappedDay.locator(`[data-learn-day-more="${fourDate}"]`);
+  assert.equal(await moreBtn.textContent(), '+1');
+  await moreBtn.click();
+  assert.equal(await cappedDay.locator('.learn-block').count(), 4, 'clicking +1 reveals the 4th item');
+  assert.equal(await cappedDay.locator('[data-learn-day-more]').count(), 0);
+});
+
+test('zero "בלוק"/"בלוקים" copy across all three Learn tabs, course fold, rules fold, and item dialog', async t => {
+  const { page, names } = await fixture(t, {
+    patch(st) {
+      st.blocks = [{ id: 'b1', course: IDS[0], date: '2027-01-22', period: 'evening', kind: 'main', done: true, fixed: false }];
+      st.serial = 1;
+    }
+  });
+  const checkNoBlock = async (locator, label) => {
+    const info = await locator.evaluate(el => {
+      const attrs = [...el.querySelectorAll('[aria-label], [title]')]
+        .flatMap(n => [n.getAttribute('aria-label'), n.getAttribute('title')])
+        .filter(Boolean).join(' ');
+      return { text: el.innerText, content: el.textContent, attrs };
+    });
+    assert.doesNotMatch(info.text, /בלוק/, `${label}: innerText`);
+    assert.doesNotMatch(info.content, /בלוק/, `${label}: textContent`);
+    assert.doesNotMatch(info.attrs, /בלוק/, `${label}: aria-label/title`);
+  };
+  await course(page, names[0]).waitFor();
+  assert.equal(
+    await page.locator('#learnExams .learn-intro').textContent(),
+    'הלוח הוא טיוטה שאפשר לערוך. כל יחידת לימוד בלוח היא כשעתיים ממוקדות, בלי ההפסקות.'
+  );
+  await openCourseFold(page, names[0]);
+  await checkNoBlock(page.locator('#learn'), 'בחינות tab + course fold');
+  const firstOpen = (await saved(page)).blocks.find(b => !b.done && b.date.startsWith('2027-01'));
+  assert.ok(firstOpen, 'fixture has an open January study item');
+  const dlg = await openItem(page, firstOpen.id);
+  await checkNoBlock(dlg, 'item dialog');
+  await closeDialog(dlg);
+  await page.locator('.dock [data-tool="learnSettings"]').click();
+  await page.locator('#learnSettings').waitFor({ state: 'visible' });
+  const rules = page.locator('.learn-rules-fold');
+  await rules.locator('[data-k="sum-learn-rules"]').click();
+  assert.ok((await rules.innerText()).includes('ומתוכננות עד 4 שעות'));
+  await checkNoBlock(page.locator('#learn'), 'הגדרות tab + rules fold');
+  await page.locator('.dock [data-tool="moodle"]').click();
+  await page.locator('#learnMoodle').waitFor({ state: 'visible' });
+  await page.locator('#learnMoodle [data-key="learn-faq"] > summary').click();
+  await checkNoBlock(page.locator('#learn'), 'Moodle tab');
 });

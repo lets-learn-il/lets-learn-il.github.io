@@ -8,6 +8,7 @@ import { studyToIcs } from './ics.js';
 import { examWhen } from './ui-text.js';
 import { icon, assignColors } from './ui-grid.js';
 import { $, seg, details, current, shown, shownData, planned, colors, ui } from './ui-common.js';
+import { sheetExpandHtml } from './phone-sheet.js';
 
 const DEVICES = [
   ['google', 'Google Calendar (במחשב, שם זה עובד)'],
@@ -16,7 +17,9 @@ const DEVICES = [
 ];
 let device = 'google', wired = false;
 let source, state, result, error = '', saveFailed = false, month = null, proposals = [], reassessment = null;
-const responsive = matchMedia('(max-width: 768px)');
+const responsive = typeof matchMedia === 'function'
+  ? matchMedia('(max-width: 768px)')
+  : { matches: false, addEventListener() {} };
 const READINESS = [['mastered', 'שולט'], ['partial', 'חלקית'], ['from-scratch', 'מאפס']];
 const PERIODS = [['morning', 'בוקר'], ['afternoon', 'צהריים'], ['evening', 'ערב']];
 const WEEKDAYS = [
@@ -28,13 +31,14 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const nameOf = id => source.courses.find(c => c.id === id)?.name ?? id;
-const readout = n => n === 1 ? 'בלוק אחד, כשעתיים' : `${n} בלוקים, כ-${n * 2} שעות`;
-const remainingReadout = n => n === 1 ? 'נותר בלוק אחד' : `נותרו ${n} בלוקים`;
+const readout = n => n === 0 ? '0 שעות לימוד' : n === 1 ? 'כשעתיים' : `כ-${n * 2} שעות לימוד`;
+const remainingReadout = n => n === 0 ? 'לא נותרו שעות' : n === 1 ? 'נותרו כשעתיים' : `נותרו כ-${n * 2} שעות`;
+const capHoursLabel = n => n === 0 ? '0 שעות' : n === 1 ? 'כשעתיים' : `${n * 2} שעות`;
+const CAPACITIES = [['teaching', 'יום עם שיעורים', 1], ['ordinary', 'ימים בלי לימודים', 3], ['friday', 'שישי', 3]];
 const key = value => `data-k="learn-${esc(value)}"`;
 const courseColorClass = id => `c${colors.get(id) ?? 0}`;
 const dayNum = date => Number(date.slice(8));
 const shortDate = date => `${date.slice(8, 10)}.${date.slice(5, 7)}`;
-const freeDaysText = n => n === null ? 'ימים פנויים: לא ידוע' : n === 1 ? 'יום פנוי אחד' : `${n} ימים פנויים`;
 const dayLabel = date => {
   const wd = new Date(`${date}T00:00:00Z`).getUTCDay();
   return `${wd === 6 ? 'שבת' : `יום ${WEEKDAYS[wd][0]}`} ${examWhen({ date })}`;
@@ -54,29 +58,30 @@ function estimateHtml(c, choice, retake = false) {
   const points = READINESS.map(([r]) => Math.max(min, (retake ? done : 0) + (needFor(c.credits, r) ?? 0)));
   const value = choice.target === null ? min : Math.max(min, choice.target);
   return `<div class="learn-estimate" data-course="${esc(c.id)}">
-    <div class="learn-est-head">
-      <label for="${esc(prefix)}">כמה זמן להשקיע ב${esc(c.name)}?</label>
-      <output for="${esc(prefix)}" aria-live="polite">${choice.target === null ? 'לא נקבע' : readout(value)}</output>
-    </div>
+    <p class="learn-est-q">כמה אתם שולטים בחומר?</p>
     <div class="learn-buttons learn-readiness">${READINESS.map(([r, label], i) =>
-      `<button type="button" class="btn learn-preset" data-learn-readiness="${r}" data-point="${points[i]}" ${key(`${prefix}-${r}`)} ` +
-      `aria-pressed="${choice.readiness === r}" ${c.credits === null ? 'disabled' : ''}>${label}</button>`).join('')}</div>
-    <input id="${esc(prefix)}" type="range" data-learn-need data-course="${esc(c.id)}" ${key(prefix)} min="${min}" max="${max}" step="1" value="${
-      value}" list="${esc(prefix)}-points" aria-valuetext="${choice.target === null ? 'לא נקבע' : readout(value)}">
-    <datalist id="${esc(prefix)}-points">${READINESS.map(([, label], i) => `<option value="${points[i]}" label="${label}"></option>`).join('')}</datalist>
-    <div class="learn-range-ends"><span>מעט</span><span>הרבה</span></div>
+      `<button type="button" class="btn learn-preset" data-learn-readiness="${r}" data-point="${points[i]}" ` +
+      `${key(`${prefix}-${r}`)} aria-pressed="${choice.readiness === r}" ${c.credits === null ? 'disabled' : ''}>${label}</button>`).join('')}</div>
+    <div class="learn-step-row">
+      <output data-learn-hours aria-live="polite">${choice.target === null ? 'לא נקבע' : readout(value)}</output>
+      <div class="learn-step-btns">
+        <button type="button" class="btn learn-step" data-learn-step="-1" data-course="${esc(c.id)}" ${key(`${prefix}-less`)}
+          aria-label="פחות שעתיים ב${esc(c.name)}" ${value <= min ? 'disabled' : ''}>פחות</button>
+        <button type="button" class="btn learn-step" data-learn-step="1" data-course="${esc(c.id)}" ${key(`${prefix}-more`)}
+          aria-label="עוד שעתיים ב${esc(c.name)}" ${value >= max ? 'disabled' : ''}>יותר</button>
+      </div>
+    </div>
     ${done || retake ? `<div class="learn-est-meta">
-      ${done ? `<span class="hint">${done === 1 ? 'מתוכם 1 בוצע' : `מתוכם ${done} בוצעו`}</span>` : ''}
+      ${done ? `<span class="hint">${done === 1 ? 'מתוכן כשעתיים בוצעו' : `מתוכן כ-${done * 2} שעות בוצעו`}</span>` : ''}
       ${retake ? `<span class="hint" data-learn-remaining>${choice.target === null ? 'לא נקבע' : remainingReadout(value - done)}</span>` : ''}
     </div>` : ''}
   </div>`;
 }
 
 function courseHtml(c, options) {
-  const choice = state.choices[c.id];
-  const courseOpts = options.filter(o => o.course === c.id);
-  const selectedOpt = courseOpts.find(o => o.moed === choice.choice) ?? null;
-  let detail = '';
+  const choice = state.choices[c.id], courseOpts = options.filter(o => o.course === c.id);
+  const selectedOpt = courseOpts.find(o => o.moed === choice.choice) ?? null, open = ui.learnFoldOpen.has(c.id);
+  let underRow = '', facts = '';
   if (choice.choice === 'defer') {
     const semesters = ['א', 'ב', 'קיץ'], index = semesters.indexOf(c.semester);
     const nextSem = semesters[(index + 1) % semesters.length];
@@ -85,56 +90,60 @@ function courseHtml(c, options) {
     const future = Object.values(app.sem ?? {}).filter(d => d && (d !== part.data));
     const next = future.find(d => d.semester === nextSem && d.year === nextYear) ?? null;
     const value = deferCost(source, state, c.id, next, future, app.state);
-    detail = `<div class="learn-cost-box">${icon('info')}<dl class="learn-cost">
+    const deps = value.dependents === null
+      ? 'לא ידוע'
+      : value.dependents.length ? value.dependents.map(d => esc(d.name)).join(', ') : 'אין';
+    const again = value.offeredAgain ? `${value.offeredAgain.year}, סמסטר ${esc(value.offeredAgain.semester)}` : 'לא ידוע';
+    underRow = `<dl class="learn-cost">
       <div><dt>נקודות זכות שנדחות</dt><dd>${value.credits ?? 'לא ידוע'}</dd></div>
-      <div><dt>קורסים בסמסטר הבא שדורשים את הקורס</dt><dd>${value.dependents === null ? 'לא ידוע' : value.dependents.length ? value.dependents.map(d => esc(d.name)).join(', ') : 'אין'}</dd></div>
-      <div><dt>מוצע שוב</dt><dd>${value.offeredAgain ? `${value.offeredAgain.year}, סמסטר ${esc(value.offeredAgain.semester)}` : 'לא ידוע'}</dd></div></dl></div>`;
+      <div><dt>קורסים בסמסטר הבא שדורשים את הקורס</dt><dd>${deps}</dd></div>
+      <div><dt>מוצע שוב</dt><dd>${again}</dd></div></dl>`;
   } else if (selectedOpt) {
     const free = selectedOpt.freeDays === null
       ? 'ימים פנויים: לא ידוע'
       : selectedOpt.freeDays === 1 ? 'יום פנוי אחד לפני המבחן' : `${selectedOpt.freeDays} ימים פנויים לפני המבחן`;
-    detail = `<div class="learn-facts">
-      <span class="learn-fact">${icon('calendar')}<span>${selectedOpt.exam ? esc(examWhen({ date: selectedOpt.exam.date })) : 'תאריך: לא ידוע'}</span></span>
-      <span class="learn-fact">${icon('clock')}<span>${selectedOpt.exam?.time ? esc(selectedOpt.exam.time) : 'שעה: לא ידועה'}</span></span>
-      <span class="learn-fact">${free}</span>
-    </div>${selectedOpt.clashes.length
-      ? `<div class="banner warn learn-clash">${icon('alert')}<span>${selectedOpt.clashes.length === 1 ? 'מבחן נוסף באותו יום' : 'מבחנים באותו יום'}: ${
-        selectedOpt.clashes.map(id => esc(nameOf(id))).join(', ')}</span></div>` : ''}`;
+    facts = `<p class="learn-facts">
+      <span>${selectedOpt.exam ? esc(examWhen({ date: selectedOpt.exam.date })) : 'תאריך: לא ידוע'}</span>
+      <span>${selectedOpt.exam?.time ? esc(selectedOpt.exam.time) : 'שעה: לא ידועה'}</span>
+      <span>${free}</span></p>`;
+    if (selectedOpt.clashes.length) {
+      const clashHead = selectedOpt.clashes.length === 1 ? 'מבחן נוסף באותו יום' : 'מבחנים באותו יום';
+      underRow = `<p class="learn-clash-line">${clashHead}: ${selectedOpt.clashes.map(id => esc(nameOf(id))).join(', ')}</p>`;
+    }
   }
-  const statusTag = choice.choice === 'defer'
-    ? '<span class="tag learn-status">נדחה</span>'
-    : selectedOpt?.clashes.length
-      ? `<span class="tag warn learn-status">${icon('alert')}<span>התנגשות</span></span>`
-      : !selectedOpt?.exam
-        ? '<span class="tag learn-status">ללא תאריך</span>'
-        : `<span class="tag ok learn-status">${icon('check')}<span>תקין</span></span>`;
+  const retakeBtn = c.exams.b && c.exams.a && c.exams.a.date < today()
+    ? `<button type="button" class="btn learn-retake" data-learn-action="retake" data-course="${esc(c.id)}" ` +
+      `${key(`retake-${c.id}`)}>ניסיון חוזר במועד ב</button>`
+    : '';
   return `<fieldset class="learn-course ${courseColorClass(c.id)}" data-course="${esc(c.id)}">
     <legend class="sr">${esc(c.name)}</legend>
-    <div class="learn-course-head">
-      <div class="learn-course-title">
+    <div class="learn-course-row">
+      <button type="button" class="learn-course-toggle" data-learn-fold="${esc(c.id)}" ${key(`fold-${c.id}`)}
+        aria-expanded="${open}" aria-controls="learn-fold-${esc(c.id)}">
         <span class="dot" aria-hidden="true"></span>
-        <span class="learn-course-name">${esc(c.name)}</span>
-        ${c.credits !== null ? `<span class="tag learn-credits">${c.credits} נ״ז</span>` : ''}
+        <span class="learn-course-name" title="${esc(c.name)}">${esc(c.name)}</span>
+        <span class="learn-fold-chev" aria-hidden="true"></span>
+      </button>
+      <div class="learn-options">${courseOpts.map(o => `<label class="learn-opt${o.clashes.length ? ' has-clash' : ''}${o.exam ? '' : ' is-disabled'}">
+          <input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="${o.moed}" data-course="${esc(c.id)}" ${key(`${c.id}-${o.moed}`)}
+            aria-label="מועד ${o.moed === 'a' ? 'א' : 'ב'}" ${choice.choice === o.moed ? 'checked' : ''} ${o.exam ? '' : 'disabled'}>
+          <span class="learn-opt-face">
+            <span class="learn-opt-title">${o.moed === 'a' ? 'א׳' : 'ב׳'}</span>
+            <span class="learn-opt-meta">${o.exam ? esc(shortDate(o.exam.date)) : '—'}</span>
+          </span></label>`).join('')}
+        <label class="learn-opt">
+          <input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="defer" data-course="${esc(c.id)}" ${key(`${c.id}-defer`)}
+            aria-label="דחייה" ${choice.choice === 'defer' ? 'checked' : ''}>
+          <span class="learn-opt-face">
+            <span class="learn-opt-title">דחייה</span>
+            <span class="learn-opt-meta">—</span>
+          </span></label>
       </div>
-      ${statusTag}
     </div>
-    <div class="learn-options">${courseOpts.map(o => `<label class="learn-opt${o.clashes.length ? ' has-clash' : ''}${o.exam ? '' : ' is-disabled'}">
-        <input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="${o.moed}" data-course="${esc(c.id)}" ${key(`${c.id}-${o.moed}`)} aria-label="מועד ${
-          o.moed === 'a' ? 'א' : 'ב'}" ${choice.choice === o.moed ? 'checked' : ''} ${o.exam ? '' : 'disabled'}>
-        <span class="learn-opt-face">
-          <span class="learn-opt-title">מועד ${o.moed === 'a' ? 'א' : 'ב'}</span>
-          <span class="learn-opt-meta">${o.exam ? esc(shortDate(o.exam.date)) : 'לא ידוע'}${o.exam?.time ? ` · ${esc(o.exam.time)}` : ''}</span>
-          <span class="learn-opt-meta">${freeDaysText(o.freeDays)}</span>
-          ${o.clashes.length ? `<span class="learn-opt-clash">${o.clashes.length === 1 ? 'מבחן נוסף באותו יום' : 'מבחנים באותו יום'}: ${
-            o.clashes.map(id => esc(nameOf(id))).join(', ')}</span>` : ''}
-        </span></label>`).join('')}
-      <label class="learn-opt"><input type="radio" name="learn-choice-${esc(c.id)}" data-learn-choice="defer" data-course="${esc(c.id)}" ${key(`${c.id}-defer`)} aria-label="לדחות" ${
-        choice.choice === 'defer' ? 'checked' : ''}><span class="learn-opt-face"><span class="learn-opt-title">לדחות</span></span></label>
+    ${underRow}
+    <div class="learn-course-fold" id="learn-fold-${esc(c.id)}"${open ? '' : ' hidden'}>
+      ${facts}${retakeBtn}${choice.choice === 'defer' ? '' : estimateHtml(c, choice)}
     </div>
-    ${detail}
-    ${c.exams.b && c.exams.a && c.exams.a.date < today()
-      ? `<button type="button" class="btn learn-retake" data-learn-action="retake" data-course="${esc(c.id)}" ${key(`retake-${c.id}`)}>ניסיון חוזר במועד ב</button>` : ''}
-    ${choice.choice === 'defer' ? '' : estimateHtml(c, choice)}
   </fieldset>`;
 }
 
@@ -142,43 +151,45 @@ function suggestionsHtml() {
   proposals = [];
   const candidates = [];
   if (!state.saturday) candidates.push(['לפתוח את השבת', { type: 'saturday', on: true }]);
-  if (state.capacity.friday < 3) candidates.push(['להוסיף בלוק בשישי', { type: 'capacity', day: 'friday', blocks: state.capacity.friday + 1 }]);
-  if (state.capacity.ordinary < 3) candidates.push(['להוסיף בלוק בימים בלי לימודים',
-    { type: 'capacity', day: 'ordinary', blocks: state.capacity.ordinary + 1 }]);
+  if (state.capacity.friday < 3) {
+    candidates.push(['להוסיף שעתיים בשישי', { type: 'capacity', day: 'friday', blocks: state.capacity.friday + 1 }]);
+  }
+  if (state.capacity.ordinary < 3) {
+    candidates.push(['להוסיף שעתיים בימים בלי לימודים',
+      { type: 'capacity', day: 'ordinary', blocks: state.capacity.ordinary + 1 }]);
+  }
   for (const c of source.courses) {
     const selected = c.exams[state.choices[c.id].choice];
-    if (selected && c.exams.b && c.exams.b.date > selected.date) candidates.push([`להעביר ${c.name} למועד ב`, { type: 'choice', course: c.id, choice: 'b' }]);
+    if (selected && c.exams.b && c.exams.b.date > selected.date) {
+      candidates.push([`להעביר ${c.name} למועד ב`, { type: 'choice', course: c.id, choice: 'b' }]);
+    }
   }
   return candidates.slice(0, 4).map(([label, action]) => {
     // editLearn runs the same model/oracle as an actual edit, including normalization of commitments.
     const trial = editLearn(state, source, result, action, today());
     if (trial.error || trial.result.missing >= result.missing) return '';
     const index = proposals.push(action) - 1;
-    return `<li><button type="button" class="btn learn-sug-btn" data-learn-suggestion="${index}" ${key(`suggestion-${index}`)}>${esc(label)}</button>` +
-      `<small class="learn-sug-diff">${trial.result.missing === 1 ? `חסר 1 במקום ${result.missing}` : `חסרים ${trial.result.missing} במקום ${result.missing}`}</small></li>`;
+    const diff = trial.result.missing === 0
+      ? 'לא יחסרו שעות'
+      : trial.result.missing === 1
+        ? `חסרות כשעתיים במקום כ-${result.missing * 2} שעות`
+        : `חסרות כ-${trial.result.missing * 2} שעות במקום כ-${result.missing * 2} שעות`;
+    return `<li><button type="button" class="btn learn-sug-btn" data-learn-suggestion="${index}" ` +
+      `${key(`suggestion-${index}`)}>${esc(label)}</button><small class="learn-sug-diff">${diff}</small></li>`;
   }).join('');
 }
 
 function blockHtml(b) {
-  const locked = state.locks.some(l => l.date === b.date);
-  const kindLabel = ({ main: '', refresher: 'חזרה', 'pre-exam': 'הכנה למבחן' })[b.kind];
-  const tags = [kindLabel, b.fixed ? 'קבוע' : '', locked ? 'יום נעול' : ''].filter(Boolean);
-  return `<div class="learn-block ${courseColorClass(b.course)}${b.done ? ' is-done' : ''}" data-learn-id="${esc(b.id)}">
-    <div class="learn-block-info">
-      <span class="learn-period">${PERIODS.find(([p]) => p === b.period)[1]}</span>
-      <span class="learn-block-course">${esc(nameOf(b.course))}</span>
-      ${tags.length ? `<span class="learn-block-tags">${tags.map(t => `<span class="learn-kind-tag">${t}</span>`).join('')}</span>` : ''}
-    </div>
-    <div class="learn-buttons learn-block-actions">
-      <button type="button" class="btn sm learn-done" data-learn-action="done" data-learn-id="${esc(b.id)}"
-        ${key(`done-${b.id}`)} aria-pressed="${b.done}">${icon('check')}<span class="learn-act-lbl">בוצע</span></button>
-      <button type="button" class="btn ghost sm learn-move" data-learn-action="move" data-learn-id="${esc(b.id)}"
-        ${key(`move-${b.id}`)} ${b.done || locked ? 'disabled' : ''}>${icon('pencil')}<span class="learn-act-lbl">להזיז</span></button>
-    </div></div>`;
+  const periodLabel = PERIODS.find(([p]) => p === b.period)[1], courseName = nameOf(b.course);
+  const label = `${courseName} · ${periodLabel} · כשעתיים${b.done ? ' · בוצע' : ''}`;
+  return `<button type="button" class="learn-block ${courseColorClass(b.course)}${b.done ? ' is-done' : ''}" ` +
+    `data-learn-action="item" data-learn-id="${esc(b.id)}" ${key(`item-${b.id}`)} title="${esc(courseName)}" ` +
+    `aria-label="${esc(label)}"><span class="learn-block-course">${esc(courseName)}</span></button>`;
 }
 
 function dayHtml(date, calendar) {
   const day = result.days.find(d => d.date === date), locked = state.locks.some(l => l.date === date);
+  const now = today(), wd = new Date(`${date}T00:00:00Z`).getUTCDay();
   const blocks = state.blocks.filter(b => b.date === date)
     .sort((a, b) => PERIODS.findIndex(([p]) => p === a.period) - PERIODS.findIndex(([p]) => p === b.period));
   const exams = source.courses.filter(c => c.exams[state.choices[c.id].choice]?.date === date);
@@ -187,25 +198,36 @@ function dayHtml(date, calendar) {
   const isOutside = calendar && !day && !blocks.length && !exams.length;
   const cls = [
     'learn-day',
+    date === now ? 'is-today' : '',
+    date < now ? 'is-past' : '',
+    wd === 6 ? 'is-sat' : '',
     locked ? 'is-locked' : '',
     isExam ? `is-exam ${courseColorClass(exams[0].id)}` : '',
     isRest ? 'is-rest' : '',
     isOutside ? 'is-outside' : ''
   ].filter(Boolean).join(' ');
+  const capped = calendar && blocks.length > 3 && !ui.learnDayExpanded.has(date);
+  const visibleBlocks = capped ? blocks.slice(0, 3) : blocks;
+  const moreBtn = capped
+    ? `<button type="button" class="learn-day-more" data-learn-day-more="${date}" ${key(`more-${date}`)}>+${blocks.length - 3}</button>`
+    : '';
+  const examItems = exams.map(c => {
+    const ex = c.exams[state.choices[c.id].choice];
+    return `<div class="learn-exam-badge ${courseColorClass(c.id)}">` +
+      `<span class="learn-exam-name">${esc(c.name)}</span>` +
+      `<span class="learn-exam-label">מבחן${ex?.time ? ` · ${esc(ex.time)}` : ''}</span></div>`;
+  }).join('');
+  const clashTag = exams.length > 1 ? '<span class="learn-exam-clash">התנגשות</span>' : '';
   return `<section class="${cls}" ${calendar ? 'role="cell"' : ''} aria-label="${esc(examWhen({ date }))}">
     <div class="learn-day-head">
       <h4><time datetime="${date}">${calendar
         ? `<span class="learn-day-full">${esc(dayLabel(date))}</span><span class="learn-day-num">${dayNum(date)}</span>`
         : esc(dayLabel(date))}</time></h4>
-      ${day ? `<button type="button" class="btn ghost sm learn-lock" data-learn-action="lock" data-date="${date}" ${key(`lock-${date}`)} aria-pressed="${locked}" ` +
-        `aria-label="${locked ? 'יום נעול' : 'לנעול יום'} ${examWhen({ date })}">${icon('lock')}<span class="learn-lock-lbl">${locked ? 'יום נעול' : 'לנעול יום'}</span></button>` : ''}
+      ${locked ? '<span class="learn-day-state">נעול</span>' : ''}
     </div>
-    ${exams.map(c => {
-      const ex = c.exams[state.choices[c.id].choice];
-      return `<div class="learn-exam-badge ${courseColorClass(c.id)}">${icon('cap')}<span>מבחן: ${esc(c.name)}${ex?.time ? ` · ${esc(ex.time)}` : ''}</span></div>`;
-    }).join('')}
-    ${blocks.map(blockHtml).join('')}
-    ${isRest ? `<p class="learn-rest">${icon('moon')}<span>מנוחה</span><span class="sr"> ללא בלוקים</span></p>` : ''}
+    ${examItems}${clashTag}
+    ${visibleBlocks.map(blockHtml).join('')}${moreBtn}
+    ${isRest ? '<p class="learn-rest"><span>מנוחה</span><span class="sr"> ללא לימוד מתוכנן</span></p>' : ''}
   </section>`;
 }
 
@@ -214,42 +236,75 @@ function planMonths() {
 }
 
 function planHtml(model, dates, view) {
-  if (model.missingInfo.length) return `<div id="learnPlan"><p role="status">כדי לבנות לוח צריך להשלים נתוני בחינה, לוח הוראה והערכת זמן: ${
-    model.missingInfo.map(id => esc(nameOf(id))).join(', ')}.</p></div>`;
-  if (!dates.length) return '<div id="learnPlan"></div>';
-  const months = planMonths();
-  if (!months.includes(month)) month = months[0];
-  let body;
-  if (view === 'list') body = `<div class="learn-list">${dates.map(d => dayHtml(d, false)).join('')}</div>`;
-  else {
-    const first = `${month}-01`, end = add(first, 32).slice(0, 7) + '-01';
-    const last = add(end, -1), cells = [];
-    for (let d = first; d <= last; d = add(d, 1)) cells.push(dayHtml(d, true));
-    const offset = new Date(`${first}T00:00:00Z`).getUTCDay();
-    const rows = [...Array(offset).fill('<div role="cell" class="learn-day learn-empty"></div>'), ...cells];
-    while (rows.length % 7) rows.push('<div role="cell" class="learn-day learn-empty"></div>');
-    body = `<div class="learn-month-nav">
-        <h4>${esc(new Intl.DateTimeFormat('he', {
-          month: 'long', year: 'numeric', timeZone: 'UTC'
-        }).format(new Date(`${first}T00:00:00Z`)))}</h4>
-        <div class="learn-month-btns">
-          <button class="btn icon-btn learn-nav-btn" type="button" data-learn-month="-1" ${key('previous-month')} aria-label="החודש הקודם" ${
-            month === months[0] ? 'disabled' : ''}>${icon('chevron-right')}</button>
-          <button class="btn icon-btn learn-nav-btn" type="button" data-learn-month="1" ${key('next-month')} aria-label="החודש הבא" ${
-            month === months.at(-1) ? 'disabled' : ''}>${icon('chevron-left')}</button>
-        </div>
-      </div>
-      <div class="learn-calendar" role="table" aria-label="לוח לימוד חודשי"><div role="row" class="learn-weekdays">${
-        WEEKDAYS.map(([short, full]) => `<div role="columnheader" aria-label="${full}">${short}</div>`).join('')}</div>${
-        Array.from({ length: Math.ceil(rows.length / 7) }, (_, i) => `<div role="row">${rows.slice(i * 7, i * 7 + 7).join('')}</div>`).join('')}</div>`;
+  if (model.missingInfo.length) {
+    return `<div id="learnPlan"><p role="status">כדי לבנות לוח צריך להשלים נתוני בחינה, לוח הוראה והערכת זמן: ${
+      model.missingInfo.map(id => esc(nameOf(id))).join(', ')}.</p></div>`;
   }
-  return `<div id="learnPlan">${body}</div>`;
+  if (!dates.length) return '<div id="learnPlan"></div>';
+  if (view === 'list') return `<div id="learnPlan"><div class="learn-list">${dates.map(d => dayHtml(d, false)).join('')}</div></div>`;
+  const first = `${month}-01`, end = add(first, 32).slice(0, 7) + '-01';
+  const last = add(end, -1), cells = [];
+  for (let d = first; d <= last; d = add(d, 1)) cells.push(dayHtml(d, true));
+  const offset = new Date(`${first}T00:00:00Z`).getUTCDay();
+  const rows = [...Array(offset).fill('<div role="cell" class="learn-day learn-empty"></div>'), ...cells];
+  while (rows.length % 7) rows.push(`<div role="cell" class="learn-day learn-empty${rows.length % 7 === 6 ? ' is-sat' : ''}"></div>`);
+  const head = WEEKDAYS.map(([short, full], i) =>
+    `<div role="columnheader"${i === 6 ? ' class="is-sat"' : ''} aria-label="${full}">${short}</div>`).join('');
+  const weeks = Array.from({ length: Math.ceil(rows.length / 7) }, (_, i) =>
+    `<div role="row">${rows.slice(i * 7, i * 7 + 7).join('')}</div>`).join('');
+  return `<div id="learnPlan"><div class="learn-calendar${state.saturday ? ' has-sat' : ''}" role="table" ` +
+    `aria-label="לוח לימוד חודשי"><div role="row" class="learn-weekdays">${head}</div>${weeks}</div></div>`;
 }
 
-function guideHtml() {
+function learnBoardHtml(model, dates, view, examCourses) {
+  const hasGrid = !model.missingInfo.length && dates.length > 0 && view === 'grid';
+  let titleHtml = '<h4>לוח לימוד</h4>';
+  if (hasGrid) {
+    const months = planMonths();
+    if (!months.includes(month)) month = months[0];
+    const first = `${month}-01`;
+    const monthLabel = new Intl.DateTimeFormat('he', {
+      month: 'long', year: 'numeric', timeZone: 'UTC'
+    }).format(new Date(`${first}T00:00:00Z`));
+    titleHtml = `<div class="learn-month-nav"><h4>${esc(monthLabel)}</h4>` +
+      `<div class="learn-month-btns">` +
+      `<button class="btn icon-btn learn-nav-btn" type="button" data-learn-month="-1" ${key('previous-month')} ` +
+      `aria-label="החודש הקודם"${month === months[0] ? ' disabled' : ''}>${icon('chevron-right')}</button>` +
+      `<button class="btn icon-btn learn-nav-btn" type="button" data-learn-month="1" ${key('next-month')} ` +
+      `aria-label="החודש הבא"${month === months.at(-1) ? ' disabled' : ''}>${icon('chevron-left')}</button>` +
+      `</div></div>`;
+  }
+  const viewsHtml = !model.missingInfo.length && dates.length
+    ? `<div class="learn-buttons learn-views">${[['list', 'רשימה'], ['grid', 'לוח שנה']].map(([v, label]) =>
+      `<button type="button" class="btn learn-view-btn" data-learn-view="${v}" ${key(`view-${v}`)} aria-pressed="${view === v}">${label}</button>`
+    ).join('')}</div>` : '';
+  const exportBtn = examCourses.length
+    ? `<button type="button" class="btn learn-export-btn" data-act="learnExport" ${key('export')} aria-describedby="learnExportTip"${
+      !state.blocks.length || model.missingInfo.length ? ' disabled' : ''}>ייצוא ליומן</button>` : '';
+  const hasHead = model.missingInfo.length > 0 || dates.length > 0 || examCourses.length > 0;
+  const headHtml = hasHead
+    ? `<div class="learn-board-head">${titleHtml}<div class="learn-board-actions">${viewsHtml}${exportBtn}</div></div>` : '';
+  const shortage = !model.missingInfo.length && result.provenBlocks > 0
+    ? `<div id="learnShortage" role="status"><p class="learn-shortage-line">${
+      result.provenBlocks === 1 ? 'חסרות כשעתיים' : `חסרות כ-${result.provenBlocks * 2} שעות`
+    }</p><ul>${suggestionsHtml()}</ul></div>` : '';
+  const noteItems = !model.missingInfo.length ? [
+    ...result.backToBack.map(b => `אין יום הכנה מלא לפני ${esc(nameOf(b.course))}: המבחן הקודם יום לפני`),
+    ...result.longGaps.map(g => `${esc(nameOf(g.course))}: לא נלמד ${g.days} ימים לפני המבחן`)
+  ] : [];
+  const notesHtml = noteItems.length
+    ? `<div class="learn-notes">${noteItems.map(t => `<p class="learn-note">${t}</p>`).join('')}</div>` : '';
+  const exportTip = examCourses.length
+    ? '<p class="hint learn-export-tip" id="learnExportTip">' +
+      'מומלץ לייבא ליומן נפרד בשם \'לימוד למבחנים\'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.</p>'
+    : '';
+  return `${headHtml}${shortage}${notesHtml}${planHtml(model, dates, view)}${exportTip}`;
+}
+
+function guideHtml(openByDefault = false) {
   return `<section class="me-card learn-guide" id="learnMoodle" aria-labelledby="learnMoodleTitle">
-    <h3 id="learnMoodleTitle" class="sr">מטלות מ-Moodle ביומן</h3>
-    <details class="learn-moodle-fold">
+    <h3 id="learnMoodleTitle" class="sr" tabindex="-1">מטלות מ-Moodle ביומן</h3>
+    <details class="learn-moodle-fold"${openByDefault ? ' open' : ''}>
       <summary class="learn-moodle-sum" data-k="sum-learn-moodle">
         ${icon('calendar')}
         <span class="learn-moodle-head">
@@ -309,22 +364,23 @@ function guideHtml() {
 }
 
 function examsHtml() {
-  if (source.kind === 'none') {
-    return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
+  return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
       <div class="learn-head"><h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3></div>
       ${ui.running ? '<p role="status">מחשבים את המערכת…</p>' : `<p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
       <div class="learn-exits">
         <a class="btn primary" href="#" data-act="mode" data-mode="build">מערכת חדשה</a>
         <a class="btn" href="#edit" data-act="mode" data-mode="edit">שיפור מערכת קיימת</a>
       </div>`}</section>`;
-  }
-  return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">${planningHtml()}</section>`;
 }
 
-function planningHtml() {
-  const model = buildStudyModel(source, state, today()), options = examOptions(source, state, today());
-  const examCourses = source.courses.filter(c => !model.withoutExam.includes(c.id));
-  assignColors(colors, examCourses.map(c => c.id));
+const emptyStateHtml = () => `<h2 id="learnTitle" tabindex="-1">למידה</h2>
+  <div class="learn-sections">${guideHtml(false)}${examsHtml()}</div>
+  <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>`;
+
+const learnToolTitleId = () =>
+  ui.learnTool === 'learnSettings' ? 'learnSettingsTitle' : ui.learnTool === 'moodle' ? 'learnMoodleTitle' : 'learnExamsTitle';
+
+function learnExamsHtml(model, options, examCourses) {
   const deferredCount = examCourses.filter(c => state.choices[c.id]?.choice === 'defer').length;
   const dateCounts = new Map();
   for (const c of examCourses) {
@@ -338,92 +394,94 @@ function planningHtml() {
     if (deferredCount) summaryParts.push(deferredCount === 1 ? '1 נדחה' : `${deferredCount} נדחו`);
     if (clashCount) summaryParts.push(clashCount === 1 ? 'התנגשות אחת' : `${clashCount} התנגשויות`);
   }
-  const summaryPill = summaryParts.length
-    ? clashCount
-      ? `<div class="banner warn learn-summary-pill">${icon('alert')}<span>${summaryParts.join(' · ')}</span></div>`
-      : `<div class="tag learn-summary-pill">${icon('calendar')}<span>${summaryParts.join(' · ')}</span></div>`
-    : '';
   const sourceLine = source.kind === 'registered'
     ? 'המבחנים מתוך: המערכת הרשומה.'
     : 'המבחנים מתוך: המערכת שעל המסך בבניית מערכת.';
-  const dates = model.missingInfo.length ? [] : [...new Set([...result.days.map(d => d.date), ...state.blocks.map(b => b.date)])].sort();
-  const view = state.view ?? (responsive.matches ? 'list' : 'grid');
-  const viewsHtml = !model.missingInfo.length && dates.length
-    ? `<div class="learn-buttons learn-views">${[['list', 'רשימה', 'list'], ['grid', 'לוח שנה', 'calendar']].map(([v, label, ic]) =>
-      `<button type="button" class="btn learn-view-btn" data-learn-view="${v}" ${key(`view-${v}`)} aria-pressed="${view === v}">${icon(ic)}<span>${label}</span></button>`
-    ).join('')}</div>` : '';
+  const freeText = result.freeBlocks === 0
+    ? 'אין שעות פנויות'
+    : result.freeBlocks === 1
+      ? 'נשארו כשעתיים פנויות'
+      : `נשארו כ-${result.freeBlocks * 2} שעות פנויות`;
   const freeHtml = !model.missingInfo.length && model.input.courses.length
-    ? `<div class="learn-free-pill">${icon('calendar')}<span>${result.freeBlocks === 1 ? 'נשאר בלוק פנוי אחד' : `נשארו ${result.freeBlocks} בלוקים פנויים`}</span></div>` : '';
-  const shortage = !model.missingInfo.length && result.provenBlocks > 0
-    ? `<div id="learnShortage" role="status" class="banner warn">
-      <div class="learn-shortage-head">${icon('alert')}<p>${result.provenBlocks === 1 ? 'חסר בלוק אחד' : `חסרים ${result.provenBlocks} בלוקים`}</p></div>
-      <ul>${suggestionsHtml()}</ul></div>` : '';
-  const noteItems = !model.missingInfo.length ? [
-    ...result.backToBack.map(b => `אין יום הכנה מלא לפני ${esc(nameOf(b.course))}: המבחן הקודם יום לפני`),
-    ...result.longGaps.map(g => `${esc(nameOf(g.course))}: לא נלמד ${g.days} ימים לפני המבחן`)
-  ] : [];
-  const notesHtml = noteItems.length
-    ? `<div class="learn-notes">${noteItems.map(t => `<div class="learn-note">${icon('info')}<span>${t}</span></div>`).join('')}</div>` : '';
-  const activeCourses = examCourses.filter(c => state.choices[c.id]?.choice !== 'defer' || state.blocks.some(b => b.course === c.id));
-  const legendHtml = !model.missingInfo.length && dates.length && activeCourses.length
-    ? `<div class="learn-legend" role="group" aria-label="מקרא קורסים">${activeCourses.map(c =>
-      `<span class="tag learn-legend-chip ${courseColorClass(c.id)}"><span class="dot" aria-hidden="true"></span><span>${esc(c.name)}</span></span>`).join('')}</div>` : '';
-  const hasPlanArea = model.missingInfo.length > 0 || dates.length > 0 || examCourses.length > 0;
-  const planArea = hasPlanArea
-    ? `<div class="dr-sec learn-plan-sec">
-      <div class="learn-plan-head">
-        <div class="learn-plan-title"><h4>לוח לימוד</h4>${freeHtml}</div>
-        ${viewsHtml}
-      </div>
-      ${shortage}${notesHtml}${legendHtml}${planHtml(model, dates, view)}
-    </div>`
-    : `${shortage}${notesHtml}${planHtml(model, dates, view)}`;
-  const controlsHtml = examCourses.length
+    ? `<p class="learn-free-line">${freeText}</p>` : '';
+  return `<section class="learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
+    <div class="learn-head">
+      <h3 id="learnExamsTitle" tabindex="-1">מועדי בחינות</h3>
+      ${summaryParts.length ? `<p class="learn-meta${clashCount ? ' has-clash' : ''}">${summaryParts.join(' · ')}</p>` : ''}
+      <p class="hint learn-source">${sourceLine}</p>
+    </div>
+    ${examCourses.length
+      ? `<p class="hint learn-intro">הלוח הוא טיוטה שאפשר לערוך. כל יחידת לימוד בלוח היא כשעתיים ממוקדות, בלי ההפסקות.</p>
+        <div class="learn-courses"><div class="learn-course-list">${examCourses.map(c => courseHtml(c, options)).join('')}</div></div>`
+      : '<p class="learn-empty-status" role="status">אין במערכת קורסים עם בחינה.</p>'}
+    <p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
+    <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>
+    ${freeHtml}
+    ${model.withoutExam.length ? `<details class="learn-without"><summary>קורסים במערכת בלי בחינה (${
+      model.withoutExam.length})</summary><ul>${model.withoutExam.map(id => `<li>${esc(nameOf(id))}</li>`).join('')}</ul></details>` : ''}
+  </section>`;
+}
+
+function learnSettingsHtml(examCourses) {
+  const body = examCourses.length
     ? `<div class="learn-settings">
       <div class="learn-settings-row learn-settings-main">
         <label class="learn-field learn-start"><span>תאריך התחלה</span><input type="date" data-learn-start ${key('start')} value="${state.start}"></label>
-        <label class="learn-saturday"><span>לימוד בשבת <small class="hint">· בלוק ערב אחד</small></span><input type="checkbox" class="learn-switch"
+        <label class="learn-saturday"><span>לימוד בשבת · שעתיים בערב</span><input type="checkbox" class="learn-switch"
           data-learn-saturday ${key('saturday')} ${state.saturday ? 'checked' : ''}></label>
       </div>
-      <div class="learn-settings-row learn-settings-cap">
-        ${[['teaching', 'יום עם שיעורים', 1], ['ordinary', 'ימים בלי לימודים', 3], ['friday', 'שישי', 3]].map(([day, label, max]) =>
-          `<label class="learn-cap-field"><span>${label}</span><input type="number" min="0" max="${max}" step="1" data-learn-capacity="${day}" ${key(`capacity-${day}`)} ` +
-          `value="${state.capacity[day]}"></label>`).join('')}
+      <div class="learn-settings-cap">
+        <h4 class="learn-cap-title">שעות לימוד ביום</h4>
+        ${CAPACITIES.map(([day, label, max]) => {
+          const val = state.capacity[day];
+          return `<div class="learn-cap-row" data-learn-capacity="${day}">
+            <span class="learn-cap-label">${label}</span>
+            <div class="learn-cap-ctrl">
+              <button type="button" class="btn learn-cap-btn" data-learn-cap-step="-1" data-learn-capacity="${day}"
+                data-k="learn-cap-${day}-dec" aria-label="פחות שעתיים ב${label}" ${val <= 0 ? 'disabled' : ''}>פחות</button>
+              <output data-learn-cap-hours="${day}" aria-live="polite">${capHoursLabel(val)}</output>
+              <button type="button" class="btn learn-cap-btn" data-learn-cap-step="1" data-learn-capacity="${day}"
+                data-k="learn-cap-${day}-inc" aria-label="עוד שעתיים ב${label}" ${val >= max ? 'disabled' : ''}>יותר</button>
+            </div>
+          </div>`;
+        }).join('')}
       </div>
     </div>
-    <details class="learn-rules-fold"><summary data-k="sum-learn-rules">איך מחושבים הבלוקים והימים הפנויים?</summary>
+    <details class="learn-rules-fold"><summary data-k="sum-learn-rules">איך מחושבות שעות הלימוד והימים הפנויים?</summary>
       <div class="learn-rules-body">
-        <p class="hint">ביום מבחן אין לימוד. ביום שאחרי מבחן אין בלוק בוקר, ומתוכננים עד שני בלוקים. בימי שיעורים עד בלוק ערב אחד.</p>
+        <p class="hint">ביום מבחן אין לימוד. ביום שאחרי מבחן אין לימוד בבוקר, ומתוכננות עד 4 שעות. בימי שיעורים עד שעתיים בערב.</p>
         <p class="hint">${'ימים פנויים הם תאריכי לימוד זמינים, מהמאוחר מבין תחילת הלימוד לקורס והיום שאחרי המבחן הקודם שנבחר, ועד לפני הבחינה. ' +
-          'ימי מבחן, שבתות ללא לימוד וימים ללא מקום פנוי אינם נספרים; כמה בלוקים ביום נספרים כיום אחד.'}</p>
+          'ימי מבחן, שבתות ללא לימוד וימים ללא מקום פנוי אינם נספרים; כמה שעות לימוד באותו יום נספרות כיום אחד.'}</p>
       </div>
     </details>`
     : '<p class="learn-empty-status" role="status">אין במערכת קורסים עם בחינה.</p>';
-  const exportHtml = examCourses.length
-    ? `<div class="learn-export-bar">
-      <div class="learn-export-tip-wrap">${icon('info')}<p class="hint" id="learnExportTip">מומלץ לייבא ליומן נפרד בשם 'לימוד למבחנים'. כשהלוח משתנה, מוחקים אותו ומייבאים מחדש, בלי כפילויות.</p></div>
-      <button type="button" class="btn primary learn-export-btn" data-act="learnExport" ${key('export')} aria-describedby="learnExportTip" ${
-        !state.blocks.length || model.missingInfo.length ? 'disabled' : ''}>${icon('calendar')}<span>ייצוא ליומן</span></button>
-    </div>`
-    : '';
-  return `<div class="learn-head">
-      <div class="learn-head-text">
-        <h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3>
-        <p class="hint learn-source">${sourceLine}</p>
-      </div>
-      ${summaryPill}
-    </div>
-    <p class="hint learn-intro">הלוח הוא טיוטה שאפשר לערוך. בלוק הוא כשעתיים ממוקדות, בלי ההפסקות.</p>
-    ${controlsHtml}
-    ${examCourses.length ? `<div class="learn-courses"><div class="learn-course-list">${
-      examCourses.map(c => courseHtml(c, options)).join('')}</div></div>` : ''}
-    <p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
-    <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>
-    ${planArea}
-    ${model.withoutExam.length ? `<details class="learn-without"><summary>קורסים במערכת בלי בחינה (${
-      model.withoutExam.length})</summary><ul>${model.withoutExam.map(id => `<li>${esc(nameOf(id))}</li>`).join('')}</ul></details>` : ''}
-    ${exportHtml}
-    <p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>`;
+  return `<section class="learn-settings-panel" id="learnSettings" aria-labelledby="learnSettingsTitle">
+    <div class="learn-head"><div class="learn-head-text"><h3 id="learnSettingsTitle" tabindex="-1">הגדרות לוח הלימוד</h3></div></div>
+    ${body}
+  </section>`;
+}
+
+function stageParts() {
+  const model = buildStudyModel(source, state, today()), options = examOptions(source, state, today());
+  const examCourses = source.courses.filter(c => !model.withoutExam.includes(c.id));
+  assignColors(colors, examCourses.map(c => c.id));
+  const dates = model.missingInfo.length ? [] : [...new Set([...result.days.map(d => d.date), ...state.blocks.map(b => b.date)])].sort();
+  const view = state.view ?? (responsive.matches ? 'list' : 'grid');
+  const tab = ui.learnTool === 'learnSettings' || ui.learnTool === 'moodle' ? ui.learnTool : 'exams';
+  const titleId = learnToolTitleId();
+  const tool = tab === 'learnSettings'
+    ? learnSettingsHtml(examCourses)
+    : tab === 'moodle'
+      ? guideHtml(true)
+      : learnExamsHtml(model, options, examCourses);
+  const boardAlerts = tab === 'exams'
+    ? ''
+    : `<p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
+      <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>`;
+  const board = `${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}
+    <p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>
+    <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>`;
+  return { tab, titleId, tool, board };
 }
 
 export function learnExport() {
@@ -438,30 +496,85 @@ export function learnExport() {
 
 function planFocusFallback(focused) {
   const region = focused?.closest('.learn-month-nav, #learnShortage, .learn-estimate, .learn-options, ' +
-    '.learn-settings, .learn-views, .learn-day') ?? focused?.closest('#learnExams');
-  const controls = [...(region?.querySelectorAll('[data-k]') ?? [])], index = controls.indexOf(focused);
+    '.learn-settings, .learn-views, .learn-day') ?? focused?.closest('.learn-tool, .learn-board, #learnExams') ?? $('learn');
+  const scope = region?.classList.contains('learn-day') ? focused?.closest('.learn-board') ?? region : region;
+  const controls = [...(scope?.querySelectorAll('[data-k]') ?? [])], index = controls.indexOf(focused);
   const nearby = controls.map((el, i) => ({ key: el.dataset.k, distance: Math.abs(i - index) }))
     .sort((a, b) => a.distance - b.distance);
   return () => {
-    const fallback = nearby.map(({ key }) => $('learnExams').querySelector(`[data-k="${CSS.escape(key)}"]`))
+    const fallback = nearby.map(({ key }) => $('learn')?.querySelector(`[data-k="${CSS.escape(key)}"]`))
       .find(el => el && !el.matches(':disabled') && el.getClientRects().length);
-    (fallback ?? $('learnExamsTitle')).focus({ preventScroll: true });
+    (fallback ?? $(learnToolTitleId()) ?? $('learnTitle'))?.focus({ preventScroll: true });
   };
 }
 
 function draw() {
-  const focused = $('learnExams')?.contains(document.activeElement) ? document.activeElement : null;
+  const root = $('learn');
+  if (!root) return;
+  const stage = root.querySelector('.learn-stage');
+  if (source.kind === 'none') {
+    ui.learnTool = 'exams';
+    ui.learnSheet = true;
+    ui.learnFoldOpen.clear();
+    ui.learnDayExpanded.clear();
+    if (stage || !$('learnMoodle')) {
+      root.innerHTML = emptyStateHtml();
+      selectDevice();
+      if (stage && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-stage'));
+      return;
+    }
+    const focused = $('learnExams')?.contains(document.activeElement) ? document.activeElement : null;
+    const fallback = planFocusFallback(focused);
+    keepFocus(() => { $('learnExams').outerHTML = examsHtml(); });
+    selectDevice();
+    if (!focused || ($('learnExams').contains(document.activeElement) && !document.activeElement.matches(':disabled'))) return;
+    fallback();
+    return;
+  }
+  const { tab, titleId, tool, board } = stageParts();
+  if (!stage) {
+    const covered = typeof matchMedia === 'function' && !matchMedia('(min-width: 1080px)').matches && ui.learnSheet !== false;
+    root.innerHTML = `<h2 id="learnTitle" class="sr" tabindex="-1">למידה</h2>
+      <div class="learn-stage" data-tool="${esc(tab)}" data-sheet="${ui.learnSheet === false ? 'closed' : 'open'}">
+        <div class="learn-tool" role="region" aria-labelledby="${titleId}" data-expanded="${!!ui.sheetExpanded.learn}">
+          <div class="a-sheet-head">${sheetExpandHtml('learn', ui.sheetExpanded.learn)}<button
+            type="button" class="btn icon-btn ghost learn-sheet-x" data-act="learnSheet"
+            data-k="learnSheet" aria-label="סגירת החלונית">${icon('x')}</button></div>
+          <div class="learn-tool-in">${tool}</div>
+        </div>
+        <div class="learn-board"${covered ? ' inert' : ''}>${board}</div>
+      </div>`;
+    selectDevice();
+    if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-stage'));
+    return;
+  }
+  const focused = root.contains(document.activeElement) ? document.activeElement : null;
   const fallback = planFocusFallback(focused);
-  const openWithout = !!$('learnExams')?.querySelector('.learn-without[open]');
-  const openRules = !!$('learnExams')?.querySelector('.learn-rules-fold[open]');
+  const openWithout = !!root.querySelector('.learn-without[open]');
+  const openRules = !!root.querySelector('.learn-rules-fold[open]');
+  const hadMoodle = !!root.querySelector('.learn-moodle-fold');
+  const openMoodle = !!root.querySelector('.learn-moodle-fold[open]');
+  const hadFaq = !!root.querySelector('[data-key="learn-faq"]');
+  const openFaq = !!root.querySelector('[data-key="learn-faq"][open]');
   keepFocus(() => {
-    $('learnExams').outerHTML = examsHtml();
-    const without = $('learnExams').querySelector('.learn-without');
+    stage.dataset.tool = tab;
+    stage.dataset.sheet = ui.learnSheet === false ? 'closed' : 'open';
+    const toolEl = stage.querySelector('.learn-tool');
+    toolEl.setAttribute('aria-labelledby', titleId);
+    toolEl.setAttribute('data-expanded', String(!!ui.sheetExpanded.learn));
+    toolEl.querySelector('.learn-tool-in').innerHTML = tool;
+    stage.querySelector('.learn-board').innerHTML = board;
+    const without = root.querySelector('.learn-without');
     if (without) without.open = openWithout;
-    const rules = $('learnExams').querySelector('.learn-rules-fold');
+    const rules = root.querySelector('.learn-rules-fold');
     if (rules) rules.open = openRules;
+    const moodle = root.querySelector('.learn-moodle-fold');
+    if (moodle && hadMoodle) moodle.open = openMoodle;
+    const faq = root.querySelector('[data-key="learn-faq"]');
+    if (faq && hadFaq) faq.open = openFaq;
+    selectDevice();
   });
-  if (!focused || ($('learnExams').contains(document.activeElement) && !document.activeElement.matches(':disabled'))) return;
+  if (!focused || (root.contains(document.activeElement) && !document.activeElement.matches(':disabled'))) return;
   fallback();
 }
 
@@ -476,57 +589,109 @@ function apply(action) {
   draw();
 }
 
-function updateReadout(input) {
-  const text = readout(Number(input.value));
-  input.setAttribute('aria-valuetext', text);
-  input.closest('.learn-estimate').querySelector('output').textContent = text;
-  const remaining = input.closest('.learn-estimate').querySelector('[data-learn-remaining]');
-  if (remaining) remaining.textContent = remainingReadout(Number(input.value) - needBounds(source.courses.find(c => c.id === input.dataset.course)).done);
+function syncDialogEstimate(estimate, target, done, min, max) {
+  estimate.querySelector('[data-learn-hours]').textContent = readout(target);
+  const remaining = estimate.querySelector('[data-learn-remaining]');
+  if (remaining) remaining.textContent = remainingReadout(target - done);
+  const less = estimate.querySelector('[data-learn-step="-1"]');
+  const more = estimate.querySelector('[data-learn-step="1"]');
+  if (less) less.disabled = target <= min;
+  if (more) more.disabled = target >= max;
+  const submit = estimate.closest('dialog')?.querySelector('[type="submit"]');
+  if (submit) submit.disabled = false;
 }
 
-function estimateAction(input) {
-  const cid = input.dataset.course;
-  if (input.closest('dialog')) {
-    reassessment.target = Number(input.value);
-    return;
+function syncItemDialog(dialog, id) {
+  const b = state.blocks.find(x => x.id === id);
+  if (!b) { dialog.close(); return; }
+  const locked = state.locks.some(l => l.date === b.date);
+  const doneBtn = dialog.querySelector('[data-learn-action="done"]');
+  if (doneBtn) doneBtn.setAttribute('aria-pressed', String(b.done));
+  const lockBtn = dialog.querySelector('[data-learn-action="lock"]');
+  if (lockBtn) {
+    const label = locked ? 'יום נעול' : 'לנעול יום';
+    lockBtn.setAttribute('aria-pressed', String(locked));
+    lockBtn.setAttribute('aria-label', `${label} ${examWhen({ date: b.date })}`);
+    lockBtn.textContent = label;
   }
-  apply({ type: 'estimate', course: cid, readiness: state.choices[cid].readiness,
-    remaining: Number(input.value) - needBounds(source.courses.find(c => c.id === cid)).done });
+  const noMove = b.done || locked;
+  for (const field of dialog.querySelectorAll('[name="date"], [name="period"], [data-learn-action="move"]')) {
+    field.disabled = noMove;
+  }
 }
 
 function openEditor(button) {
   const action = button.dataset.learnAction;
-  const c = source.courses.find(c => c.id === button.dataset.course);
-  const b = state.blocks.find(b => b.id === button.dataset.learnId);
+  const c = source.courses.find(x => x.id === button.dataset.course);
+  const b = state.blocks.find(x => x.id === button.dataset.learnId);
+  if (action === 'item' && !b) return;
+  if (action === 'retake' && !c) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'learn-dialog';
-  const content = action === 'move'
-    ? `<h3 id="learnDialogTitle">להזיז בלוק · ${esc(nameOf(b.course))}</h3>
-      <label>תאריך<input type="date" name="date" value="${b.date}" required></label>
-      <label>זמן ביום<select name="period">${PERIODS.map(([p, label]) => `<option value="${p}" ${p === b.period ? 'selected' : ''}>${label}</option>`).join('')}</select></label>`
-    : `<h3 id="learnDialogTitle">הערכת לימוד לניסיון חוזר · ${esc(c.name)}</h3>
+  dialog.setAttribute('aria-labelledby', 'learnDialogTitle');
+  if (action === 'item') {
+    dialog.dataset.learnId = b.id;
+    const locked = state.locks.some(l => l.date === b.date);
+    const periodLabel = PERIODS.find(([p]) => p === b.period)[1];
+    const kindLabel = ({ main: '', refresher: 'חזרה', 'pre-exam': 'הכנה למבחן' })[b.kind];
+    const meta = [dayLabel(b.date), periodLabel, kindLabel, b.fixed ? 'קבוע' : ''].filter(Boolean).join(' · ');
+    const lockLabel = locked ? 'יום נעול' : 'לנעול יום';
+    const noMove = b.done || locked;
+    dialog.innerHTML = `<h3 id="learnDialogTitle">${esc(nameOf(b.course))} · כשעתיים</h3>
+      <p class="hint learn-dialog-meta">${esc(meta)}</p>
+      <div class="learn-dialog-actions">
+        <button type="button" class="btn learn-done" data-learn-action="done" data-learn-id="${esc(b.id)}"
+          aria-pressed="${b.done}">בוצע</button>
+        <button type="button" class="btn learn-lock" data-learn-action="lock" data-date="${b.date}"
+          aria-pressed="${locked}" aria-label="${esc(`${lockLabel} ${examWhen({ date: b.date })}`)}">${lockLabel}</button>
+      </div>
+      <form class="learn-move-form">
+        <label>תאריך<input type="date" name="date" value="${b.date}" required${noMove ? ' disabled' : ''}></label>
+        <label>זמן ביום<select name="period"${noMove ? ' disabled' : ''}>${PERIODS.map(([p, label]) =>
+          `<option value="${p}"${p === b.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+        <p class="hint">אפשר להעביר רק למקום פנוי לפני המבחן, ביום ובזמן שמאפשרים לימוד.</p>
+        <div class="learn-buttons">
+          <button type="submit" class="btn primary" data-learn-action="move"${noMove ? ' disabled' : ''}>להזיז</button>
+          <button type="button" class="btn" data-learn-cancel>סגירה</button>
+        </div>
+      </form>`;
+  } else {
+    const initTarget = c.credits === null ? null : Math.max(needBounds(c).min, needBounds(c).done + needFor(c.credits, 'partial'));
+    reassessment = { course: c.id, readiness: 'partial', target: initTarget };
+    dialog.innerHTML = `<form><h3 id="learnDialogTitle">הערכת לימוד לניסיון חוזר · ${esc(c.name)}</h3>
       <p>ההערכה כוללת את מה שכבר בוצע. לאחר אישור, הלוח ייבנה מחדש מהיום.</p>
       <label><input type="radio" checked aria-label="מועד ב" name="retake-sitting">מועד ב · ${esc(examWhen(c.exams.b))}</label>
-      ${estimateHtml(c, { readiness: 'partial', target: c.credits === null ? null : Math.max(needBounds(c).min, needBounds(c).done + needFor(c.credits, 'partial')) }, true)}`;
-  if (action === 'retake') reassessment = { course: c.id, readiness: 'partial',
-    target: c.credits === null ? null : Math.max(needBounds(c).min, needBounds(c).done + needFor(c.credits, 'partial')) };
-  dialog.setAttribute('aria-labelledby', 'learnDialogTitle');
-  dialog.innerHTML = `<form>${content}<p class="hint">${action === 'move'
-    ? 'אפשר להעביר רק למקום פנוי לפני המבחן, ביום ובזמן שמאפשרים לימוד.'
-    : 'הסרגל מציג את הסך הכולל; ההפרש מעבר למה שבוצע הוא העבודה שנותרה.'}</p><div class="learn-buttons"><button type="submit" class="btn primary" ${
-    action === 'retake' && c.credits === null ? 'disabled' : ''}>אישור</button><button type="button" class="btn" data-learn-cancel>ביטול</button></div></form>`;
+      ${estimateHtml(c, { readiness: 'partial', target: initTarget }, true)}
+      <p class="hint">ההערכה מציגה את סך השעות הכולל; ההפרש מעבר למה שבוצע הוא הלימוד שנותר.</p>
+      <div class="learn-buttons">
+        <button type="submit" class="btn primary"${c.credits === null ? ' disabled' : ''}>אישור</button>
+        <button type="button" class="btn" data-learn-cancel>ביטול</button>
+      </div></form>`;
+  }
   const returnKey = button.dataset.k, fallback = planFocusFallback(button);
   dialog.addEventListener('close', () => {
     dialog.remove(); reassessment = null;
-    const target = $('learn').querySelector(`[data-k="${CSS.escape(returnKey)}"]`);
-    if (target) target.focus({ preventScroll: true });
+    const target = returnKey ? $('learn')?.querySelector(`[data-k="${CSS.escape(returnKey)}"]`) : null;
+    if (target && !target.matches(':disabled') && target.getClientRects().length) target.focus({ preventScroll: true });
     else fallback();
   });
   dialog.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
-    if (action === 'move') apply({ type: 'move', id: b.id, date: dialog.querySelector('[name="date"]').value, period: dialog.querySelector('select').value });
-    else if (reassessment.target !== null) apply({ type: 'retake', course: c.id, readiness: reassessment.readiness,
-      remaining: reassessment.target - needBounds(c).done });
+    if (action === 'item') {
+      const cur = state.blocks.find(x => x.id === b.id);
+      if (cur && !cur.done && !state.locks.some(l => l.date === cur.date)) {
+        apply({
+          type: 'move', id: cur.id,
+          date: dialog.querySelector('[name="date"]').value,
+          period: dialog.querySelector('select').value
+        });
+      }
+    } else if (reassessment.target !== null) {
+      apply({
+        type: 'retake', course: c.id, readiness: reassessment.readiness,
+        remaining: reassessment.target - needBounds(c).done
+      });
+    }
     dialog.close();
   });
   $('learn').append(dialog);
@@ -534,51 +699,110 @@ function openEditor(button) {
 }
 
 function wire(root) {
-  root.addEventListener('input', e => {
-    if (e.target.matches('[data-learn-need]')) {
-      updateReadout(e.target);
-      if (e.target.closest('dialog')) {
-        reassessment.target = Number(e.target.value);
-        e.target.closest('dialog').querySelector('[type="submit"]').disabled = false;
-      }
-    }
-  });
+  // WebKit does not focus clicked radios, checkboxes, or buttons: take focus before redrawing so keepFocus / planFocusFallback can restore it.
+  const takeFocus = el => el.focus({ preventScroll: true });
   root.addEventListener('change', e => {
     const el = e.target;
-    if (el.matches('[data-learn-device]') && DEVICES.some(([d]) => d === el.value)) { device = el.value; selectDevice(); }
-    else if (el.matches('[data-learn-need]')) estimateAction(el);
-    else if (el.matches('[data-learn-choice]')) apply({ type: 'choice', course: el.dataset.course, choice: el.dataset.learnChoice });
-    else if (el.matches('[data-learn-start]')) apply({ type: 'start', date: el.value });
-    else if (el.matches('[data-learn-saturday]')) apply({ type: 'saturday', on: el.checked });
-    else if (el.matches('[data-learn-capacity]')) apply({ type: 'capacity', day: el.dataset.learnCapacity, blocks: el.value === '' ? NaN : Number(el.value) });
+    if (el.matches('[data-learn-device]') && DEVICES.some(([d]) => d === el.value)) {
+      takeFocus(el); device = el.value; selectDevice();
+    } else if (el.matches('[data-learn-choice]')) {
+      takeFocus(el); apply({ type: 'choice', course: el.dataset.course, choice: el.dataset.learnChoice });
+    } else if (el.matches('[data-learn-start]')) {
+      takeFocus(el); apply({ type: 'start', date: el.value });
+    } else if (el.matches('[data-learn-saturday]')) {
+      takeFocus(el); apply({ type: 'saturday', on: el.checked });
+    }
   });
   root.addEventListener('click', e => {
     const el = e.target.closest('button');
     if (!el || el.disabled) return;
     if (el.hasAttribute('data-learn-cancel')) { el.closest('dialog').close(); return; }
+    if (el.hasAttribute('data-learn-cap-step')) {
+      takeFocus(el);
+      const day = el.dataset.learnCapacity;
+      const next = state.capacity[day] + Number(el.dataset.learnCapStep);
+      apply({ type: 'capacity', day, blocks: next });
+      return;
+    }
+    if (el.hasAttribute('data-learn-fold')) {
+      takeFocus(el);
+      const cid = el.dataset.learnFold;
+      if (ui.learnFoldOpen.has(cid)) ui.learnFoldOpen.delete(cid);
+      else ui.learnFoldOpen.add(cid);
+      draw();
+      return;
+    }
+    if (el.hasAttribute('data-learn-step')) {
+      takeFocus(el);
+      const cid = el.dataset.course, step = Number(el.dataset.learnStep);
+      const c = source.courses.find(x => x.id === cid);
+      const { done, min, max } = needBounds(c);
+      if (el.closest('dialog')) {
+        const cur = reassessment.target === null ? min : Math.max(min, reassessment.target);
+        const next = Math.max(min, Math.min(max, cur + step));
+        reassessment.target = next;
+        const estimate = el.closest('.learn-estimate');
+        syncDialogEstimate(estimate, next, done, min, max);
+        if (el.disabled) estimate.querySelector('[data-learn-step]:not(:disabled)')?.focus({ preventScroll: true });
+      } else {
+        const choice = state.choices[cid];
+        const cur = choice.target === null ? min : Math.max(min, choice.target);
+        const next = Math.max(min, Math.min(max, cur + step));
+        apply({ type: 'estimate', course: cid, readiness: choice.readiness, remaining: next - done });
+      }
+      return;
+    }
     if (el.hasAttribute('data-learn-readiness')) {
-      const estimate = el.closest('.learn-estimate'), slider = estimate.querySelector('[data-learn-need]');
-      slider.value = el.dataset.point; updateReadout(slider);
+      takeFocus(el);
+      const estimate = el.closest('.learn-estimate'), cid = estimate.dataset.course;
+      const c = source.courses.find(x => x.id === cid);
+      const { done, min, max } = needBounds(c), point = Number(el.dataset.point);
       if (el.closest('dialog')) {
         reassessment.readiness = el.dataset.learnReadiness;
-        reassessment.target = Number(slider.value);
+        reassessment.target = point;
         for (const b of estimate.querySelectorAll('[data-learn-readiness]')) b.setAttribute('aria-pressed', String(b === el));
-      } else apply({ type: 'estimate', course: slider.dataset.course, readiness: el.dataset.learnReadiness,
-        remaining: Number(slider.value) - needBounds(source.courses.find(c => c.id === slider.dataset.course)).done });
-    } else if (el.hasAttribute('data-learn-view')) apply({ type: 'view', view: el.dataset.learnView });
-    else if (el.hasAttribute('data-learn-suggestion')) apply(proposals[Number(el.dataset.learnSuggestion)]);
-    else if (el.hasAttribute('data-learn-month')) {
+        syncDialogEstimate(estimate, point, done, min, max);
+      } else apply({ type: 'estimate', course: cid, readiness: el.dataset.learnReadiness, remaining: point - done });
+    } else if (el.hasAttribute('data-learn-view')) {
+      takeFocus(el); apply({ type: 'view', view: el.dataset.learnView });
+    } else if (el.hasAttribute('data-learn-suggestion')) {
+      takeFocus(el); apply(proposals[Number(el.dataset.learnSuggestion)]);
+    } else if (el.hasAttribute('data-learn-month')) {
+      takeFocus(el);
       const months = planMonths();
       month = months[months.indexOf(month) + Number(el.dataset.learnMonth)] ?? month;
       draw();
-    } else if (el.dataset.learnAction === 'move' || el.dataset.learnAction === 'retake') openEditor(el);
+    } else if (el.hasAttribute('data-learn-day-more')) {
+      takeFocus(el);
+      ui.learnDayExpanded.add(el.dataset.learnDayMore);
+      draw();
+    } else if (el.dataset.learnAction === 'item' || el.dataset.learnAction === 'retake') openEditor(el);
     else if (el.dataset.learnAction === 'done') {
-      const b = state.blocks.find(b => b.id === el.dataset.learnId);
+      takeFocus(el);
+      const b = state.blocks.find(x => x.id === el.dataset.learnId);
+      if (!b) return;
       apply({ type: 'done', id: b.id, on: !b.done });
-    } else if (el.dataset.learnAction === 'lock') apply({ type: 'lock', date: el.dataset.date, on: !state.locks.some(l => l.date === el.dataset.date) });
+      const dlg = el.closest('dialog.learn-dialog');
+      if (dlg) syncItemDialog(dlg, b.id);
+    } else if (el.dataset.learnAction === 'lock') {
+      takeFocus(el);
+      const date = el.dataset.date;
+      apply({ type: 'lock', date, on: !state.locks.some(l => l.date === date) });
+      const dlg = el.closest('dialog.learn-dialog');
+      if (dlg) syncItemDialog(dlg, dlg.dataset.learnId);
+    }
   });
-  responsive.addEventListener('change', () => { if (state && state.view === null && !$('learn').hidden) draw(); });
+  responsive.addEventListener('change', () => { if (state && source && source.kind !== 'none' && state.view === null && !$('learn').hidden) draw(); });
+  if (typeof addEventListener === 'function') addEventListener('a-learn-tool', () => {
+    if (!source || source.kind === 'none') return;
+    draw();
+    const tool = root.querySelector('.learn-tool'), inner = root.querySelector('.learn-tool-in');
+    if (tool) tool.scrollTop = 0;
+    if (inner) inner.scrollTop = 0;
+  });
 }
+
+export const learnState = () => state;
 
 function selectDevice() {
   for (const input of $('learn').querySelectorAll('[data-learn-device]')) {
@@ -607,10 +831,5 @@ export function renderLearn() {
     state = planned.state; result = planned.result;
     if (!app.noSave && !app.otherTab) saveFailed = !saveLearn(state);
   }
-  // The guide is static. Refresh only the source card so open disclosures and focus survive.
-  if (!$('learnMoodle')) root.innerHTML = `<h2 id="learnTitle" tabindex="-1">למידה</h2>
-    <div class="learn-sections">${guideHtml()}${examsHtml()}</div>
-    <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>`;
-  else draw();
-  selectDevice();
+  draw();
 }

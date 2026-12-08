@@ -5,7 +5,11 @@ import { routeOf } from './app.js';
 
 // the tools of the dock. Improve mode: the two screens of the edit page (the schedule I have, the changes I want) and the record, which opens over
 // the edit page as an in-memory overlay (no address of its own: the edit step stays the address).
-export const TOOLS = { build: ['me', 'courses', 'wishes', 'friends', 'out'], improve: ['mine', 'changes', 'me'] };
+export const TOOLS = {
+  build: ['me', 'courses', 'wishes', 'friends', 'out'],
+  improve: ['mine', 'changes', 'me'],
+  learn: ['exams', 'learnSettings', 'moodle']
+};
 const TOOL_HASH = { me: '#me', courses: '#courses', wishes: '#prefs', friends: '#friends', out: '#out' };
 const VIEW_TOOL = { me: 'me', courses: 'courses', prefs: 'wishes', friends: 'friends', out: 'out' };
 export const hashOfTool = (tool) => TOOL_HASH[tool];

@@ -381,7 +381,7 @@ export const shownTitle = () => $(ui.titleId ?? 'weekTitle');
 
 // state shared by the modules (sem: the shown semester of a year result)
 export const ui = {
-  sheetExpanded: { panel: false, edit: false }, // design A phone sheets; a new tool opens at 60%
+  sheetExpanded: { panel: false, edit: false, learn: false }, // design A phone sheets; a new tool opens at 60%
   worker: null,
   capProbe: null, // { gen, cap, ms, res }: the search one credit above the cap, while it holds for these settings
   probeWorker: null,
@@ -415,6 +415,10 @@ export const ui = {
   whyOpen: new Set(), // A: the course cards' "למה?" that are open (ui-side.js), by course id and reason index
   titleId: null, // A: the id of the heading of what is shown (ui-shell.js applyShell)
   toolOpener: null, // A: the dock button that opened the tool, where the focus returns when it closes
-  nav: null // A: why the address changed: 'open' or 'close' when the shell did it, nothing for a Back or a link
+  nav: null, // A: why the address changed: 'open' or 'close' when the shell did it, nothing for a Back or a link
+  learnTool: 'exams', // A: active Learn dock tab ('exams' | 'learnSettings' | 'moodle')
+  learnSheet: true, // A: whether the Learn phone sheet is open
+  learnFoldOpen: new Set(), // A: open per-course readiness folds in Learn
+  learnDayExpanded: new Set() // A: expanded day cells in Learn board
 }; // onShown: set by the progress map, called after every renderView (a switched alternative or a search result)
 // onResult: set by ui-plan.js, called when step 4 shows at least one alternative (the plans part of the tour)

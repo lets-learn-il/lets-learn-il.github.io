@@ -373,7 +373,7 @@ export function editLearn(st, source, result, action, today) {
       const done = revised.blocks.filter(b => b.course === course.id && b.done).length;
       const lockedIds = new Set(revised.locks.flatMap(l => l.blocks.map(b => b.id)));
       const fixed = revised.blocks.filter(b => b.course === course.id && !b.done && (b.fixed || lockedIds.has(b.id))).length;
-      if (action.remaining < fixed || done + action.remaining > 2000) return fail('ההערכה צריכה לכלול את הבלוקים הקבועים שנותרו.');
+      if (action.remaining < fixed || done + action.remaining > 2000) return fail('ההערכה צריכה לכלול את שעות הלימוד הקבועות שנותרו.');
       state.choices[course.id].target = done + action.remaining;
       break;
     }
