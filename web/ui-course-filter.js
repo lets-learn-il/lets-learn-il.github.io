@@ -5,9 +5,9 @@ import { courseCount } from './ui-text.js';
 import { $, ui, openDetails } from './ui-common.js';
 
 export function renderCourseFilter() {
-  if (!$('courseQuery')) $('courses').insertAdjacentHTML('afterbegin', `<div class="a-course-search">
-    <label class="field" for="courseQuery">חיפוש קורס: קוד, שם או מרצה</label>
-    <input id="courseQuery" type="search" data-k="courseQuery" aria-controls="side" value="${esc(ui.courseQuery)}">
+  if (!$('courseQuery')) $('side').insertAdjacentHTML('beforebegin', `<div class="a-course-search">
+    <label class="sr" for="courseQuery">חיפוש קורס: קוד, שם או מרצה</label>
+    <input id="courseQuery" type="search" data-k="courseQuery" aria-controls="side" placeholder="חיפוש: קוד, שם או מרצה" value="${esc(ui.courseQuery)}">
     <p id="courseQueryStatus" class="hint" role="status" aria-live="polite" aria-atomic="true"></p></div>`);
   filterCourseRows();
 }

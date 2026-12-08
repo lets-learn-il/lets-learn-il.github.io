@@ -31,33 +31,35 @@ for (const scheme of ['light', 'dark'])
   test(`${scheme}: section help supports Enter, Space and Escape, returns focus and keeps the phone sheet open`, async (t) => {
     const page = await visit(t, 'phone', DONE, '', scheme);
     await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
-    await page.locator('.dock [data-tool="me"]').click();
-    const button = page.getByRole('button', { name: 'הסבר: פרופיל', exact: true });
+    // the panels' headings carry no help since owner 2026-12-08: the hours section under "עוד הגדרות" keeps one
+    await page.locator('.dock [data-tool="wishes"]').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    const button = page.getByRole('button', { name: 'הסבר: שעות', exact: true });
     await button.waitFor();
-    assert.equal(await button.getAttribute('aria-controls'), 'meProfileHelp');
+    assert.equal(await button.getAttribute('aria-controls'), 'hoursHelp');
     for (const key of ['Enter', 'Space']) {
       await button.focus();
       await page.keyboard.press(key);
       assert.equal(await button.getAttribute('aria-expanded'), 'true');
-      assert.equal(await page.locator('#meProfileHelp').isVisible(), true);
-      await page.locator('#me [data-k="amirnet"]').focus();
+      assert.equal(await page.locator('#hoursHelp').isVisible(), true);
+      await page.locator('#prefs [data-k="notBefore"]').focus();
       await page.keyboard.press('Escape');
       assert.equal(await button.getAttribute('aria-expanded'), 'false');
-      assert.equal(await page.locator('#meProfileHelp').isVisible(), false);
+      assert.equal(await page.locator('#hoursHelp').isVisible(), false);
       assert.equal(await button.evaluate((e) => e === document.activeElement), true);
       assert.equal(await page.locator('#panel').isVisible(), true);
-      assert.equal(new URL(page.url()).hash, '#me');
+      assert.equal(new URL(page.url()).hash, '#prefs');
     }
     // an edited field is committed when Escape moves the focus, and the redraw replaces the button: the live one gets the focus
     await button.focus();
     await page.keyboard.press('Enter');
-    await page.locator('#me [data-k="amirnet"]').fill('120');
+    await page.locator('#prefs [data-k="notBefore"]').fill('09:00');
     await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'meProfileHelp', 'focus is on the live help button');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'hoursHelp', 'focus is on the live help button');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     await page.keyboard.press('Escape');
     await page.locator('#panel').waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('.dock [data-tool="me"]').evaluate((e) => e === document.activeElement), true);
+    assert.equal(await page.locator('.dock [data-tool="wishes"]').evaluate((e) => e === document.activeElement), true);
   });
 
 // Closed details are skipped by the older target scan: explicitly open every tool fold (including phase 4 E's friends link), then every help paragraph.

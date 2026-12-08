@@ -168,11 +168,7 @@ export function renderSide(res) {
   const head = $('coursesTitle').parentElement;
   head.classList.add('a-help-head');
   head.querySelectorAll('.a-help, .a-help-text, .a-tour-btn').forEach((el) => el.remove());
-  $('coursesTitle').insertAdjacentHTML(
-    'afterend',
-    toolHelp('coursesHelp', 'קורסים', 'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.') +
-      panelTourBtn('panel-courses', 'קורסים')
-  );
+  $('coursesTitle').insertAdjacentHTML('afterend', panelTourBtn('panel-courses', 'קורסים')); // no section help (owner 2026-12-08)
   $('side').innerHTML = `${details(
       'plan',
       `בתכנון (${plan.length})`,

@@ -116,6 +116,13 @@ export const moreSec = (c, p = '') => `<section class="dr-sec">${!p
       <label class="check"><input type="checkbox" data-chg="includeFull" data-k="includeFull"${c.includeFull ? ' checked' : ''}> לכלול קבוצות מלאות</label>
       <label class="check"><input type="checkbox" data-chg="split" data-k="split"${c.split ? ' checked' : ''}> להציג גם הרצאה ותרגול מופרדים</label></section>`;
 
+const PANEL_SCOPE = [['year', 'כל השנה'], ['א', 'סמסטר א׳'], ['ב', 'סמסטר ב׳']];
+const PRIO_NAME = { friends: 'חברים', progress: 'התקדמות בתואר' };
+// One weight: a radio group named by its row, each radio named by its step; the scale's words are shown once, above the columns.
+const prioRow = (k, name, cur) => `<fieldset class="prio-row"><legend>${esc(name)}</legend>${SCALE.map(
+  ([v, t]) => `<label><input type="radio" name="w-${k}" value="${v}"${v === cur ? ' checked' : ''} data-k="w-${k}-${v}" data-chg="w" data-w="${k}"
+    aria-label="${t}"></label>`).join('')}</fieldset>`;
+
 function prefsPanel() {
   const { state, data } = app,
     c = state.constraints,
@@ -141,20 +148,21 @@ function prefsPanel() {
       'מחזיר את התכנון לשנה והעמסה מאוזנת, את המשקלים, הימים והשעות, תקרת הנ״ז, בחינות באותו יום, ' +
       'קבוצות מלאות והפרדת הרצאה ותרגול לברירת המחדל. המצב האישי, הקורסים, הנעיצות, הזמן התפוס והחברים לא משתנים.')}</div>
       <button type="button" class="btn" data-act="resetPrefs" data-k="resetPrefs">איפוס העדפות</button></section>`;
+  // design A's panel (owner 2026-12-08): the scope and the load as short rows, the weights as one table with the scale named once
   return `
     ${
       app.sem['ב']
-        ? `<section class="dr-sec">
-      ${seg('scope', 'לתכנן', SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
-      ${scopeOf(state.scope) === 'year' ? seg('load', 'איפה להעמיס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
+        ? `<section class="dr-sec prefs-plan">
+      ${seg('scope', 'תקופה', PANEL_SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
+      ${scopeOf(state.scope) === 'year' ? seg('load', 'עומס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
         : ''
     }
-    <section class="dr-sec"><h3 class="a-tool-key">מה חשוב לך?</h3>
-      ${WEIGHTS.filter(([k]) => k !== 'examSpread' || data.examsPublished)
-        .map(([k, t]) =>
-          seg(`w-${k}`, t, SCALE, nearestStep(state.weights[k], [0, 1, 3, 5]), `data-chg="w" data-w="${k}"`, true)
-        )
-        .join('')}</section>
+    <section class="dr-sec"><h3 class="a-tool-key" id="prioTitle">עדיפויות</h3>
+      <div class="prio" role="group" aria-labelledby="prioTitle"><div class="prio-scale" aria-hidden="true"><span></span>${
+        SCALE.map(([, t]) => `<span>${t === 'לא חשוב' ? 'לא' : t}</span>`).join('')}</div>${
+        WEIGHTS.filter(([k]) => k !== 'examSpread' || data.examsPublished)
+          .map(([k, t]) => prioRow(k, PRIO_NAME[k] ?? t, nearestStep(state.weights[k], [0, 1, 3, 5])))
+          .join('')}</div></section>
     ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
 }
 
@@ -162,9 +170,9 @@ function friendsPanel() {
   const { state } = app,
     known = allGroupIds();
   const mine = `<label class="field col">השם שלי בקישור <input type="text" maxlength="60" data-chg="myName" data-k="myName" value="${esc(state.name)}"></label>
-      <button type="button" class="btn fr-wide" data-act="copyShare" data-k="copyMine">${icon('copy')} העתק את הקישור שלי</button>
-      <button type="button" class="btn fr-wide" data-act="shareOut" data-k="shareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
-      <p class="hint">הקישור כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.</p>`;
+      <div class="out-actions"><button type="button" class="btn" data-act="copyShare" data-k="copyMine">${icon('copy')} העתק קישור</button>
+      <button type="button" class="btn" data-act="shareOut" data-k="shareOut">${icon('share')} שתף</button></div>
+      <p class="hint">שם וקבוצות של החלופה המוצגת. בלי ציונים.</p>`;
   const row = (f, i) => {
     const miss = f.groups.filter((g) => !known.has(g)).length;
     return `<div class="frow"><span class="av lg" aria-hidden="true">${esc(initials(f.name))}</span>
@@ -180,19 +188,16 @@ function friendsPanel() {
       <label class="check"><input type="checkbox" data-chg="factive" data-i="${i}" data-k="fa-${i}"${f.active ? ' checked' : ''}> להציג במערכת</label></div></div>`;
   };
   return `
-    <section class="dr-sec fr-sec" id="friendsAddSec"><div class="a-help-head"><h3 class="a-tool-key">הוספת חבר</h3>${toolHelp('friendHow', 'הוספת חבר',
-      'בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.')}</div>
+    <section class="dr-sec fr-sec" id="friendsAddSec"><h3 class="a-tool-key">הוספת חבר</h3>
       <form id="addFriendForm" class="row"><label for="friendUrl" class="sr">קישור שחבר שלח</label>
-        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="friendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
-          aria-describedby="friendHow${ui.friendMsg ? ' friendErr' : ''}"${ui.friendMsg ? ' aria-invalid="true"' : ''}>
+        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="friendUrl" placeholder="קישור של חבר" value="${esc(ui.friendUrl)}"${
+          ui.friendMsg ? ' aria-describedby="friendErr" aria-invalid="true"' : ''}>
         <button type="submit" class="btn primary" data-k="addFriend">${icon('user-plus')} הוסף</button></form>
       ${ui.friendMsg ? `<p class="err-text" id="friendErr" role="alert">${icon('alert')} ${esc(ui.friendMsg)}</p>` : ''}
-      <button type="button" class="btn fr-wide" id="openFriendEditor" data-act="openFriendEditor" data-k="openFriendEditor">הזנת מערכת של חבר</button></section>
-    <section class="dr-sec fr-sec" id="friendsListSec"><div class="a-help-head"><h3>החברים שלי</h3>${toolHelp('friendsListHelp', 'החברים שלי',
-      'הדביקו למעלה קישור שחבר שלח, או הזינו את המערכת שלו ידנית.')}</div>${
-      state.friends.map(row).join('') ||
-      `<div
-      class="fr-empty">${icon('user-plus')}<p><b>עוד אין חברים</b></p></div>`
+      <button type="button" class="linklike fr-manual" id="openFriendEditor" data-act="openFriendEditor" data-k="openFriendEditor">או הזנה ידנית<span
+        class="sr"> של מערכת של חבר</span></button></section>
+    <section class="dr-sec fr-sec" id="friendsListSec"><h3>החברים שלי (${state.friends.length})</h3>${
+      state.friends.map(row).join('') || '<p class="hint fr-none">אין עדיין.</p>'
     }</section>
     ${details('friends-mine', 'הקישור שלי', mine, 1)}`;
 }
@@ -313,8 +318,7 @@ export function icsParts(r) {
 export function renderPrefs() {
   keepFolds($('prefs')); keepFolds($('friends'));
   $('prefs').innerHTML = `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2>${
-    panelTourBtn('panel-wishes', 'מה חשוב לי')}
-      <p class="a-friends-link"><a href="#friends">${icon('users')} חברים</a></p></div>
+    panelTourBtn('panel-wishes', 'מה חשוב לי')}</div>
     <section class="me-card dr-body" aria-label="העדפות">${prefsPanel()}</section>`; // A: the tool's own heading is the one (no second "העדפות")
   $('friends').innerHTML = `<div class="me-head"><h2 id="friendsPageTitle" tabindex="-1">חברים</h2>${
     panelTourBtn('panel-friends', 'חברים')}</div>
@@ -361,20 +365,23 @@ export function renderOut() {
     ? toolHelp('outAdvisorHelp', advTitle, 'לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.')
     : '';
   // keys of their own: the friends and wishes tools hold "copyMine", "shareOut" and "backup" and are hidden, but before this tool in the page
+  // owner 2026-12-08: two short sections, each a row of buttons and a one-line hint
   const share = `<div class="out-actions">
-    <button type="button" class="btn" data-act="copyShare" data-k="outShare">${icon('copy')} העתק את הקישור שלי</button>
-    <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
-    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור גיבוי מלא</button>
-    <button type="button" class="btn" data-act="backupFile" data-k="outBackupFile">שמירת קובץ גיבוי</button>
-    <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">טעינת קובץ גיבוי</button></div>
-    <p class="hint">הקישור לחברים כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.
-      הגיבוי כולל את נתוני בניית המערכת והעריכה, בלי טיוטת הייבוא ובלי נתוני הלמידה. שומרים אותו לעצמכם.</p>`;
-  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2>${
+    <button type="button" class="btn" data-act="copyShare" data-k="outShare">${icon('copy')} העתק קישור</button>
+    <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף</button></div>
+    <p class="hint">שם וקבוצות של החלופה המוצגת. בלי ציונים.</p>`;
+  const backup = `<div class="out-actions">
+    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור<span class="sr"> גיבוי</span></button>
+    <button type="button" class="btn" data-act="backupFile" data-k="outBackupFile">${icon('download')} שמור קובץ<span class="sr"> גיבוי</span></button>
+    <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">${icon('upload')} טען קובץ<span class="sr"> גיבוי</span></button></div>
+    <p class="hint">כל נתוני המערכת, בלי הלמידה. לשמור אצלכם.</p>`;
+  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא</h2>${
     panelTourBtn('panel-out', 'להוציא')}</div>${
     details('out-reg', regTitle, `<div class="out-fold-body">${regActions ? `<div class="out-actions">${regActions}</div>` : ''}${regBody}</div>`, 1)
   }${
     details('out-adv', advTitle, `<div class="out-fold-body">${advHelp}${advActions ? `<div class="out-actions">${advActions}</div>` : ''}${advBody}</div>`, 1)
-  }<section class="me-card dr-body out-sec" aria-labelledby="outShareSec"><h3 id="outShareSec" class="a-tool-key">שיתוף וגיבוי</h3>${share}</section>`;
+  }<section class="me-card dr-body out-sec" aria-labelledby="outShareSec"><h3 id="outShareSec" class="a-tool-key">שיתוף</h3>${share}</section>
+  <section class="me-card dr-body out-sec" aria-labelledby="outBackupSec"><h3 id="outBackupSec">גיבוי</h3>${backup}</section>`;
   if (key) box.querySelector(key)?.focus({ preventScroll: true });
 }
 
@@ -412,15 +419,15 @@ const FAQ = [
   ['צריך להירשם או להתחבר?', 'לא. אין חשבון. הכול נשמר בדפדפן שבו השתמשתם.'],
   ['כבר יש לי מערכת. אפשר לשנות בה רק קורס אחד?',
     'כן. בראש הדף עוברים ל"שיפור מערכת קיימת", טוענים את המערכת, מסמנים איזה קורס יכול לזוז ומבקשים הצעות. "העתק שינויים" נותן מה להוסיף ומה להסיר באפקה-נט.'],
-  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "לתכנן", בוחרים "רק א׳" או "רק ב׳". "שנה" בונה זוג מערכות, אחת לכל סמסטר.'],
+  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "תקופה", בוחרים "סמסטר א׳" או "סמסטר ב׳". "כל השנה" בונה זוג מערכות, אחת לכל סמסטר.'],
   ['למה קורס לא נכנס למערכת?',
     'מעל המערכת כתוב אילו קורסים לא נכנסו לחלופה הזו. ב"קורסים" קורס חובה שלא נכנס מסומן "לא נכנס למערכת" עם הסיבה, וקורס שחסרה לו דרישת קדם מופיע ב"חסומים".'],
   ['איך נרשמים בפועל?',
     'ב"להוציא" פותחים את "רשימה להרשמה" ומעתיקים משם את מספרי הקבוצות לאפקה-נט ("העתק הכל" מעתיק את כל הרשימה). ההרשמה עצמה נעשית רק באפקה-נט.'],
-  ['איך מוסיפים חבר?', 'ב"חברים" מדביקים קישור שחבר שלח, או בוחרים "הזנת מערכת של חבר". שיעור משותף מסומן בלוח.'],
+  ['איך מוסיפים חבר?', 'ב"חברים" מדביקים קישור שחבר שלח, או בוחרים "הזנה ידנית". שיעור משותף מסומן בלוח.'],
   ['איך מעבירים את המערכת לטלפון?',
-    'ב"להוציא" לוחצים "העתק קישור גיבוי מלא" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם. ' +
-    'אפשר גם לשמור קובץ גיבוי ולפתוח אותו בטלפון דרך "טעינת קובץ גיבוי". נתוני הלמידה אינם כלולים.'],
+    'ב"להוציא", תחת "גיבוי", לוחצים "העתק קישור" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם. ' +
+    'אפשר גם לבחור "שמור קובץ" ולפתוח את הקובץ בטלפון דרך "טען קובץ". נתוני הלמידה אינם כלולים.'],
   ['איך מתכננים את תקופת המבחנים?',
     'בלשונית "למידה" בוחרים לכל קורס מועד א׳, מועד ב׳ או דחייה, בודקים התנגשויות והשלכות, ומתאימים שליטה ושעות לימוד. ' +
     'לוח הלימוד מתעדכן מיד; אפשר להזיז שעות לימוד, לסמן בוצע, לנעול ימים ולייצא ליומן נפרד. ' +

@@ -88,7 +88,7 @@ export const TOUR_PANEL_WISHES = [
 export const TOUR_PANEL_FRIENDS = [
   {
     sel: '#friendsAddSec',
-    text: 'מדביקים כאן קישור שחבר שלח, או בוחרים הזנת מערכת של חבר מקובץ, מתמונה או ידנית.'
+    text: 'מדביקים כאן קישור שחבר שלח, או בוחרים "הזנה ידנית" כדי להזין מערכת של חבר מקובץ, מתמונה או ידנית.'
   },
   {
     sel: '#friendsListSec',
@@ -110,7 +110,7 @@ export const TOUR_PANEL_OUT = [
   },
   {
     sel: '#outShareSec',
-    text: 'מכאן משתפים קישור לחברים, שומרים קובץ גיבוי וטוענים אותו במכשיר אחר, בלי נתוני הלמידה.'
+    text: 'מכאן משתפים קישור לחברים. מתחת, ב"גיבוי", שומרים קובץ וטוענים אותו במכשיר אחר, בלי נתוני הלמידה.'
   }
 ];
 export const TOUR_PANEL_EDIT_LOAD = [

@@ -98,7 +98,7 @@ test('out tool shows the registration list, backup groups, ics, advisor summary,
     assert.equal(await page.locator(`#out [data-act="${act}"]`).count(), 1, `${act} is in the tool`);
   assert.ok((await page.locator('#out .advisor-sum').innerText()).trim().length > 100, 'the advisor summary is on screen');
   assert.equal(await page.locator('#out [data-act="ics"]').isEnabled(), true, 'the calendar file is on offer');
-  for (const h of ['רשימה להרשמה', 'סיכום ליועץ', 'שיתוף וגיבוי']) assert.equal(await page.locator('#out > details > summary, #out > section > h3', { hasText: h }).count(), 1, h);
+  for (const h of ['רשימה להרשמה', 'סיכום ליועץ', 'שיתוף', 'גיבוי']) assert.equal(await page.locator('#out > details > summary, #out > section > h3', { hasText: h }).count(), 1, h);
   assert.equal(await page.locator('#out .a-out').count(), 0, 'the Task 2 placeholder is gone');
   const link = await page.evaluate(() => document.getElementById('panel').getAttribute('aria-labelledby'));
   assert.equal(link, 'outTitle');

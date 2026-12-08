@@ -39,7 +39,9 @@ for (const size of ['phone', { width: 1920, height: 900 }])
       const key = page.locator(`#${id} .a-tool-key`);
       assert.equal(await key.count(), 1, `${tool}: one key`);
       assert.equal(await key.isVisible(), true, `${tool}: the key is visible`);
-      assert.deepEqual(await key.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]), ['21px', '600']);
+      // a number is the tool's key at 18px; a tool without one keys its first section's short heading (owner 2026-12-08)
+      assert.deepEqual(await key.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]),
+        ['me', 'courses'].includes(tool) ? ['18px', '700'] : ['13px', '600'], tool);
       const counts = await page.locator(`#${id} .btn.primary`).evaluateAll((els) => els.filter((e) => e.checkVisibility()).length);
       assert.equal(counts, primary[tool], `${tool}: no competing primary actions`);
       const cards = await page.locator(`#${id} :is(.me-card, .me-main, .course, .crs, .frow, .fr-empty)`).evaluateAll((els) =>
@@ -55,7 +57,7 @@ for (const size of ['phone', { width: 1920, height: 900 }])
         assert.equal(await page.locator('#me [data-act="eraseAll"]').count(), 0);
         assert.equal(await page.locator('#me a[href="legal.html#privacy"]').isVisible(), true, 'privacy notice remains visible');
       } else if (tool === 'courses') assert.match(await key.textContent(), /^\d+ קורסים · [\d.]+ נ״ז בתכנון$/);
-      else assert.equal(await key.textContent(), { wishes: 'מה חשוב לך?', friends: 'הוספת חבר', out: 'שיתוף וגיבוי' }[tool]);
+      else assert.equal(await key.textContent(), { wishes: 'עדיפויות', friends: 'הוספת חבר', out: 'שיתוף' }[tool]);
       if (tool === 'wishes') assert.equal(await page.locator('#prefs [data-act="backup"]').count(), 0);
       if (tool === 'out') {
         const backup = page.locator('#out [data-k="outBackup"]');
@@ -387,11 +389,13 @@ test('phone: no tool is open at the plain address, and the dock shows which one 
   assert.equal(await dock(page, 'me').getAttribute('aria-pressed'), 'false');
 });
 
-test('the old #prefs address opens the wishes, with a link to the friends it used to hold', async (t) => {
+// the wishes' own link to the friends went with the compact panels (owner 2026-12-08): the dock has them
+test('the old #prefs address opens the wishes, and the dock opens the friends it used to hold', async (t) => {
   const page = await visit(t, 'phone', DONE, '#prefs');
   await page.locator('#panel #prefs').waitFor({ state: 'visible' });
   assert.equal(await visible(page, '#friends'), false);
-  await page.locator('#prefs a[href="#friends"]').click();
+  assert.equal(await page.locator('#prefs a[href="#friends"]').count(), 0);
+  await dock(page, 'friends').click();
   await page.locator('#panel #friends').waitFor({ state: 'visible' });
 });
 
@@ -896,12 +900,12 @@ test('desktop frames: a short window keeps the panel inside with its gutter', as
     return {
       panel: panel.getBoundingClientRect(), rail: document.getElementById('alts').getBoundingClientRect(),
       scroller: pb.getBoundingClientRect(), last: last.getBoundingClientRect(),
-      scrollTop: pb.scrollTop, height: innerHeight
+      scrollTop: pb.scrollTop, overflow: pb.scrollHeight > pb.clientHeight, height: innerHeight
     };
   });
   assert.ok(m.panel.bottom <= m.height - 11, `panel ends with its gutter: ${m.panel.bottom}`);
   assert.ok(m.rail.bottom <= m.height - 11, `rail ends with its gutter: ${m.rail.bottom}`);
-  assert.ok(m.scrollTop > 0, 'the panel content actually scrolls');
+  assert.ok(!m.overflow || m.scrollTop > 0, 'content taller than the panel scrolls'); // the compact tool may fit
   assert.ok(m.last.top >= m.scroller.top && m.last.bottom <= Math.min(m.scroller.bottom, m.height - 11),
     `the last item is fully inside the scroller and window: ${JSON.stringify(m)}`);
 });

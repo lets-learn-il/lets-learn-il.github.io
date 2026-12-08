@@ -4012,3 +4012,66 @@ body.gated .tour-btn { display:none; }
 @media (min-width:1080px) {
   :root:root #learn:has(.ltb) { grid-column:1 / -1; grid-row:1 / 3; width:100%; margin:0; }
 }
+/* ---- compact panels (owner 2026-12-08): short headings, tight sections, a label beside its control ---- */
+:root:root #panel .me-head { margin-bottom:var(--sp-2); }
+:root:root #panel :is(#me, #courses, #prefs, #friends, #out) .me-head > h2 { font-size:var(--fs-title); font-weight:700; }
+:root:root #panel :is(h3.a-tool-key, .me-card > h2, .dr-sec > h3, .out-sec > h3) { margin:0 0 6px; font-size:13px; font-weight:600; color:var(--text-2); }
+:root:root #panel :is(b.a-tool-key, #coursesTop .a-tool-key) { font-size:var(--fs-title); font-weight:700; color:var(--text); }
+:root:root #panel #coursesTop { margin:0 0 var(--sp-2); }
+:root:root #panel :is(.me-card, .me-main) { padding:var(--sp-3) 0; }
+:root:root #panel .dr-sec + .dr-sec { margin-top:var(--sp-3); padding-top:var(--sp-3); }
+:root:root #panel .dr-sec .seg:first-of-type { margin-top:0; }
+/* a row: the label in a narrow column, the control beside it */
+:root:root #me .profile > :is(.field, .seg), :root:root #me .profile .spec-sec > .seg, :root:root #prefs .prefs-plan > .seg {
+  display:grid; grid-template-columns:84px minmax(0, 1fr); align-items:center; gap:0 var(--sp-2); margin:6px 0 0;
+}
+:root:root #prefs .prefs-plan > .seg { grid-template-columns:56px minmax(0, 1fr); }
+:root:root #me .profile .seg > legend, :root:root #prefs .prefs-plan .seg > legend { float:inline-start; margin:0; font-size:14px; color:var(--text-2); }
+:root:root #me .profile > .field { font-size:14px; color:var(--text-2); }
+:root:root #me .profile > .field :is(select, input) { color:var(--text); }
+:root:root #me .profile .pick select { width:100%; }
+:root:root #me .profile .spec-sec { margin-top:0; }
+:root:root #me .profile > .check { margin-inline-start:92px; font-size:14px; }
+:root:root #me .eng-in { display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
+:root:root #me .eng-in input { flex:none; width:72px; }
+:root:root #me .eng-in .hint { margin:0; font-size:12px; }
+:root:root #me .progress { margin:0 0 var(--sp-2); }
+:root:root #me .progress-top .hint { margin:0; }
+:root:root #me .me-acts { display:flex; gap:var(--sp-2); }
+:root:root #me .me-acts .btn { flex:1 1 0; min-width:0; }
+:root:root #me #gradeMsg:empty, :root:root #me #gradeAvg:empty { display:none; }
+/* the course search: the count sits inside the field */
+:root:root #courses .a-course-search { position:relative; margin-bottom:var(--sp-2); }
+:root:root #courses .a-course-search input { width:100%; padding-inline-end:96px; }
+:root:root #courses #courseQueryStatus { position:absolute; inset-inline-end:12px; top:50%; margin:0; transform:translateY(-50%); pointer-events:none; }
+/* the weights: one table, the scale named once above the columns */
+:root:root #prefs .prio-scale, :root:root #prefs .prio-row {
+  display:grid; grid-template-columns:minmax(0, 1fr) repeat(4, 48px); align-items:center; min-inline-size:0;
+}
+:root:root #prefs .prio-scale { border-bottom:1px solid var(--border); padding-bottom:4px; }
+:root:root #prefs .prio-scale span { font-size:12px; color:var(--text-3); text-align:center; }
+:root:root #prefs .prio-row { margin:0; padding:0; border:0; border-bottom:1px solid var(--border); }
+:root:root #prefs .prio-row legend { float:inline-start; padding:0; font-size:14px; }
+:root:root #prefs .prio-row label { display:flex; align-items:center; justify-content:center; min-height:44px; cursor:pointer; }
+:root:root #prefs .prio-row input { width:18px; height:18px; margin:0; accent-color:var(--primary); cursor:pointer; }
+:root:root #friends .fr-manual { align-self:flex-start; margin-top:4px; min-height:44px; font-size:var(--fs-sm); font-weight:600; }
+:root:root #friends .fr-none { margin:0; }
+:root:root :is(#friends, #out) .out-actions .btn { flex:1 1 auto; }
+:root:root #panel .out-sec .hint { margin-top:6px; font-size:12px; }
+:root:root #panel .out-sec + .out-sec { padding-top:var(--sp-3); }
+/* a wide screen: the course choice takes a narrower column (the targets keep 44px, as everywhere) */
+@media (min-width:1080px) {
+  :root:root #panel .a-crs { padding:6px 0; }
+  :root:root #courses .a-crs { grid-template-columns:minmax(0, 1fr) 150px; }
+}
+:root:root #prefs .prio-row input:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+:root:root #friends .fr-manual {
+  padding:0; border:0; background:none; color:var(--primary); cursor:pointer; text-decoration:underline; text-underline-offset:3px;
+}
+:root:root :is(#friends, #out) .out-actions .btn { padding-inline:10px; white-space:nowrap; }
+/* a course: its name on one line, the credits and "עוד" under it */
+:root:root #panel .a-crs-main { display:grid; grid-template-columns:10px auto minmax(0, 1fr); align-items:center; gap:0 var(--sp-2); }
+:root:root #panel .a-crs-main > .a-crs-name { grid-column:2 / -1; }
+:root:root #panel .a-crs-main > .a-crs-cr { grid-column:2; }
+:root:root #panel .a-crs-main > details { grid-column:3; justify-self:start; }
+:root:root #panel .a-crs-main > details[open] { grid-column:1 / -1; }
