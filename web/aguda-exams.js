@@ -1,5 +1,5 @@
 // Client validation, Hebrew copy, and link markup for public student-union exam counts (DOM-free).
-// The counts come from data/aguda-exams.json, a monthly snapshot of how many past exams the union's archive lists per course (metadata only).
+// The counts come from data/aguda-exams.json, a weekly snapshot of how many past exams the union's archive lists per course (metadata only).
 import { esc } from './ui-text.js';
 
 export const AGUDA_EXAMS_URL = 'https://aguda-afeka.org.il/test/';
