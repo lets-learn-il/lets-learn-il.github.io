@@ -343,6 +343,12 @@ for (const width of [320, 1280])
     for (const sum of await page.locator('#drawer .faq summary').all()) assert.ok((await sum.boundingBox()).height >= 44);
     await page.locator('#drawer .faq summary').first().click();
     assert.ok((await qs.first().locator('p').innerText()).includes('אין חשבון'));
+    const learnFaq = qs.filter({ has: page.locator('summary', { hasText: 'איך מתכננים את תקופת המבחנים?' }) });
+    await learnFaq.locator('summary').click();
+    const learnText = await learnFaq.locator('p').innerText();
+    assert.ok(learnText.includes('להזיז שעות לימוד'));
+    assert.ok(learnText.includes('לוח הלימוד מתעדכן מיד'));
+    assert.doesNotMatch(learnText, /בלוק/);
     const mail = page.locator('#drawer .faq details').last().locator('a[href^="mailto:"]');
     assert.equal(await mail.getAttribute('href'), `mailto:${await page.evaluate(async () => (await import('./app.js')).app.settings.supportEmail)}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
