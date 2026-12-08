@@ -256,7 +256,26 @@ function planHtml(model, dates, view) {
     `aria-label="לוח לימוד חודשי"><div role="row" class="learn-weekdays">${head}</div>${weeks}</div></div>`;
 }
 
+// Afeka has not published the exam dates yet (every part of the source says so): the empty board and panel say that, not "no exam".
+const examsUnpublished = () => !!source?.parts.length && source.parts.every(p => p.data && p.data.examsPublished === false);
+
+// The board before there is anything to plan: one centred card that says why and what comes next (owner review, V2.1).
+function boardEmptyHtml(model) {
+  const unpublished = examsUnpublished(), n = model.withoutExam.length;
+  const title = unpublished ? 'מועדי הבחינות עוד לא פורסמו' : 'אין במערכת קורסים עם בחינה';
+  const text = unpublished
+    ? 'כשאפקה יפרסמו את מועדי הבחינות, לוח הלימוד ייבנה כאן לבד: שעות לימוד לכל קורס עד המבחן שלו, וימי המבחנים מסומנים.'
+    : 'כשיהיו במערכת קורסים עם בחינה, לוח הלימוד ייבנה כאן לבד.';
+  const waiting = unpublished && n ? `<p class="learn-board-empty-count">${n === 1 ? 'קורס אחד במערכת מחכה למועד' : `${n} קורסים במערכת מחכים למועדים`}</p>` : '';
+  return `<div id="learnPlan"></div><div class="learn-board-empty" role="status">
+    <span class="learn-board-empty-icon" aria-hidden="true">${icon('calendar')}</span>
+    <h4>${title}</h4><p>${text}</p>${waiting}
+    <p class="hint">בינתיים אפשר לחבר את מטלות Moodle ליומן, בלשונית Moodle.</p>
+  </div>`;
+}
+
 function learnBoardHtml(model, dates, view, examCourses) {
+  if (!examCourses.length) return boardEmptyHtml(model);
   const hasGrid = !model.missingInfo.length && dates.length > 0 && view === 'grid';
   let titleHtml = '<h4>לוח לימוד</h4>';
   if (hasGrid) {
@@ -420,11 +439,14 @@ function learnExamsHtml(model, options, examCourses) {
     ${examCourses.length
       ? `<p class="hint learn-intro">הלוח הוא טיוטה שאפשר לערוך. כל יחידת לימוד בלוח היא כשעתיים ממוקדות, בלי ההפסקות.</p>
         <div class="learn-courses"><div class="learn-course-list">${examCourses.map(c => courseHtml(c, options)).join('')}</div></div>`
-      : '<p class="learn-empty-status" role="status">אין במערכת קורסים עם בחינה.</p>'}
+      : `<p class="learn-empty-status" role="status">${examsUnpublished()
+        ? 'מועדי הבחינות עוד לא פורסמו. כשיתפרסמו, בוחרים כאן לכל קורס מועד א׳, מועד ב׳ או דחייה.'
+        : 'אין במערכת קורסים עם בחינה.'}</p>`}
     <p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
     <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>
     ${freeHtml}
-    ${model.withoutExam.length ? `<details class="learn-without"><summary>קורסים במערכת בלי בחינה (${
+    ${model.withoutExam.length ? `<details class="learn-without"><summary>${
+      !examCourses.length && examsUnpublished() ? 'קורסים במערכת שמחכים למועדים' : 'קורסים במערכת בלי בחינה'} (${
       model.withoutExam.length})</summary><ul>${model.withoutExam.map(id => `<li>${esc(nameOf(id))}</li>`).join('')}</ul></details>` : ''}
   </section>`;
 }
@@ -461,7 +483,9 @@ function learnSettingsHtml(examCourses) {
           'ימי מבחן, שבתות ללא לימוד וימים ללא מקום פנוי אינם נספרים; כמה שעות לימוד באותו יום נספרות כיום אחד.'}</p>
       </div>
     </details>`
-    : '<p class="learn-empty-status" role="status">אין במערכת קורסים עם בחינה.</p>';
+    : `<p class="learn-empty-status" role="status">${examsUnpublished()
+      ? 'מועדי הבחינות עוד לא פורסמו. כשיתפרסמו, כאן קובעים כמה שעות ללמוד בכל יום.'
+      : 'אין במערכת קורסים עם בחינה.'}</p>`;
   return `<section class="learn-settings-panel" id="learnSettings" aria-labelledby="learnSettingsTitle">
     <div class="learn-head"><div class="learn-head-row"><h3 id="learnSettingsTitle" tabindex="-1">הגדרות לוח הלימוד</h3>${
       panelTourBtn('panel-learn', 'למידה')}</div></div>
@@ -486,9 +510,9 @@ function stageParts() {
     ? ''
     : `<p class="learn-error warn-text" role="alert" ${error ? '' : 'hidden'}>${esc(error)}</p>
       <p class="learn-save warn-text" role="status" ${saveFailed ? '' : 'hidden'}>לא הצלחנו לשמור את הלוח במכשיר הזה.</p>`;
-  const board = `${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}
-    <p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>
-    <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>`;
+  const board = `${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}${examCourses.length
+    ? `<p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>
+    <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>` : ''}`;
   return { tab, titleId, tool, board };
 }
 

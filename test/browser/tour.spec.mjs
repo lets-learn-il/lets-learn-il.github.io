@@ -217,7 +217,7 @@ for (const size of Object.keys(SIZES)) {
     await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(empty);
     await opened(empty);
-    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[0].text, TOUR_PANEL_LEARN[5].text]);
+    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[0].text, TOUR_PANEL_LEARN[7].text]);
     assert.match(await stored(empty), /panel-learn/);
 
     const data = realSemA();
@@ -249,8 +249,8 @@ for (const size of Object.keys(SIZES)) {
     assert.deepEqual(await walk(page), [
       TOUR_PANEL_LEARN[1].text,
       TOUR_PANEL_LEARN[2].text,
-      TOUR_PANEL_LEARN[3].text,
-      TOUR_PANEL_LEARN[4].text
+      TOUR_PANEL_LEARN[5].text,
+      TOUR_PANEL_LEARN[6].text
     ]);
     await page.locator('.dock [data-tool="moodle"]').click();
     await page.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
@@ -258,9 +258,9 @@ for (const size of Object.keys(SIZES)) {
     await opened(page);
     assert.deepEqual(await walk(page), [
       TOUR_PANEL_LEARN[2].text,
-      TOUR_PANEL_LEARN[3].text,
-      TOUR_PANEL_LEARN[4].text,
-      TOUR_PANEL_LEARN[5].text
+      TOUR_PANEL_LEARN[5].text,
+      TOUR_PANEL_LEARN[6].text,
+      TOUR_PANEL_LEARN[7].text
     ]);
   });
 
