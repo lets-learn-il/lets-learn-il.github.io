@@ -500,7 +500,7 @@ function learnSettingsHtml(examCourses) {
   const body = examCourses.length
     ? `<div class="learn-settings">
       <div class="learn-settings-row learn-settings-main">
-        <label class="learn-field learn-start"><span>תאריך התחלה</span><input type="date" data-learn-start ${key('start')} value="${state.start}"></label>
+        <label class="learn-field learn-start"><span>תאריך התחלה</span><input type="date" data-learn-start ${key('start')} value="${esc(state.start)}"></label>
         <label class="learn-saturday"><span>לימוד בשבת · שעתיים בערב</span><input type="checkbox" class="learn-switch"
           data-learn-saturday ${key('saturday')} ${state.saturday ? 'checked' : ''}></label>
       </div>
@@ -708,7 +708,7 @@ function flowTimeHtml(model) {
   return `<div class="learn-flow-in">${flowTop(3)}
     <h2 id="learnTitle" tabindex="-1">כמה זמן יש לכם ללמוד?</h2>
     <p class="learn-flow-lead">נשבץ את השעות רק בזמנים שתגדירו כאן, מסביב לשיעורים שלכם.</p>
-    <label class="learn-flow-field"><b>מתי מתחילים ללמוד?</b><input type="date" data-learn-start data-k="learn-flow-start" value="${state.start}"></label>
+    <label class="learn-flow-field"><b>מתי מתחילים ללמוד?</b><input type="date" data-learn-start data-k="learn-flow-start" value="${esc(state.start)}"></label>
     <h3 class="learn-flow-cap">כמה שעות ביום?</h3>
     <div class="learn-flow-caps">${rows}
       <label class="learn-flow-cap-row"><span class="learn-flow-name"><b>ללמוד גם בשבת</b><small>שעתיים בערב</small></span>
