@@ -39,8 +39,16 @@ export async function pdfSteps({ d, step, fresh, board, student, dir }) {
   await step('p2-friend-pdf', async () => {
     await fresh({ ...TOUR_SEEN, ...SEED }, '#friends');
     await d.until(() => document.querySelector('#openFriendEditor')?.getClientRects().length, 'the friend editor button', 90000);
-    await d.tap('#openFriendEditor');
-    await d.until(() => !!document.querySelector('#friendEd[open]'), 'the friend editor', 90000);
+    // since v3 the editor opens from a short text link under the field: a tap made while the sheet still settles can be lost, so tap again
+    for (let i = 0; ; i++) {
+      await d.tap('#openFriendEditor');
+      try {
+        await d.until(() => !!document.querySelector('#friendEd[open]'), 'the friend editor', 20000);
+        break;
+      } catch (e) {
+        if (i === 2) throw e;
+      }
+    }
     await d.until(() => !!document.querySelector('#feFile'), 'the friend file input', 90000);
     await putFile('#feFile', gradeSheetPdf(['270600101', '270600201']).toString('base64'), 'friend.pdf', 'application/pdf');
     await waitPdf(() => /נמשכה יותר מדי/.exec(document.body.innerText)?.[0] || (
@@ -52,6 +60,10 @@ export async function pdfSteps({ d, step, fresh, board, student, dir }) {
     await fresh({ ...TOUR_SEEN, ...student });
     await board();
     await d.js(() => (location.hash = '#out'));
+    // "סיכום ליועץ" is folded by default since v3: open it as a student would
+    await d.until(() => document.querySelector('#out details[data-key="out-adv"] > summary')?.getClientRects().length, 'the advisor fold', 90000);
+    await d.tap('#out details[data-key="out-adv"] > summary');
+    await d.until(() => document.querySelector('#out details[data-key="out-adv"]')?.open, 'the open advisor fold', 30000);
     await d.until(() => document.querySelector('#out .advisor-sum')?.getClientRects().length, 'the advisor summary', 90000);
     await waitPdf(() => /נמשכה יותר מדי/.exec(document.body.innerText)?.[0] || !!document.querySelector('#out [data-k="advisorPdf"]:not([aria-disabled])'), 'the advisor PDF');
     rec.label = await d.js(() => document.querySelector('#out [data-k="advisorPdf"]').innerText.trim());
