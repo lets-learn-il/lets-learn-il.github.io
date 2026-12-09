@@ -2243,6 +2243,38 @@ body.gated .tour-btn { display:none; }
 .legal nav { display:flex; flex-wrap:wrap; gap:4px 12px; margin:12px 0 0; padding:0; }
 .legal nav a { display:inline-block; padding:10px 4px; font-weight:500; }
 .legal .upd { color:var(--text-2); font-size:var(--fs-sm); margin:0; }
+/* the support card at the bottom of the legal page: the amber pair c3 (checked in both themes by design-contrast), a drawn cup whose steam drifts */
+.coffee {
+  display:flex; gap:14px; align-items:flex-start; margin:28px 0 0; padding:16px;
+  border:1px solid var(--warning-line); border-radius:14px; background:var(--c3-bg);
+}
+.coffee h3 { margin:0 0 2px; color:var(--text); }
+.coffee p { margin:0 0 10px; color:var(--text-2); }
+.coffee .coffee-note { margin:10px 0 0; font-size:var(--fs-sm); }
+.coffee-cup { flex:none; width:56px; height:56px; margin-top:2px; color:var(--c3-fg); }
+.coffee-cup path { fill:none; stroke:currentColor; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+.coffee-cup .coffee-mug { fill:var(--surface); }
+.coffee-cup .coffee-heart { fill:currentColor; stroke:none; }
+.coffee-cup .coffee-steam { opacity:.55; }
+.coffee .coffee-btn {
+  min-height:44px; padding:0 18px; border-color:var(--c3-fg); border-radius:999px;
+  background:var(--c3-fg); color:var(--surface); font-weight:600;
+}
+.coffee .coffee-btn:hover { background:var(--c3-fg); box-shadow:0 4px 12px -4px var(--c3-fg); }
+@keyframes coffee-steam { 0%, 100% { transform:translateY(0); opacity:.25; } 50% { transform:translateY(-3px); opacity:.7; } }
+@keyframes coffee-tilt { 0%, 100% { transform:rotate(0); } 30% { transform:rotate(-6deg); } 70% { transform:rotate(4deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .coffee-cup .coffee-steam { animation:coffee-steam 2.4s ease-in-out infinite; }
+  .coffee-cup .coffee-steam:nth-child(2) { animation-delay:.4s; }
+  .coffee-cup .coffee-steam:nth-child(3) { animation-delay:.8s; }
+  .coffee:hover .coffee-cup { animation:coffee-tilt .6s ease-in-out; transform-origin:50% 90%; }
+  .coffee .coffee-btn { transition:transform .15s ease, box-shadow .15s ease; }
+  .coffee .coffee-btn:hover { transform:translateY(-1px); }
+}
+@media (max-width: 420px) {
+  .coffee { flex-direction:column; align-items:center; text-align:center; }
+  .coffee .coffee-btn { width:100%; }
+}
 
 /* Design A "הלוח" (docs/superpowers/plans/2026-11-21-design-a-adoption.md), folded in from its own stylesheet.
    :root:root keeps the specificity the old design A scope (:root and one attribute) had, so the fold changes nothing; Task 13 drops it rule by rule with the
