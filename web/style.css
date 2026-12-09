@@ -4022,11 +4022,19 @@ body.gated .tour-btn { display:none; }
 :root:root #panel .dr-sec + .dr-sec { margin-top:var(--sp-3); padding-top:var(--sp-3); }
 :root:root #panel .dr-sec .seg:first-of-type { margin-top:0; }
 /* a row: the label in a narrow column, the control beside it */
-:root:root #me .profile > :is(.field, .seg), :root:root #me .profile .spec-sec > .seg, :root:root #prefs .prefs-plan > .seg {
+:root:root #me .profile > .field {
   display:grid; grid-template-columns:84px minmax(0, 1fr); align-items:center; gap:0 var(--sp-2); margin:6px 0 0;
 }
-:root:root #prefs .prefs-plan > .seg { grid-template-columns:56px minmax(0, 1fr); }
-:root:root #me .profile .seg > legend, :root:root #prefs .prefs-plan .seg > legend { float:inline-start; margin:0; font-size:14px; color:var(--text-2); }
+/* a segmented row (a fieldset): never a grid or flex box around its legend. WebKit (every iPhone browser) takes a grid's or a flex box's
+   legend out of the rows and puts it above them, float or not: the options were left alone in the label's narrow column (owner's iPhone,
+   2026-12-09). An absolute legend is not the fieldset's caption in any engine, so it sits beside the options the same everywhere. */
+:root:root #me .profile > .seg, :root:root #me .profile .spec-sec > .seg, :root:root #prefs .prefs-plan > .seg {
+  --row-key:84px; display:block; position:relative; min-height:44px; margin:6px 0 0; padding-inline-start:calc(var(--row-key) + var(--sp-2));
+}
+:root:root #prefs .prefs-plan > .seg { --row-key:56px; }
+:root:root #me .profile .seg > legend, :root:root #prefs .prefs-plan .seg > legend {
+  position:absolute; inset-inline-start:0; top:50%; width:var(--row-key); margin:0; transform:translateY(-50%); font-size:14px; color:var(--text-2);
+}
 :root:root #me .profile > .field { font-size:14px; color:var(--text-2); }
 :root:root #me .profile > .field :is(select, input) { color:var(--text); }
 :root:root #me .profile .pick select { width:100%; }
@@ -4045,13 +4053,19 @@ body.gated .tour-btn { display:none; }
 :root:root #courses .a-course-search input { width:100%; padding-inline-end:96px; }
 :root:root #courses #courseQueryStatus { position:absolute; inset-inline-end:12px; top:50%; margin:0; transform:translateY(-50%); pointer-events:none; }
 /* the weights: one table, the scale named once above the columns */
-:root:root #prefs .prio-scale, :root:root #prefs .prio-row {
+:root:root #prefs .prio-scale {
   display:grid; grid-template-columns:minmax(0, 1fr) repeat(4, 48px); align-items:center; min-inline-size:0;
+}
+/* a row is a fieldset: its legend absolute, as in the segmented rows above (WebKit lifts a grid's legend out of the row) */
+:root:root #prefs .prio-row {
+  display:grid; grid-template-columns:repeat(4, 48px); justify-content:end; align-items:center; position:relative; min-inline-size:0;
 }
 :root:root #prefs .prio-scale { border-bottom:1px solid var(--border); padding-bottom:4px; }
 :root:root #prefs .prio-scale span { font-size:12px; color:var(--text-3); text-align:center; }
 :root:root #prefs .prio-row { margin:0; padding:0; border:0; border-bottom:1px solid var(--border); }
-:root:root #prefs .prio-row legend { float:inline-start; padding:0; font-size:14px; }
+:root:root #prefs .prio-row legend {
+  position:absolute; inset-inline-start:0; top:50%; width:calc(100% - 4 * 48px - var(--sp-2)); padding:0; transform:translateY(-50%); font-size:14px;
+}
 :root:root #prefs .prio-row label { display:flex; align-items:center; justify-content:center; min-height:44px; cursor:pointer; }
 :root:root #prefs .prio-row input { width:18px; height:18px; margin:0; accent-color:var(--primary); cursor:pointer; }
 :root:root #friends .fr-manual { align-self:flex-start; margin-top:4px; min-height:44px; font-size:var(--fs-sm); font-weight:600; }
