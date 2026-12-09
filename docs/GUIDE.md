@@ -14,16 +14,16 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/00-start-tabs-phone-dark.webp?v=20261124">
-  <img src="media/00-start-tabs-phone.webp?v=20261124" alt="לוח ריק בטלפון: הלשוניות מערכת חדשה ושיפור מערכת קיימת, וכרטיס ״מאיפה מתחילים?״ עם שלוש פעולות: לסמן מה כבר עברתם, לבחור קורסים ולספר מה חשוב לכם" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="media/00-start-tabs-phone-dark.webp?v=20261209">
+  <img src="media/00-start-tabs-phone.webp?v=20261209" alt="לוח ריק בטלפון: הלשוניות מערכת חדשה, שיפור מערכת קיימת ולמידה, וכרטיס ״מאיפה מתחילים?״ עם שלוש פעולות: לסמן מה כבר עברתם, לבחור קורסים ולספר מה חשוב לכם" width="240">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/05-start-card-phone-dark.webp?v=20261124">
-  <img src="media/05-start-card-phone.webp?v=20261124" alt="כרטיס הכניסה הראשונה בטלפון, שלב 1 מתוך 5, לפני שמתחילים: מה הכלי עושה ומה לא, בחירת מסלול, כפתורים לשנים א׳ עד ד׳, תיבה ״קראתי והבנתי״ וכפתור המשך" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="media/05-start-card-phone-dark.webp?v=20261209">
+  <img src="media/05-start-card-phone.webp?v=20261209" alt="כרטיס הכניסה הראשונה בטלפון, שלב 1 מתוך 5, לפני שמתחילים: מה הכלי עושה ומה לא, בחירת מסלול, כפתורים לשנים א׳ עד ד׳, תיבה ״קראתי והבנתי״ וכפתור המשך" width="240">
 </picture>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/06-start-passed-phone-dark.webp?v=20261124">
-  <img src="media/06-start-passed-phone.webp?v=20261124" alt="שלב 2 מתוך 5, מה עברת עד עכשיו: כפתור להעלאת גיליון הציונים (PDF), הכפתור ״עברתי את כולם״ ורשימת הקורסים של שנה א׳ לסימון, עם המשך וחזרה" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="media/06-start-passed-phone-dark.webp?v=20261209">
+  <img src="media/06-start-passed-phone.webp?v=20261209" alt="שלב 2 מתוך 5, מה עברת עד עכשיו: כפתור להעלאת גיליון הציונים (PDF), הכפתור ״עברתי את כולם״ ורשימת הקורסים של שנה א׳ לסימון, עם המשך וחזרה" width="240">
 </picture>
 </p>
 
@@ -38,8 +38,8 @@
 הפרופיל וההתקדמות בתואר, והצעה לייבא את גיליון הציונים הרשמי מהפורטל (PDF). הגיליון מסמן מה עברתם, במה נכשלתם ומאילו קורסים קיבלתם פטור. בלי גיליון, מסמנים בעצמכם ברשימה לפי שנה (בכניסה הראשונה זה השלב "מה עברתי").
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/07-me-desktop-dark.webp?v=20261124">
-  <img src="media/07-me-desktop.webp?v=20261124" alt="המצב שלי במחשב: הפרופיל, שנת הלימודים, ציון האנגלית וההתקדמות בעמודה ליד הלוח השבועי" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="media/07-me-desktop-dark.webp?v=20261209">
+  <img src="media/07-me-desktop.webp?v=20261209" alt="המצב שלי במחשב: הפרופיל, שנת הלימודים, ציון האנגלית וההתקדמות בעמודה ליד הלוח השבועי" width="720">
 </picture>
 
 ## קורסים
@@ -48,8 +48,8 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/08-courses-phone-dark.webp?v=20261124">
-  <img src="media/08-courses-phone.webp?v=20261124" alt="הקורסים שלי בטלפון, בחלונית מעל הלוח: לכל קורס חובה, אולי או לא, בחירת סמסטר, וכמה קורסים הוא פותח" width="260">
+  <source media="(prefers-color-scheme: dark)" srcset="media/08-courses-phone-dark.webp?v=20261209">
+  <img src="media/08-courses-phone.webp?v=20261209" alt="הקורסים שלי בטלפון, בחלונית מעל הלוח: כמה קורסים ונ״ז בתכנון, חיפוש קורס, ולכל קורס חובה, אולי או לא, עם ״עוד״ לפרטים" width="260">
 </picture>
 </p>
 
@@ -59,8 +59,8 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/04-friends-phone-dark.webp?v=20261124">
-  <img src="media/04-friends-phone.webp?v=20261124" alt="החברים בטלפון, בחלונית מעל הלוח: שדה להדבקת קישור, כפתור להזנת מערכת של חבר, הכרטיס של נועה עם מידת החשיבות ״קצת״, ותחילת הכרטיס של רון" width="260">
+  <source media="(prefers-color-scheme: dark)" srcset="media/04-friends-phone-dark.webp?v=20261209">
+  <img src="media/04-friends-phone.webp?v=20261209" alt="החברים בטלפון, בחלונית מעל הלוח: שדה לקישור של חבר עם הכפתור הוסף, קישור להזנה ידנית, והחברים שלי (2) עם הכרטיס של נועה ומידת החשיבות ״קצת״" width="260">
 </picture>
 </p>
 
@@ -69,14 +69,14 @@
 המערכות נבנות מיד. מדפדפים בין החלופות עם החצים בראש הלוח, ובטלפון גם בהחלקה. במחשב רחב רשימת החלופות מוצגת בעמודה ליד הלוח. לחיצה על שיעור פותחת פרטים ונעיצה. בטלפון רואים יום אחד בכל פעם.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/01-week-desktop-dark.webp?v=20261124">
-  <img src="media/01-week-desktop.webp?v=20261124" alt="הלוח במחשב: חלופה 1 מתוך 10, עמודת החלופות עם שבוע מוקטן לכל אחת, והקורסים שלי בעמודה בצד" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="media/01-week-desktop-dark.webp?v=20261209">
+  <img src="media/01-week-desktop.webp?v=20261209" alt="הלוח במחשב: חלופה 1 מתוך 10, פס החלופות עם מספר לכל אחת, והקורסים שלי בעמודה בצד" width="720">
 </picture>
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/02-week-phone-dark.webp?v=20261124">
-  <img src="media/02-week-phone.webp?v=20261124" alt="המערכת בטלפון: יום אחד של חלופה 1 מתוך 10, עם החצים לחלופות, הכפתור שתף, שיעור משותף עם חבר מסומן בשמו, וסרגל הכלים בתחתית" width="260">
+  <source media="(prefers-color-scheme: dark)" srcset="media/02-week-phone-dark.webp?v=20261209">
+  <img src="media/02-week-phone.webp?v=20261209" alt="המערכת בטלפון: יום אחד של חלופה 1 מתוך 10, עם החצים לחלופות, הכפתור שתף, שיעור משותף עם חבר מסומן בשמו, וסרגל הכלים בתחתית" width="260">
 </picture>
 </p>
 
@@ -98,8 +98,8 @@
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="media/09-edit-phone-dark.webp?v=20261124">
-  <img src="media/09-edit-phone.webp?v=20261124" alt="שיפור מערכת קיימת בטלפון: חלונית השינויים מעל השבוע, עם המטרה פחות חלונות והצעה 1 מתוך 1: 6 שעות פחות חלונות, קורס אחד זז, אותו מרצה. חוזק חומרים 1 עובר לקבוצה אחרת, עם הכפתורים שמור הצעה והעתק שינויים" width="260">
+  <source media="(prefers-color-scheme: dark)" srcset="media/09-edit-phone-dark.webp?v=20261209">
+  <img src="media/09-edit-phone.webp?v=20261209" alt="שיפור מערכת קיימת בטלפון: חלונית השינויים מעל השבוע, עם המטרה פחות חלונות והצעה 1 מתוך 1: 6 שעות פחות חלונות, קורס אחד זז, אותו מרצה. חוזק חומרים 1 עובר לקבוצה אחרת, עם הכפתורים שמור הצעה והעתק שינויים" width="260">
 </picture>
 </p>
 
@@ -110,6 +110,11 @@
 בלשונית "למידה" מתכננים את תקופת המבחנים מתוך המערכת שבחרתם (מ"מערכת חדשה" או מ"שיפור מערכת קיימת").
 
 הלשונית נפתחת על **ארגז כלים לתקופת המבחנים**: כרטיס גדול של מפת תקופת המבחנים, ומתחתיו כלים קטנים. כל כלי נפתח במסך משלו, והחץ בראש המסך מחזיר לארגז הכלים.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/10-learn-desktop-dark.webp?v=20261209">
+  <img src="media/10-learn-desktop.webp?v=20261209" alt="הלשונית למידה במחשב: ארגז הכלים לתקופת המבחנים, עם הכרטיס הגדול מפת תקופת המבחנים (6 מבחנים, 25.01 עד 15.02) ומתחתיו הכלים מועד ב׳ או דחייה: מה המחיר, מבחנים קודמים מהאגודה, המבחנים ביומן, חלונות פנויים גם עם חברים, מטלות Moodle ביומן ותוכנית לימוד יומית" width="720">
+</picture>
 
 - **מפת תקופת המבחנים:** כל המבחנים לפי תאריך, וכמה ימי הכנה יש לפני כל אחד (מסוף הלימודים או מהמבחן הקודם). מעל המפה שלוש דרכים לעבור את התקופה: "הכול במועד א׳", "שומרים על ההמשך" (קורסים שהם דרישת קדם לקורס בסמסטר הבא נשארים במועד א׳, כדי שמועד ב׳ יישאר להם כגיבוי) ו"יותר זמן הכנה". "לפחות ימי הכנה לפני כל מבחן" קובע מתי מבחן מסומן כצפוף. בחירה בדרך מעבירה את המועדים, ו"ביטול" מחזיר אותם.
 - **מועד א׳ מול מועד ב׳:** לחיצה על מבחן במפה משווה בין שני המועדים שלו: ימי ההכנה, האם נשאר עוד מועד, ומה זה עושה למבחנים האחרים. מתחת: מה קורה אם הקורס לא עובר השנה, והמלצה.

@@ -282,6 +282,9 @@ for (const dark of process.argv[2] === 'extras' ? [] : [false, true]) {
   });
   await sleep(500);
   await shot(`04-friends-phone${d}`);
+  // Learn opens on the exam-period toolbox, built from the alternative on the board
+  await open({ state: full, flags: DONE, size: DESK, dark, hash: '#learn', ready: visible('.ltb .ltb-hero[data-tb="map"]') });
+  await shot(`10-learn-desktop${d}`);
 }
 // Like evaluate, but a page error stops the run: a broken banner or demo must not be saved as if it worked.
 const act = async (expression) => {
@@ -358,7 +361,8 @@ async function swipe(from, to, steps = 6) {
 }
 async function demo(dark) {
   const d = dark ? '-dark' : '';
-  await open({ state: full, flags: DONE, size: PHONE, dark, hash: '#courses', ready: `${visible('#coursesTitle')} && ${results}` });
+  // MATLAB starts as "אולי", so marking it "חובה" changes the plan (the data alone may plan it as "חובה")
+  await open({ state: { ...full, choices: { ...full.choices, 20816: 'optional' } }, flags: DONE, size: PHONE, dark, hash: '#courses', ready: `${visible('#coursesTitle')} && ${results}` });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }, { name: 'prefers-reduced-motion', value: 'no-preference' }] });
   await evaluate(TAP);
   const frames = [];
