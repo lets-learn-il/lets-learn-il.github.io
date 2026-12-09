@@ -262,6 +262,15 @@ const MEASURE = () => {
     visible: `${Math.round(v.width)}x${Math.round(v.height)}`,
     keyboard: v.height < innerHeight - 120,
     wide: document.documentElement.scrollWidth > innerWidth + 1,
+    // the open panel's rows (owner's iPhone, 2026-12-09): a label not beside its options (WebKit lifted a grid fieldset's legend above them), and the
+    // panel's own sideways scroll; the screenshots showed both, nothing asked
+    rowsApart: panel && seen(panel)
+      ? [...panel.querySelectorAll('#me .profile .seg, #prefs .prefs-plan .seg, #prefs .prio-row')].filter(seen).filter((f) => {
+          const l = f.querySelector(':scope > legend').getBoundingClientRect(), o = f.querySelector(':scope > .seg-opts, :scope > label').getBoundingClientRect(), mid = (l.top + l.bottom) / 2;
+          return !(mid > o.top && mid < o.bottom);
+        }).map((f) => f.querySelector('legend').textContent.trim())
+      : [],
+    panelWide: !!panel && seen(panel) && [panel, ...panel.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)),
     dock: dock.length,
     dockInside: dock.every(inside),
     sheetTop: sheet ? Math.round((sheet.getBoundingClientRect().top / innerHeight) * 100) : null, // % of the window's height
@@ -306,7 +315,8 @@ async function walk(d, site, dir, report) {
   const student = { ...TOUR_SEEN, ...MODE_BUILD, ...DONE };
   const board = () => d.until(() => document.querySelector('#week .blk')?.getClientRects().length, 'the week', 60000);
   const dockOk = (want) => (m) => [m.dock !== want && `${m.dock} dock buttons, not ${want}`, !m.dockInside && 'a dock button is outside the visible screen', m.wide && 'the page scrolls sideways'];
-  const fieldOk = (m) => [!m.keyboard && 'the keyboard did not open', m.focused && !m.focusFrame && `the field ${m.focused} is under the keyboard or outside the screen`];
+  const rowsOk = (m) => [m.rowsApart.length && `a label above its options, not beside them: ${m.rowsApart.join(', ')}`, m.panelWide && 'the panel scrolls sideways'];
+  const fieldOk = (m) => [...rowsOk(m), !m.keyboard && 'the keyboard did not open', m.focused && !m.focusFrame && `the field ${m.focused} is under the keyboard or outside the screen`];
 
   await fresh(student);
   await step('a1-board', async (r) => {
@@ -362,11 +372,12 @@ async function walk(d, site, dir, report) {
     r.typed = await d.type('134', 'ציון אנגלית');
     r.expect = fieldOk;
   });
-  await step('a21-wishes-more', async () => {
+  await step('a21-wishes-more', async (r) => {
     await d.closeKeyboard();
     await d.tap('#panel [data-act="closeTool"]');
     await d.tap('.dock [data-tool="wishes"]');
     await d.tap('#prefs summary', 'עוד הגדרות');
+    r.expect = rowsOk;
   });
   await step('a21-not-before-picker', async () => d.tap('#prefs [data-k="notBefore"]'));
   await step('a4-scrolled-down', async (r) => {

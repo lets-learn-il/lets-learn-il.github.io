@@ -334,3 +334,42 @@ test('390 touch: every field of every tool is at least 16px', async (t) => {
   }
   assert.deepEqual(small, []);
 });
+
+// owner's iPhone, 2026-12-09: the compact panels' rows (a label beside its control) broke in WebKit only. A fieldset that is a grid or a flex box has its
+// legend lifted out of the rows and put above them there, so the options sat alone in the label's narrow column, one under the other, and the profile
+// scrolled sideways. Every segmented row and weight row: the label and the options on one line, the options most of the row; nothing in a panel wider than it.
+for (const w of [320, 375, 390, 1280])
+  test(`${w}px: the panels' rows keep the label beside the options, and no panel scrolls sideways`, async (t) => {
+    const page = await visit(t, { width: w, height: 812 }, DONE, '#courses');
+    await page.locator('#panel #courses').waitFor({ state: 'visible' });
+    await settle(page);
+    for (const tool of ['me', 'prefs', 'courses', 'friends', 'out']) {
+      await page.evaluate((id) => (location.hash = `#${id}`), tool);
+      await page.locator(`#panel #${tool}`).waitFor({ state: 'visible' });
+      await page.waitForTimeout(300);
+      const m = await page.evaluate((tool) => {
+        const panel = document.getElementById('panel'), pr = panel.getBoundingClientRect(), shown = (e) => e.checkVisibility() && e.getClientRects().length;
+        const rows = [...panel.querySelectorAll('#me .profile .seg, #prefs .prefs-plan .seg, #prefs .prio-row')].filter(shown).map((f) => {
+          const l = f.querySelector(':scope > legend').getBoundingClientRect(),
+            o = [...f.querySelectorAll(':scope > .seg-opts, :scope > label')].map((e) => e.getBoundingClientRect()),
+            top = Math.min(...o.map((r) => r.top)), bottom = Math.max(...o.map((r) => r.bottom)),
+            left = Math.min(...o.map((r) => r.left)), right = Math.max(...o.map((r) => r.right)), mid = (l.top + l.bottom) / 2;
+          return { row: f.querySelector('legend').textContent.trim(), beside: mid > top && mid < bottom && (l.left >= right - 1 || l.right <= left + 1), share: (right - left) / f.getBoundingClientRect().width };
+        });
+        const wide = [...panel.querySelectorAll('*')]
+          .filter((e) => shown(e) && !e.closest('.sr') && e.getBoundingClientRect().width > 1)
+          .filter((e) => { const r = e.getBoundingClientRect(); return r.left < pr.left - 1 || r.right > pr.right + 1; })
+          .map((e) => `${e.tagName.toLowerCase()}.${e.className}: ${e.textContent.trim().slice(0, 20)}`)
+          .slice(0, 5);
+        const scrolls = [panel, ...panel.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)).map((e) => e.id || e.className);
+        return { tool, rows, wide, scrolls };
+      }, tool);
+      if (tool === 'me' || tool === 'prefs') assert.ok(m.rows.length >= 2, `${tool}: its rows were found: ${JSON.stringify(m.rows)}`);
+      for (const r of m.rows) {
+        assert.ok(r.beside, `${tool}: "${r.row}" sits beside its options`);
+        assert.ok(r.share >= 0.5, `${tool}: "${r.row}" options take ${Math.round(r.share * 100)}% of the row`);
+      }
+      assert.deepEqual(m.wide, [], `${tool}: nothing wider than the panel`);
+      assert.deepEqual(m.scrolls, [], `${tool}: nothing in the panel scrolls sideways`);
+    }
+  });
