@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-09T03:09:15.430Z",
+ "fetchedAt": "2026-12-09T13:05:17.488Z",
  "year": 2027,
  "startYear": 2025,
  "program": 22,
@@ -4489,7 +4489,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' ליבסטר אירנה",
-     "full": false,
+     "full": true,
      "semester": "א",
      "linked": [],
      "meetings": [

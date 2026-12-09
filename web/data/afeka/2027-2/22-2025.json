@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-09T03:09:15.430Z",
+ "fetchedAt": "2026-12-09T13:05:17.488Z",
  "year": 2027,
  "startYear": 2025,
  "program": 22,
@@ -4706,8 +4706,7 @@
   "20342": {
    "name": "עיבוד ספרתי של תמונה",
    "credits": 3,
-   "offered": false,
-   "noHours": true,
+   "offered": true,
    "prereqs": [
     {
      "kind": "קדם",
@@ -4732,7 +4731,46 @@
      ]
     }
    ],
-   "groups": []
+   "groups": [
+    {
+     "id": "272034203",
+     "type": "סופי-הרצאה+מעבדה",
+     "primary": true,
+     "lecturer": "ד\"ר סידורוב מיכאל",
+     "full": false,
+     "semester": "ב",
+     "linked": [
+      "272034203/1"
+     ],
+     "meetings": [
+      {
+       "day": 2,
+       "start": "17:00",
+       "end": "18:50",
+       "room": "קריה ה'7"
+      }
+     ],
+     "exams": []
+    },
+    {
+     "id": "272034203/1",
+     "type": "מעבדה",
+     "primary": false,
+     "lecturer": "ד\"ר סידורוב מיכאל",
+     "full": false,
+     "semester": "ב",
+     "linked": [],
+     "meetings": [
+      {
+       "day": 2,
+       "start": "19:00",
+       "end": "20:50",
+       "room": "קריה ה'7"
+      }
+     ],
+     "exams": []
+    }
+   ]
   },
   "20343": {
    "name": "מבוא להנדסה אל\"אופטית",

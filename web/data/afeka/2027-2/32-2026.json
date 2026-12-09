@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-06T12:54:21.059Z",
+ "fetchedAt": "2026-12-09T13:05:17.488Z",
  "year": 2027,
  "startYear": 2026,
  "program": 32,
@@ -801,7 +801,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "גב' מרינוב עדי",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "271001615/1"
@@ -903,7 +903,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' מרינוב עדי",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [

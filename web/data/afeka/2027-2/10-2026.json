@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T04:05:25.952Z",
+ "fetchedAt": "2026-12-09T13:05:17.488Z",
  "year": 2027,
  "startYear": 2026,
  "program": 10,
@@ -1297,7 +1297,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "גב' מרינוב עדי",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "271001615/1"
@@ -1399,7 +1399,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' מרינוב עדי",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
@@ -5852,7 +5852,7 @@
        "day": 2,
        "start": "19:00",
        "end": "20:50",
-       "room": "קריה ה'7"
+       "room": "קריה ה'9"
       }
      ],
      "exams": []
