@@ -1,7 +1,8 @@
 # Code scanning (CodeQL): the JavaScript of the site and the scripts, and the workflows themselves, on a push that changes code and once a week.
 # Alerts show under Security > Code scanning; a finding never stops a deploy. web/vendor holds others' libraries as shipped (a finding there is
 # theirs to fix) and web/data is the nightly's data, so neither is scanned, and a data-only push does not start a scan.
-# Tests and solver-audit are not shipped, and the XSS tests hold attack strings on purpose, so they are not scanned either.
+# Tests, solver-audit and docs (its audit probes stand in a fake localStorage that joins unrelated keys) are not shipped, and the XSS tests
+# hold attack strings on purpose, so they are not scanned either.
 name: codeql
 
 on:
@@ -40,6 +41,7 @@ jobs:
               - node_modules
               - test
               - solver-audit
+              - docs
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
