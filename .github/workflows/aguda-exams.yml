@@ -1,0 +1,81 @@
+# Weekly refresh of public student-union exam counts (web/data/aguda-exams.json).
+# Metadata only: no login, cookies, download links, exam files, response cache, or CI artifacts.
+# The schedule activates on the default branch (main) after merge.
+# A failed scheduled run notifies according to the repo/account GitHub Actions notification settings.
+name: aguda-exams
+
+on:
+  schedule:
+    # Weekly, Sunday 03:23 UTC (avoids top-of-hour scheduling congestion)
+    - cron: '23 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Collect and validate without writing, committing, pushing, or deploying
+        type: boolean
+        default: false
+      force:
+        description: Manual dispatch only -- bypass >50% drop guards (never schema, safety, or coverage minimums)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: aguda-exams
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    # First full snapshot: 242 requests (~4-6 min plus install); 25m bounds worst-case retries and 15m collector deadline.
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'schedule' && 'main' || '' }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --no-audit --no-fund --ignore-scripts
+      - name: collect
+        env:
+          DRY_RUN: ${{ inputs.dry_run == true }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force == true }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = true ]; then args+=(--dry-run); fi
+          if [ "$FORCE" = true ]; then args+=(--force); fi
+          node scripts/aguda-exams.mjs "${args[@]}" > summary.txt
+      - name: commit
+        if: success() && !inputs.dry_run && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add -- web/data/aguda-exams.json
+          if git diff --cached --quiet -- web/data/aguda-exams.json; then echo "nothing to commit"; exit 0; fi
+          [ -s summary.txt ] || { echo "missing commit summary" >&2; exit 1; }
+          git config user.name dolev-benezri
+          git config user.email 64908772+dolev-benezri@users.noreply.github.com
+          git commit -q -F summary.txt -- web/data/aguda-exams.json
+          pushed=false
+          for attempt in 1 2 3; do
+            if ! git pull --rebase -q; then
+              # Conflicts need a human decision; retry only failures that left no rebase in progress.
+              if [ -d "$(git rev-parse --git-path rebase-merge)" ] || [ -d "$(git rev-parse --git-path rebase-apply)" ]; then
+                git rebase --abort
+                exit 1
+              fi
+              continue
+            fi
+            if git push; then pushed=true; break; fi
+          done
+          [ "$pushed" = true ] || exit 1
+          sha=$(git rev-parse HEAD)
+          if ! gh workflow run deploy.yml --ref main; then
+            echo "pushed $sha, but deploy dispatch failed; manual recovery: gh workflow run deploy.yml --ref main" >&2
+            exit 1
+          fi

@@ -33,7 +33,7 @@ test('A menu: a list of five ordered rows, four hidden chevrons, erase last and 
   assert.equal(root.querySelector('.theme-btn'), null);
 });
 
-test('A questions page: ten closed questions with a back button, the support address escaped in the last, the removal request without one', (t) => {
+test('A questions page: thirteen closed questions with a back button, the support address escaped in the last, the removal request without one', (t) => {
   const drawer = withDesign(t, 'a'),
     keep = app.settings,
     panel = ui.panel;
@@ -48,23 +48,13 @@ test('A questions page: ten closed questions with a back button, the support add
     qs = root.querySelectorAll('.faq details');
   assert.equal(root.querySelector('#drawerTitle').text, 'שאלות נפוצות');
   assert.ok(root.querySelector('.dr-head [data-act="menu"][aria-label="חזרה לתפריט"]'));
-  assert.equal(qs.length, 10);
+  assert.equal(qs.length, 13);
   assert.equal(qs.filter((d) => d.hasAttribute('open')).length, 0);
   assert.ok(qs.at(-1).querySelector('a[href^="mailto:"]'));
   assert.ok(!drawer.innerHTML.includes('a"b') && !drawer.innerHTML.includes('<c>'), 'the address is escaped');
   app.settings = { ...keep, supportEmail: '' };
   renderDrawer();
   assert.ok(!drawer.innerHTML.includes('mailto:') && drawer.innerHTML.includes('בקשת הסרה'));
-});
-
-test('classic menu keeps its original markup', (t) => {
-  withDesign(t, undefined);
-  const old = globalThis.location;
-  globalThis.location = { hash: '' };
-  t.after(() => old ? globalThis.location = old : delete globalThis.location);
-  assert.deepEqual(menuPanel(), ['תפריט', '<nav class="mode-menu" aria-label="מצבי עבודה">' +
-    '<a class="mode-link" href="#" data-act="mode" data-mode="build" data-k="menu-build" aria-current="page">בניית מערכת</a>' +
-    '<a class="mode-link" href="#edit" data-act="mode" data-mode="edit" data-k="menu-edit">עריכת מערכת קיימת</a></nav>']);
 });
 
 test('A info: header back arrow, one legal sentence, source sentence and accessible new-tab link rows', (t) => {
@@ -136,7 +126,7 @@ test('map focus defaults on, persists in its own key, and holds the choice when 
   assert.equal(getMapFocus(), true);
 });
 
-test('all Phase 5 map overrides are scoped to A', () => {
+test('all Phase 5 map overrides keep the :root:root prefix: the specificity of the old scope', () => {
   const css = readFileSync(new URL('../web/map.css', import.meta.url), 'utf8');
   const added = css.slice(css.indexOf('/* Design A: the shown plan'));
   assert.ok(added.length > 100);
@@ -146,6 +136,6 @@ test('all Phase 5 map overrides are scoped to A', () => {
     if (selector.trim().startsWith('@media')) continue;
     // Commas inside :is() belong to one selector.
     for (const s of selector.replace(/:is\([^)]*\)/g, ':is(*)').split(','))
-      assert.ok(s.trim().startsWith(':root[data-design="a"]'), s);
+      assert.ok(s.trim().startsWith(':root:root '), s);
   }
 });

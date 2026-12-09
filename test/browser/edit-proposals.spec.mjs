@@ -1,7 +1,7 @@
 // The edit page's proposals (Task 12) in WebKit: a real search over the frozen data, the before/after, save, copy, restore.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, DESIGN, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
+import { DONE, editWeekView, editToolView, visit as visitIn, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -27,21 +27,21 @@ const search = async (page) => {
   await page.locator('.prop-nav').waitFor({ timeout: 30000 });
 };
 
-// design A keeps the proposal's rest (the new day, cancelling every change) in "עוד"
+// the proposal's rest (the new day, cancelling every change) in "עוד"
 const openMore = async (page) => {
   const more = page.locator('[data-ed="more"]');
-  if (DESIGN === 'a' && (await more.getAttribute('aria-expanded')) === 'false') await more.click();
+  if ((await more.getAttribute('aria-expanded')) === 'false') await more.click();
 };
 for (const size of ['phone', 'desktop'])
-  test(`${size}: a search shows "הצעה 1 מתוך N" with its summary, the old hours struck, the new ones, and the disclaimer`, async (t) => {
+  test(`${size}: a search shows "הצעה 1 מתוך N" with its summary, the old hours struck, the new ones, and no disclaimer on the card`, async (t) => {
     const page = await visit(t, size, seed());
     await search(page);
     assert.match(await page.locator('.prop-nav .alt-label').textContent(), /^הצעה 1 מתוך \d+$/);
     assert.match(await page.locator('.prop-sum').textContent(), /יום ד׳ התפנה/);
     assert.equal(await page.locator('.pcard s').count(), 1);
     assert.match(await page.locator('.pcard .now').textContent(), /קבוצה/);
-    // classic keeps the card's disclaimer; design A drops it (the strip's "אינו הרשמה" is on the same screen: each notice once)
-    assert.equal((await page.locator('.prop-panel').innerText()).includes('הצעה בלבד. ההרשמה נעשית במכללה.'), DESIGN !== 'a', 'the disclaimer: classic only');
+    // no disclaimer on the card: the strip's "אינו הרשמה" is on the same screen (each notice once)
+    assert.equal((await page.locator('.prop-panel').innerText()).includes('הצעה בלבד. ההרשמה נעשית במכללה.'), false);
     const buttons = await page.locator('#edit .edit-step button, #edit .edit-stage button').allInnerTexts(); // A: the stage
     assert.ok(buttons.length > 3, 'there are buttons to check');
     for (const b of buttons) assert.ok(!/החל|הרשמ/.test(b), b);
@@ -154,8 +154,7 @@ test('desktop: registering again in step 1 drops the proposals; proposal 0 is th
   await page.locator('[data-ed="propPrev"]').click();
   assert.equal(await page.locator('#editWeek .off.ghost').count(), 0, 'proposal 0 draws no ghosts');
   assert.equal(await page.locator('[data-ed="restoreOriginal"]').count(), 1, 'a movable course is a pending edit: restore shows');
-  if (DESIGN === 'a') await page.locator('.dock [data-tool="mine"]').click(); // A: the tab is the way back
-  else await page.locator('#edit a[href="#edit"]').click(); // the foot's way back
+  await page.locator('.dock [data-tool="mine"]').click(); // the tab is the way back
   await page.locator('[data-ed-reg]').check();
   await page.locator('[data-ed="next"]').click();
   await page.waitForFunction(() => location.hash === '#edit/changes');

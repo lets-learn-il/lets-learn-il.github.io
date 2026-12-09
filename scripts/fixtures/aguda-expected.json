@@ -1,0 +1,28 @@
+{
+  "entries": [
+    { "courseId": "90905", "unionId": "378" },
+    { "courseId": "90905", "unionId": "511" },
+    { "courseId": "6003", "unionId": "25" },
+    { "courseId": "30110", "unionId": "171" },
+    { "courseId": "30003", "unionId": "167" },
+    { "courseId": "10016", "unionId": "662" },
+    { "courseId": "50106", "unionId": "420" },
+    { "courseId": "50106", "unionId": "501" }
+  ],
+  "skipped": 3,
+  "samples": [
+    {
+      "fixture": "aguda-course-positive.json", "courseId": "30003", "unionId": "167", "count": 22, "nextPage": null,
+      "examIds": ["28258", "28260", "27614", "27618", "27616", "27612", "26045", "26043", "22992", "22994", "22986",
+        "22988", "22990", "22984", "21986", "21988", "21990", "21992", "21982", "21984", "4588", "4586"]
+    },
+    {
+      "fixture": "aguda-course-additional.json", "courseId": "10016", "unionId": "662", "count": 7, "nextPage": null,
+      "examIds": ["29856", "28426", "28424", "28432", "28428", "28434", "28417"]
+    },
+    {
+      "fixture": "aguda-course-empty.json", "courseId": "30003", "unionId": "167", "count": 0, "nextPage": null,
+      "examIds": []
+    }
+  ]
+}

@@ -1,10 +1,10 @@
-// Accessibility of design A's frame and tools (web/ui-shell.js, web/design-a.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
-// 320px (the page and the panel's own scroller), touch targets of at least 44px, a visible focus ring, and a landscape phone. Every visit sets
-// { design: 'a' }, so CI tests A as written. No top-level await in a spec: node:test then hangs after the run.
+// Accessibility of design A's frame and tools (web/ui-shell.js, web/style.css) in WebKit: axe on every tool and on the way in, no sideways scroll at
+// 320px (the page and the panel's own scroller), touch targets of at least 44px, a visible focus ring, and a landscape phone.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, DESIGN_KEY, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -22,7 +22,7 @@ const frame = async (page) => {
   await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 60000 });
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 };
-const visit = (t, size, seed, hash, scheme) => visitIn(browser, t, size, seed, hash, scheme, false, false, { design: 'a' });
+const visit = (t, size, seed, hash, scheme) => visitIn(browser, t, size, seed, hash, scheme);
 const TOOLS = [['me', '#me', '#me', 'meTitle'], ['courses', '#courses', '#courses', 'coursesTitle'], ['wishes', '#prefs', '#prefs', 'prefsTitle'],
   ['friends', '#friends', '#friends', 'friendsPageTitle'], ['out', '#out', '#out', 'outTitle']];
 
@@ -31,33 +31,35 @@ for (const scheme of ['light', 'dark'])
   test(`${scheme}: section help supports Enter, Space and Escape, returns focus and keeps the phone sheet open`, async (t) => {
     const page = await visit(t, 'phone', DONE, '', scheme);
     await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
-    await page.locator('.dock [data-tool="me"]').click();
-    const button = page.getByRole('button', { name: 'הסבר: פרופיל', exact: true });
+    // the panels' headings carry no help since owner 2026-12-08: the hours section under "עוד הגדרות" keeps one
+    await page.locator('.dock [data-tool="wishes"]').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    const button = page.getByRole('button', { name: 'הסבר: שעות', exact: true });
     await button.waitFor();
-    assert.equal(await button.getAttribute('aria-controls'), 'meProfileHelp');
+    assert.equal(await button.getAttribute('aria-controls'), 'hoursHelp');
     for (const key of ['Enter', 'Space']) {
       await button.focus();
       await page.keyboard.press(key);
       assert.equal(await button.getAttribute('aria-expanded'), 'true');
-      assert.equal(await page.locator('#meProfileHelp').isVisible(), true);
-      await page.locator('#me [data-k="amirnet"]').focus();
+      assert.equal(await page.locator('#hoursHelp').isVisible(), true);
+      await page.locator('#prefs [data-k="notBefore"]').focus();
       await page.keyboard.press('Escape');
       assert.equal(await button.getAttribute('aria-expanded'), 'false');
-      assert.equal(await page.locator('#meProfileHelp').isVisible(), false);
+      assert.equal(await page.locator('#hoursHelp').isVisible(), false);
       assert.equal(await button.evaluate((e) => e === document.activeElement), true);
       assert.equal(await page.locator('#panel').isVisible(), true);
-      assert.equal(new URL(page.url()).hash, '#me');
+      assert.equal(new URL(page.url()).hash, '#prefs');
     }
     // an edited field is committed when Escape moves the focus, and the redraw replaces the button: the live one gets the focus
     await button.focus();
     await page.keyboard.press('Enter');
-    await page.locator('#me [data-k="amirnet"]').fill('120');
+    await page.locator('#prefs [data-k="notBefore"]').fill('09:00');
     await page.keyboard.press('Escape');
-    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'meProfileHelp', 'focus is on the live help button');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-controls')), 'hoursHelp', 'focus is on the live help button');
     assert.equal(await button.getAttribute('aria-expanded'), 'false');
     await page.keyboard.press('Escape');
     await page.locator('#panel').waitFor({ state: 'hidden' });
-    assert.equal(await page.locator('.dock [data-tool="me"]').evaluate((e) => e === document.activeElement), true);
+    assert.equal(await page.locator('.dock [data-tool="wishes"]').evaluate((e) => e === document.activeElement), true);
   });
 
 // Closed details are skipped by the older target scan: explicitly open every tool fold (including phase 4 E's friends link), then every help paragraph.
@@ -558,7 +560,7 @@ for (const scheme of ['light', 'dark'])
     const page = await context.newPage();
     await context.addInitScript((items) => {
       for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-    }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+    }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
     t.after(() => context.close());
     await page.goto(SITE + '#courses');
     await page.locator('#panel #courses').waitFor({ state: 'visible' });
@@ -746,8 +748,7 @@ for (const scheme of ['light', 'dark'])
       await fits(page, `${w} grade review`);
       await page.keyboard.press('Escape');
       await page.locator('dialog.dlg-rows[open]').waitFor({ state: 'detached' });
-      await page.evaluate(() => (location.hash = '#out'));
-      await page.locator('#out [data-act="copyReg"]').waitFor();
+      await openRegistration(page);
       await page.locator('#out [data-act="copyReg"]').click(); // the clipboard is stubbed to refuse: the text comes up as a dialog
       await page.locator('dialog[open] textarea').waitFor();
       await check(page, `${w} text dialog`);

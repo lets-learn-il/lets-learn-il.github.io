@@ -1,6 +1,6 @@
 // Design A's first run (web/ui-plan.js, web/ui-me.js, web/tour.js, web/ui-view.js): the terms card over an empty board, one question at a time, the
 // links a first visit can arrive with, the tour (A's stops, the replay from ☰), the "what first" card, and copy that no longer names numbered steps.
-// Every visit sets { design: 'a' }. No top-level await in a spec: node:test then hangs after the run.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -15,7 +15,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '', withTour = false) => visitIn(browser, t, size, seed, hash, 'light', withTour, false, { design: 'a' });
+const visit = (t, size, seed, hash = '', withTour = false) => visitIn(browser, t, size, seed, hash, 'light', withTour, false);
 const settled = (page) => page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 30000 });
 const popover = (page) => page.locator('.driver-popover');
 const courseIds = async () => Object.keys(JSON.parse(await readFile(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8')).courses);
@@ -346,7 +346,7 @@ test('the intro tour has no stop on a hidden element, at every width', async (t)
   }
 });
 
-test('the first visit ends the pass with the intro tour, and no tour shows over the card', async (t) => {
+test('the first visit ends the pass with the intro then plans tour, and no tour shows over the card', async (t) => {
   const page = await visit(t, 'phone', null, '', true);
   await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
   await page.waitForTimeout(800);
@@ -363,9 +363,17 @@ test('the first visit ends the pass with the intro tour, and no tour shows over 
   await popover(page).waitFor({ timeout: 15000 });
   assert.match((await page.locator('.driver-popover-description').textContent()) ?? '', /מצבים|לבנות|לשפר/, 'the intro of design A comes first');
   while ((await page.locator('.driver-popover-next-btn').textContent()) !== 'סיום') await page.locator('.driver-popover-next-btn').click();
+  await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell', 'the plans part waits for the intro to finish');
+  await page.locator('.driver-popover-next-btn').click();
+  // Finishing the intro offers the plans part once results exist, including on a first visit.
+  await page.waitForFunction((text) => document.querySelector('.driver-popover-description')?.textContent === text, TOUR_PLANS_A[0].text, { timeout: 15000 });
+  assert.equal(await popover(page).count(), 1, 'one tour at a time');
+  assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_PLANS_A.length}`);
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell,plans', 'the plans part follows the intro');
+  while ((await page.locator('.driver-popover-next-btn').textContent()) !== 'סיום') await page.locator('.driver-popover-next-btn').click();
   await page.locator('.driver-popover-next-btn').click();
   await popover(page).waitFor({ state: 'detached' });
-  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell', 'the intro is marked (and "what\'s new", which it covers), the plans part is not');
 });
 
 for (const size of ['phone', 'desktop']) {
@@ -501,23 +509,18 @@ test('no visible string under A says "שלב N", "צעד N" or "הבא:", on eve
   assert.deepEqual(bad, []);
 });
 
-test('a sentence that pointed at a numbered step names the tool under A, and classic keeps its number', async (t) => {
+test('a sentence that pointed at a numbered step names the tool, not a number', async (t) => {
   const seed = { ...DONE, 'afeka-sched-v1-alts': 'open', 'afeka-sched-v1': JSON.stringify({ ...STUDENT, sortBy: 'friends' }) }; // sorting by friends with none: the hint under the sort
   const a = await visit(t, { width: 1440, height: 900 }, seed, '');
   const link = a.locator('#alts .a-sort .hint a'); // 1440px (the remembered open column): the sort is in the alternatives column
   await link.waitFor({ timeout: 30000 });
-  assert.equal(await link.getAttribute('href'), '#friends', 'A: the friends tool');
+  assert.equal(await link.getAttribute('href'), '#friends', 'the friends tool');
   assert.equal(await link.textContent(), 'ב״חברים״');
-  const classic = await visitIn(browser, t, 'desktop', seed, '', 'light', false, false, { design: 'classic' });
-  const old = classic.locator('#showby .hint a');
-  await old.waitFor({ timeout: 30000 });
-  assert.equal(await old.getAttribute('href'), '#prefs');
-  assert.equal(await old.textContent(), 'בשלב 3');
 });
 
 // ---- Q7: "what's new", once, for someone who knew the old design ----
 for (const size of ['phone', 'desktop'])
-  test(`${size}: a visitor who finished the classic tour gets the three-stop "what's new" once, not the old intro`, async (t) => {
+  test(`${size}: a visitor who finished the old tour gets the three-stop "what's new" once, not the old intro`, async (t) => {
     const page = await visit(t, size, { ...DONE, 'afeka-sched-v1-tour': 'intro,plans' }, '', true);
     await popover(page).waitFor({ timeout: 30000 });
     assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_NEW_A.length}`);
@@ -736,12 +739,6 @@ test('the improve mode is not held by the pass: its terms, then its own loader, 
   assert.equal(await page.evaluate(async () => (await import('./ui-common.js')).passOpen()), false, 'the pass is build mode only');
 });
 
-test('classic writes no first-run mark at all', async (t) => {
-  const page = await visitIn(browser, t, 'phone', null, '', 'light', false, false, { design: 'classic' });
-  await page.locator('#me .gate').waitFor({ state: 'visible' });
-  assert.equal(await markOf(page), null);
-});
-
 // ---------- the card (phase 3, Task B) ----------
 // a student part-way through the pass: the terms accepted, a record on file (year 2, or the given year), the mark at `step`
 const mid = (step, year = 2) => ({
@@ -840,7 +837,7 @@ test('the card is a card: the board, the strip and the dock are not drawn behind
 });
 
 for (const size of ['phone', { width: 1920, height: 400 }])
-  test(`${size.width ?? 'phone'}: a card taller than the window keeps its foot (the step's button, "חזרה", the legal line) at the window's bottom, and every control can be reached`, async (t) => {
+  test(`${size.width ?? 'phone'}: a card taller than the window ends with its foot in the page's flow (nothing drawn over the content), and every control can be reached`, async (t) => {
     const page = await visit(t, size, mid(3));
     await page.locator('.a-fr-foot').waitFor({ state: 'visible' });
     await page.evaluate(() => {
@@ -851,25 +848,28 @@ for (const size of ['phone', { width: 1920, height: 400 }])
     });
     const at = () =>
       page.evaluate(() => {
-        const f = document.querySelector('.a-fr-foot').getBoundingClientRect();
-        return { bottom: f.bottom, top: f.top, height: innerHeight };
+        const f = document.querySelector('.a-fr-foot');
+        const r = f.getBoundingClientRect();
+        return { pos: getComputedStyle(f).position, bottom: r.bottom, top: r.top, height: innerHeight };
       });
     const top = await at();
-    assert.ok(Math.abs(top.bottom - top.height) <= 1.5, `at the top of a tall card the foot is at the window's bottom (${top.bottom} of ${top.height})`);
+    assert.equal(top.pos, 'static', 'the foot is not sticky');
+    assert.ok(top.top > top.height, `at the top of a tall card the foot is below the window (${top.top} of ${top.height})`);
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     const end = await at();
-    assert.ok(end.bottom <= end.height + 1.5, 'at the very end the foot is still inside the window');
+    assert.ok(end.bottom <= end.height + 1.5, 'at the very end the foot is inside the window');
     const reach = await page.evaluate(() => {
       const c = document.getElementById('lastCtl').getBoundingClientRect(), f = document.querySelector('.a-fr-foot').getBoundingClientRect();
       return { ctlBottom: c.bottom, footTop: f.top };
     });
-    assert.ok(reach.ctlBottom <= reach.footTop + 1, `the last control (${reach.ctlBottom}) is not under the foot (${reach.footTop})`);
+    assert.ok(reach.ctlBottom <= reach.footTop + 1, `the last control (${reach.ctlBottom}) comes before the foot (${reach.footTop})`);
+    await page.evaluate(() => scrollTo(0, 0));
     await page.evaluate(() => document.getElementById('lastCtl').focus());
     const focused = await page.evaluate(() => {
-      const c = document.getElementById('lastCtl').getBoundingClientRect(), f = document.querySelector('.a-fr-foot').getBoundingClientRect();
-      return c.bottom <= f.top + 1;
+      const c = document.getElementById('lastCtl').getBoundingClientRect();
+      return c.top >= 0 && c.bottom <= innerHeight;
     });
-    assert.equal(focused, true, 'a focused control scrolls into view above the foot');
+    assert.equal(focused, true, 'a focused control scrolls into view');
   });
 
 test('a new terms version in the middle of the pass shows the terms first, and the step reached is kept for after them', async (t) => {
@@ -1232,6 +1232,55 @@ const pick = async (page, k) => {
 };
 const planned = async (page) => Number(/\d+/.exec(await page.locator('.a-fr-sub').textContent())[0]);
 
+test('step 3 says the list is the program\'s required courses and that others are added in the build', async (t) => {
+  for (const [year, lead] of [
+    [2, 'אלה קורסי החובה של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.'],
+    [3, 'אלה קורסי החובה וההתמחות של התוכנית שבחרתם לשנה הזאת, וקורסים שנשארו משנים קודמות.']
+  ]) {
+    // a record with year 1 passed (STUDENT), so year 2 and 3 both have courses to suggest
+    const page = await visit(t, 'desktop', mid(3, year));
+    await page.locator('.a-fr-card[data-step="courses"] .a-crs').first().waitFor({ timeout: 30000 });
+    assert.deepEqual(await page.locator('.a-fr-card .a-fr-line').allTextContents(), [
+      lead,
+      'קורסים אחרים מוסיפים אחר כך, בבניית המערכת, בכלי ״קורסים״.',
+      'חובה: בכל מערכת. אולי: רק אם משתלב טוב. לא: לא בתכנון.'
+    ], `year ${year}: the list and where to add other courses`);
+  }
+});
+
+test('step 3: current and unpassed earlier required courses default to חובה, with the earlier course first', async (t) => {
+  const data = JSON.parse(await readFile(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
+  const { classify } = await import('../../web/rules.js');
+  const seed = mid(3, 2);
+  const record = JSON.parse(seed['afeka-sched-v1']);
+  const earlier = data.lists.find((l) => l.name === "קורסי חובה שנה א'").courses
+    .find((id) => record.passed.includes(id) && data.courses[id].offered && !data.courses[id].prereqs.length);
+  assert.ok(earlier, 'an available year-1 required course is removed explicitly from passed');
+  record.passed = record.passed.filter((id) => id !== earlier);
+  const statuses = classify(data, record).statuses;
+  const current = data.lists.find((l) => l.name === "קורסי חובה שנה ב'").courses
+    .find((id) => ['available', 'conditional'].includes(statuses[id]?.status));
+  assert.ok(current, 'a year-2 required candidate');
+  seed['afeka-sched-v1'] = JSON.stringify(record);
+  const page = await visit(t, 'desktop', seed);
+  await page.locator('.a-fr-card[data-step="courses"] .a-crs').first().waitFor({ timeout: 30000 });
+  assert.equal(await idOf(page.locator('#firstRun .a-crs').first()), earlier);
+  for (const id of [earlier, current])
+    assert.equal(await page.locator(`#firstRun [data-k="fr-mode-${id}-must"]`).isChecked(), true, id);
+  assert.deepEqual((await rec(page)).choices, {}, 'defaults are not explicit choices');
+});
+
+test('step 3 with no suggested courses shows the empty hint without the lead or legend', async (t) => {
+  const page = await visit(t, 'desktop', {
+    ...mid(3),
+    'afeka-sched-v1': JSON.stringify({ ...STUDENT, passed: await courseIds() })
+  });
+  await page.locator('.a-fr-card[data-step="courses"]').waitFor({ timeout: 30000 });
+  assert.equal(await page.locator('.a-fr-card .a-fr-line').count(), 0);
+  assert.equal(await page.locator('.a-fr-card .a-crs').count(), 0);
+  assert.equal(await page.locator('.a-fr-card').getByText('אין קורסים להצעה. אפשר להוסיף קורסים אחר כך, בכלי ״קורסים״.', { exact: true }).isVisible(), true);
+});
+
 test('step 3: the rows are the site\'s suggestion, each its name, credits and the three-way choice; "המשך" without a touch stores nothing', async (t) => {
   const page = await atStep(t, 'courses');
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'אילו קורסים בסמסטר?');
@@ -1257,9 +1306,10 @@ test('step 3: a choice is the record at once, a course set to "לא" keeps its r
   const n = await rows.count(),
     id = await idOf(rows.first()),
     before = await planned(page);
-  await pick(page, `fr-mode-${id}-must`);
-  assert.equal((await rec(page)).choices[id], 'must');
-  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), `fr-mode-${id}-must`, 'focus stays');
+  // Task A step 5: required rows start at "חובה", so "אולי" makes an actual choice and redraw.
+  await pick(page, `fr-mode-${id}-optional`);
+  assert.equal((await rec(page)).choices[id], 'optional');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), `fr-mode-${id}-optional`, 'focus stays');
   assert.equal(await inCard(page), true);
   await pick(page, `fr-mode-${id}-no`);
   assert.equal((await rec(page)).choices[id], 'no');
@@ -1280,9 +1330,10 @@ test('step 3: a row\'s "עוד" names its course for a screen reader, stays open
   assert.equal(await one.evaluate((d) => d.open), true);
   const other = page.locator('#firstRun .a-crs').last();
   const id = await idOf(other);
-  await pick(page, `fr-mode-${id}-must`);
+  // Task A step 5: required rows start at "חובה"; changing to "אולי" exercises the redraw.
+  await pick(page, `fr-mode-${id}-optional`);
   assert.equal(await page.locator('#firstRun .a-crs details[open]').count(), 1, 'still open after the redraw');
-  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), `fr-mode-${id}-must`, 'and the focus is where the student was');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), `fr-mode-${id}-optional`, 'and the focus is where the student was');
   assert.ok((await one.innerText()).length > (await sum.innerText()).length, 'the extras are inside it');
 });
 
@@ -1292,28 +1343,27 @@ test('step 3: an "עוד" opened in the same task as a choice stays open: the re
     const rows = document.querySelectorAll('#firstRun .a-crs');
     const id = rows[rows.length - 1].querySelector('input').dataset.id;
     document.querySelector('#firstRun .a-crs details > summary').click();
-    document.querySelector(`#firstRun [data-k="fr-mode-${id}-must"]`).click(); // the same task: the toggle event of the click above is still queued
+    // Task A step 5: required rows start at "חובה"; "אולי" triggers the redraw while toggle is still queued.
+    document.querySelector(`#firstRun [data-k="fr-mode-${id}-optional"]`).click();
     const now = document.querySelectorAll('#firstRun .a-crs details[open]').length;
     await new Promise((res) => setTimeout(res, 100));
     return { id, now, later: document.querySelectorAll('#firstRun .a-crs details[open]').length };
   });
-  assert.equal((await rec(page)).choices[r.id], 'must', 'the choice redrew the card');
+  assert.equal((await rec(page)).choices[r.id], 'optional', 'the choice redrew the card');
   assert.equal(r.now, 1, 'open right after the redraw');
   assert.equal(r.later, 1, 'and still open once the queued event has run');
 });
 
-test('1920: step 3 gives every name one line, the three-way choice one width, the foot stays in the window, and nothing scrolls sideways', async (t) => {
+test('1920: step 3 gives every name one line, the three-way choice one width, and nothing scrolls sideways', async (t) => {
   const page = await atStep(t, 'courses', { size: WIDE });
   const m = await page.evaluate(() => {
     const widths = [...document.querySelectorAll('#firstRun .a-crs .seg')].map((e) => Math.round(e.getBoundingClientRect().width));
     const tall = [...document.querySelectorAll('#firstRun .a-crs-name')].filter((e) => e.getBoundingClientRect().height > 30).length;
-    const foot = document.querySelector('.a-fr-foot').getBoundingClientRect();
-    return { widths: [...new Set(widths)], tall, footBottom: Math.round(foot.bottom), h: innerHeight, sw: document.documentElement.scrollWidth <= innerWidth };
+    return { widths: [...new Set(widths)], tall, sw: document.documentElement.scrollWidth <= innerWidth };
   });
   assert.equal(m.widths.length, 1, `one width (${m.widths})`);
   assert.ok(m.widths[0] >= 180 && m.widths[0] <= 220, `about 200px (${m.widths[0]})`);
   assert.equal(m.tall, 0, 'no name wraps');
-  assert.ok(m.footBottom <= m.h + 1, `the foot is in the window (${m.footBottom} of ${m.h})`);
   assert.equal(m.sw, true);
 });
 
@@ -1377,19 +1427,15 @@ test('step 4 at 375: the card has no sideways scroll and every control is 44px',
   assert.equal(m.small, 0);
 });
 
-test('step 5: add a friend by a link or the editor, "הקישור שלי" is under "עוד", there is no "אין לי חברים", and the button builds the schedule', async (t) => {
+test('step 5: add a friend by a link or the editor, no "הקישור שלי" before a schedule exists, no "אין לי חברים", and the button builds the schedule', async (t) => {
   const link = await makeLink(t, 'friend');
   const page = await atStep(t, 'friends');
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'רוצה ללמוד עם חברים?');
   assert.equal((await page.locator('[data-k="frNext"]').textContent()).trim(), 'לבנות מערכת');
   assert.doesNotMatch(await page.locator('.a-fr-card').innerText(), /אין לי חברים/);
-  assert.equal(await page.locator('.a-fr-card details').evaluate((d) => d.open), false);
-  assert.ok(!(await page.locator('.a-fr-card').getByText('העתק את הקישור שלי').isVisible()), 'my link is folded');
-  await page.locator('.a-fr-card details > summary').click();
-  await page.locator('.a-fr-card').getByText('העתק את הקישור שלי').waitFor({ state: 'visible' });
-  await page.locator('[data-k="frMyName"]').fill('דנה');
-  await page.locator('[data-k="frMyName"]').blur();
-  assert.equal((await rec(page)).name, 'דנה');
+  assert.equal(await page.locator('.a-fr-card details').count(), 0, 'nothing folded: my link waits for a schedule');
+  assert.doesNotMatch(await page.locator('.a-fr-card').innerText(), /הקישור שלי/);
+  assert.equal(await page.locator('[data-k="frCopyMine"], [data-k="frShareOut"], [data-k="frMyName"]').count(), 0);
   // not a link: said in the card, nothing added
   await page.locator('#frFriendUrl').fill('abc');
   await page.locator('#frFriendUrl').press('Enter');
@@ -1411,13 +1457,18 @@ test('step 5: add a friend by a link or the editor, "הקישור שלי" is und
   await page.locator('.a-fr-friend [data-act="removeFriend"]').click();
   assert.equal(await page.locator('.a-fr-friend').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'frFriendsH', 'focus goes to the friends\' heading');
+  await page.locator('[data-k="frNext"]').click();
+  await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
+  await page.evaluate(() => (location.hash = '#friends'));
+  await page.locator('#friends').waitFor({ state: 'visible' });
+  await page.locator('#friends').getByText('הקישור שלי', { exact: true }).waitFor({ state: 'attached' });
 });
 
-test('a friend\'s link on a first visit waits in step 5 as "<name> שיתף/ה מערכת · הוספה", survives a reload, and "הוספה" adds the friend', async (t) => {
+test('a friend\'s link on a first visit waits in step 5 as "המערכת של <name> · הוספה", survives a reload, and "הוספה" adds the friend', async (t) => {
   const hash = await makeLink(t, 'friend');
   const page = await atStep(t, 'friends', { size: 'phone', hash });
   const landing = page.locator('.a-fr-landing');
-  assert.match(await landing.innerText(), /נועה שיתף\/ה מערכת/);
+  assert.match(await landing.innerText(), /המערכת של נועה/);
   assert.equal((await landing.getByRole('button').textContent()).trim(), 'הוספה');
   assert.notEqual(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-firstrun-friend')), null, 'kept with the mark');
   await page.reload();
@@ -1463,13 +1514,15 @@ test('step 3 follows what step 2 passed: the later courses are suggested once th
   const page = await atStep(t, 'passed', { year: 2 });
   await page.locator('[data-k="frNext"]').click();
   await page.locator('.a-fr-card[data-step="courses"]').waitFor();
-  const without = await page.locator('#firstRun .a-crs').count();
+  // Task A step 5: earlier required rows also appear now; check the newly unlocked course instead of total rows.
+  assert.equal(await page.locator('#firstRun [data-k="fr-mode-30127-must"]').count(), 0, 'strength of materials still needs earlier courses');
   await page.locator('[data-k="frBack"]').click();
   await page.locator('[data-k="frPassAll"]').click();
   await page.locator('[data-k="frNext"]').click();
   await page.locator('.a-fr-card[data-step="courses"]').waitFor();
   const all = await page.locator('#firstRun .a-crs').count();
-  assert.ok(all >= 5 && all > without, `rows after ticking the earlier years (${all}) against none ticked (${without})`);
+  assert.ok(all >= 5, `the later courses are suggested (${all} rows)`);
+  assert.equal(await page.locator('#firstRun [data-k="fr-mode-30127-must"]').isChecked(), true, 'passing the earlier courses unlocks strength of materials with the required default');
 });
 
 test('step 4: a busy time added in the card keeps the focus in the card, and removing it lands on the add button', async (t) => {
@@ -1492,8 +1545,25 @@ test('a kept friend link is read back only as readHash would accept it, and is d
   assert.equal(await bad.evaluate((k) => localStorage.getItem(k), KEPT), null, 'and it is dropped');
   const good = await visit(t, 'phone', { ...mid(5, 1), [KEPT]: link(2027) });
   await good.locator('.a-fr-landing').waitFor({ timeout: 30000 });
-  assert.match(await good.locator('.a-fr-landing').innerText(), /רוני שיתף\/ה מערכת/);
+  assert.match(await good.locator('.a-fr-landing').innerText(), /המערכת של רוני/);
   const done = await visit(t, 'phone', { ...DONE, [KEPT]: link(2027) });
   await done.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   assert.equal(await done.evaluate((k) => localStorage.getItem(k), KEPT), null, 'no link is kept after the pass');
 });
+
+for (const size of ['phone', 'desktop'])
+  test(`${size}: no panel tour fires during any step of #firstRun even with intro/plans/shell seen`, async (t) => {
+    const page = await visit(t, size, { 'afeka-sched-v1-tour': 'intro,plans,shell' }, '', true);
+    await page.locator('#firstRun .gate').waitFor({ state: 'visible', timeout: 30000 });
+    await page.waitForTimeout(400);
+    assert.equal(await popover(page).count(), 0, 'step 1: no tour during #firstRun');
+    await passFirstRun(page, { stopAfterStart: true });
+    for (let step = 2; step <= 6; step++) {
+      await page.waitForFunction(() => document.getElementById('firstRun').hidden || document.querySelector('[data-k="frNext"]'), null, { timeout: 30000 });
+      if (await page.locator('#firstRun').isHidden()) break;
+      await page.waitForTimeout(250);
+      assert.equal(await popover(page).count(), 0, `step ${step}: no tour during #firstRun`);
+      await page.locator('[data-k="frNext"]').click();
+    }
+    await page.locator('#firstRun').waitFor({ state: 'hidden', timeout: 30000 });
+  });

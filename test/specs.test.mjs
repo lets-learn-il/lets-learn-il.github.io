@@ -187,7 +187,7 @@ test('progressHtml: the remaining specialization credits when areas are chosen, 
   );
 });
 
-test('yearCourses / candidateMode: from year 3 the chosen areas courses are optional candidates, earlier years and other areas are not', () => {
+test('yearCourses / candidateMode: required years are must, chosen areas and projects stay optional', () => {
   const d = mk({ lists: [...mk().lists, L(9, "קורסי חובה שנה ב'", ['z'])] });
   const setup = (year, specs, choices = {}) => {
     app.data = d;
@@ -196,16 +196,18 @@ test('yearCourses / candidateMode: from year 3 the chosen areas courses are opti
   };
   setup(3, ['a', 'b']);
   assert.deepEqual(sorted(yearCourses()), sorted(['y', 'am1', 'am2', 'ae1', 'shared', 'bm', 'be1']));
-  for (const id of ['y', 'am1', 'ae1', 'shared', 'be1', 'bm']) assert.equal(candidateMode(id), 'optional', id);
-  for (const id of ['vm', 've', 'vx', 'z']) assert.equal(candidateMode(id), 'no', id);
+  // Required courses of this and earlier years now default to must; specialization lists stay optional.
+  for (const id of ['y', 'z']) assert.equal(candidateMode(id), 'must', id);
+  for (const id of ['am1', 'ae1', 'shared', 'be1', 'bm']) assert.equal(candidateMode(id), 'optional', id);
+  for (const id of ['vm', 've', 'vx']) assert.equal(candidateMode(id), 'no', id);
   setup(4, ['vehicle']);
   for (const id of ['vm', 'vx', 've']) assert.equal(candidateMode(id), 'optional', id);
   assert.equal(candidateMode('am1'), 'no');
   setup(3, []);
   assert.equal(candidateMode('am1'), 'no', 'no area chosen: nothing extra');
-  d.lists.push(L(10, 'פרויקט גמר', ['z']));
+  d.lists.push(L(10, 'פרויקט גמר', ['am1']));
   setup(3, []);
-  assert.equal(candidateMode('z'), 'optional', 'the final project list joins from year 3 (bot report 1.2)');
+  assert.equal(candidateMode('am1'), 'optional', 'the final project list joins from year 3 (bot report 1.2)');
   setup(2, ['a', 'b']);
   assert.deepEqual(yearCourses(), ['z']);
   d.lists.pop();

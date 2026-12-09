@@ -7,17 +7,6 @@ export const DISCLAIMER = 'אינו הרשמה ואינו המלצה. לפני �
 export const SPLIT_WARNING =
   'הפרדה בין הרצאה לתרגול עלולה ליצור פער בין החומר שנלמד בהרצאה לחומר שבתרגול, כי הקצב שלהם מתואם. הפרדה כזו מותרת רק באישור ההכוון האקדמי.';
 export const SPLIT_TAG = 'מופרד · דורש אישור ההכוון'; // beside each split course in the registration list
-// What a screen is called inside a sentence. Classic numbers its steps; design A names the tool (and the board). One place knows both, so a sentence
-// like "פרטים ב…" is written once. `A` defaults to the page's design; the tests pass it.
-const TOOL_NAME = {
-  me: ['שלב 1', '״המצב שלי״'],
-  courses: ['שלב 2', '״קורסים״'],
-  wishes: ['שלב 3', '״מה חשוב לי״'],
-  friends: ['שלב 3', '״חברים״'],
-  plan: ['שלב 4', 'לוח'],
-  out: ['שלב 4', '״להוציא״']
-};
-export const toolName = (key, A = globalThis.document?.documentElement?.dataset?.design === 'a') => TOOL_NAME[key][A ? 1 : 0];
 export const RULES_UNAPPROVED = 'הכללים לא אושרו על ידי המחלקה.';
 export const conflictLine = (t) => `יש סתירה בין המקורות הרשמיים לגבי ${t}.`;
 // The yedion's login page (it opens in a new tab: the site cannot fetch the student's file itself, the yedion's sign-in is its own).
@@ -48,6 +37,13 @@ export const esc = (s) =>
 export function helpHtml(id, topic, text, open = false) {
   return `<button type="button" class="a-help" data-act="help" data-k="help-${esc(id)}" aria-expanded="${open}"
     aria-controls="${esc(id)}" aria-label="הסבר: ${esc(topic)}"><span aria-hidden="true">ⓘ</span></button><p class="hint a-help-text" id="${esc(id)}"${open ? '' : ' hidden'}>${esc(text)}</p>`;
+}
+// Panel tour button: part is a TOUR_PANEL_* key and label is the panel's Hebrew name (both plain text, escaped).
+export function panelTourBtn(part, label) {
+  return (
+    `<button type="button" class="btn ghost a-tour-btn" data-act="panelTour" ` +
+    `data-tour="${esc(part)}" data-k="tour-${esc(part)}" aria-label="סיור: ${esc(label)}">סיור</button>`
+  );
 }
 // Native row disclosure: name/id/key are text; body is trusted renderer markup.
 export function courseMoreHtml(id, name, key, body, open = false) {
@@ -91,7 +87,7 @@ export function outsideHoursText(hours) {
 // Design A's form: the hours alone (a link "להפוך לחובה" follows the sentence).
 export function outsideHoursShort(hours) {
   if (hours < 3) return '';
-  return hours >= 10 ? '10 שעות או יותר מחוץ לשעות שביקשת.' : `כ-${Math.round(hours)} שעות מחוץ לשעות שביקשת.`;
+  return hours >= 10 ? '10 שעות או יותר מחוץ לשעות שביקשתם.' : `כ-${Math.round(hours)} שעות מחוץ לשעות שביקשתם.`;
 }
 // A reason that ends in the regulation behind it, "…(קורס מקביל, תקנון 6.2.3)": the reason and, apart, its citation ("למה?" opens it). Only a trailing
 // parenthetical that names a regulation is split; any other text is the reason as it was. Render-time only: the statuses keep their strings.
@@ -112,7 +108,7 @@ export const heb = (t) =>
     .replace(/(?<=[א-ת])'/g, '׳')
     .replace(/(?<=[א-ת])"(?=[א-ת])/g, '״');
 // Sharing my link: the message before it, and the WhatsApp fallback where the native share sheet is missing (desktop).
-export const shareText = (name) => `${name || 'חבר'} שיתף/ה איתך מערכת שעות:`;
+export const shareText = (name) => `המערכת של ${name || 'חבר'}:`;
 export const waUrl = (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
 // What one alternative changes against another (the best one), as short raw phrases (escaped where rendered).
 // a / b: { courses, unlocks, freeDays, gapH, withFriends: [{ name, n }] } — a result plus its summary() (ui-grid.js).
@@ -388,7 +384,7 @@ export function groupFresh(g, fileFetchedAt, now = new Date()) {
 export const sharedFreshAt = (parts) => (parts.length && parts.every((p) => p.minute !== null && p.minute === parts[0].minute) ? parts[0].at : '');
 
 // The warning before my registration turn: my turn has opened, but the data was fetched before it did (seats may have gone since).
-export const TURN_WARNING = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלך. ייתכנו שינויים במקומות הפנויים.';
+export const TURN_WARNING = 'שימו לב: הנתונים נמשכו לפני פתיחת התור שלכם. ייתכנו שינויים במקומות הפנויים.';
 export function turnWarning(turns, turnId, fetchedAt, now = new Date()) {
   const opens = instant(turns?.find((t) => t.id === turnId)?.opensAt),
     fetched = instant(fetchedAt);
@@ -408,6 +404,7 @@ export const approvedText = (day) => `אושר על ידי המחלקה, ${day.s
 // The address goes through encodeURIComponent (so "?", "&", "," and "#" in it cannot add a header or a recipient), keeping only "@".
 // Each field is clipped to 40 characters: a Hebrew letter is 6 characters once encoded, and mail apps drop links over ~2000.
 export const PAGE_NAME = {
+  learn: 'למידה',
   me: 'המצב שלי',
   courses: 'קורסים',
   prefs: 'מה חשוב לי',

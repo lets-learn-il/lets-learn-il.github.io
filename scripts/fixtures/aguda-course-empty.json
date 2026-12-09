@@ -1,0 +1,17 @@
+{
+  "isValid": true,
+  "tests": [],
+  "qw": {
+    "query_vars": {
+      "posts_per_page": -1,
+      "nopaging": true,
+      "paged": 0,
+      "no_found_rows": false,
+      "post_type": "test"
+    },
+    "posts": [],
+    "post_count": 0,
+    "found_posts": 0,
+    "max_num_pages": 0
+  }
+}

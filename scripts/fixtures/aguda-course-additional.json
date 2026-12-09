@@ -1,0 +1,82 @@
+{
+  "isValid": true,
+  "tests": [
+    {
+      "c_id": "10016",
+      "year": "2026",
+      "semester": "1",
+      "moed": "1"
+    },
+    {
+      "c_id": "10016",
+      "year": "2024",
+      "semester": "1",
+      "moed": "2"
+    },
+    {
+      "c_id": "10016",
+      "year": "2024",
+      "semester": "1",
+      "moed": "1"
+    },
+    {
+      "c_id": "10016",
+      "year": "2025",
+      "semester": "1",
+      "moed": "2"
+    },
+    {
+      "c_id": "10016",
+      "year": "2024",
+      "semester": "2",
+      "moed": "2"
+    },
+    {
+      "c_id": "10016",
+      "year": "2025",
+      "semester": "1",
+      "moed": "1"
+    },
+    {
+      "c_id": "10016",
+      "year": "2024",
+      "semester": "2",
+      "moed": "1"
+    }
+  ],
+  "qw": {
+    "query_vars": {
+      "posts_per_page": -1,
+      "nopaging": true,
+      "paged": 0,
+      "no_found_rows": false,
+      "post_type": "test"
+    },
+    "posts": [
+      {
+        "ID": 29856
+      },
+      {
+        "ID": 28426
+      },
+      {
+        "ID": 28424
+      },
+      {
+        "ID": 28432
+      },
+      {
+        "ID": 28428
+      },
+      {
+        "ID": 28434
+      },
+      {
+        "ID": 28417
+      }
+    ],
+    "post_count": 7,
+    "found_posts": 7,
+    "max_num_pages": 0
+  }
+}

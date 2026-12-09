@@ -46,6 +46,9 @@ const fake = (id) =>
       return fake(sel.startsWith('#') ? sel.slice(1) : sel);
     },
     querySelectorAll: () => [],
+    get parentElement() {
+      return fake(`${id}^`);
+    },
     addEventListener() {},
     removeEventListener() {},
     setAttribute() {},
@@ -109,7 +112,7 @@ const { ui, current, gated, TERMS_VERSION, termsOk, acceptTerms } = await import
 ls['afeka-sched-v1-terms'] = TERMS_VERSION; // the terms were accepted: the renders below get the track question and the pages
 const { renderTop, renderBanner, renderView, showAlt } = await import('../web/ui-view.js');
 const { renderMe, identityPick } = await import('../web/ui-me.js');
-const { renderSide, coursesSummary } = await import('../web/ui-side.js');
+const { renderSide } = await import('../web/ui-side.js');
 const { renderDrawer, renderPrefs, registrationText } = await import('../web/ui-drawer.js');
 const { openPop, groupIndex, resCourses } = await import('../web/ui-grid.js');
 const { openFriendEditor } = await import('../web/ui-friend-editor.js');
@@ -201,14 +204,6 @@ run('prefs-page', () => {
 run('drawer-reg', () => {
   ui.panel = 'reg';
   renderDrawer();
-});
-run('courses-top', () => {
-  // the friend takes the shown plan's groups, so a friend line (with the hostile name) is written
-  const res = current(),
-    saved = app.state.friends[0].groups;
-  app.state.friends[0].groups = [...(res.a?.groups ?? res.groups ?? [])].slice(0, 3);
-  writes.push({ scope: 'courses-top', id: 'coursesTop', html: coursesSummary(current()) });
-  app.state.friends[0].groups = saved;
 });
 run('pop', () => {
   const res = current();
@@ -328,7 +323,6 @@ test('every renderer got the payload and wrote it escaped (no element or on* att
     'side',
     'prefs-page',
     'drawer-reg',
-    'courses-top',
     'pop',
     'map',
     'map-mini',
@@ -376,7 +370,8 @@ test('an unverified program, and stale data, say so on the board and not only in
   run('top-unverified', () => {
     renderTop();
   });
-  assert.ok(!writes.filter((w) => w.scope === 'top-unverified' && w.id === 'meta').at(-1).html.includes('warn-text'));
+  // the strip says only that the data is old: the unverified line is on the board
+  assert.ok(!writes.filter((w) => w.scope === 'top-unverified' && w.id === 'aStale').at(-1).html.includes('לא נבדקו'));
   delete app.data.verified;
   assert.ok(!boardNote('note-verified').includes('לא נבדקו מול'));
   app.status = { checkedAt: new Date(Date.now() - 5 * 864e5).toISOString(), ok: true };
@@ -385,11 +380,18 @@ test('an unverified program, and stale data, say so on the board and not only in
 });
 
 test('the board says when no department approved the rules, and says nothing once one did', () => {
+  // in the board's "פרטים", with the other lines that qualify the plan
+  const pills = (scope) => {
+    run(scope, () => {
+      renderView();
+    });
+    return writes.filter((w) => w.scope === scope && w.id === 'pills').at(-1)?.html ?? '';
+  };
   const was = app.settings;
   app.settings = { ...was, programs: {} };
-  assert.ok(boardNote('note-unapproved').includes('הכללים לא אושרו על ידי המחלקה. בדקו מול היועץ לפני ההרשמה.'));
+  assert.ok(pills('pills-unapproved').includes('הכללים לא אושרו על ידי המחלקה. בדקו מול היועץ לפני ההרשמה.'));
   app.settings = { ...was, programs: { [app.data.program]: { approved: { [app.data.startYear]: '2026-10-05' } } } };
-  assert.ok(!boardNote('note-approved').includes('לא אושרו על ידי המחלקה'));
+  assert.ok(!pills('pills-approved').includes('לא אושרו על ידי המחלקה'));
   app.settings = was;
 });
 
@@ -475,7 +477,7 @@ test('a passed course has "נכשלתי בעבר": ticking counts one failure, u
   CHG.failedBefore({ checked: true, dataset: { id } });
   assert.equal(app.state.failed[id], 1);
   c = card('fb-on');
-  assert.ok(box(c).hasAttribute('checked') && c.querySelectorAll('legend').at(-1).text === 'כמה פעמים?', 'ticked, titled count row');
+  assert.ok(box(c).hasAttribute('checked') && c.querySelectorAll('legend').some((l) => l.text === 'כמה פעמים?'), 'ticked, titled count row'); // in the card's fold, before the status row
   CHG.failedBefore({ checked: false, dataset: { id } });
   assert.ok(!(id in app.state.failed));
   setStatus(app.state, id, 'failed');
@@ -499,8 +501,8 @@ test('a friend name in the summary pills is escaped once, not twice (U1)', () =>
     .map((w) => w.html)
     .join('');
   assert.ok(
-    pills.includes('class="pill friend"'),
-    'no friend pill: the plan shares no course with the friend (coverage hole)'
+    /(קורס אחד|קורסים) עם [^<]*&lt;xss-t/.test(pills),
+    'no friend fact: the plan shares no course with the friend (coverage hole)'
   );
   assert.ok(!/&amp;(lt|gt|quot|#39|amp);/.test(pills), 'double-escaped entity in the pills');
 });
@@ -544,7 +546,8 @@ test('the status page has the degree checklist, one row per requirement', () => 
 
 test('the English score field takes Amirnet or the psychometric English section (one 50-150 scale)', () => {
   const me = writes.filter((w) => w.scope === 'me').map((w) => w.html).join('');
-  assert.match(me, /ציון אנגלית \(אמירנט או פרק האנגלית בפסיכומטרי\) <input[^>]*data-chg="amirnet"/);
+  assert.match(me, /<label for="amirnetIn">ציון אנגלית<\/label><span class="eng-in"><input id="amirnetIn"[^>]*data-chg="amirnet"/);
+  assert.match(me, /<span class="hint" id="amirnetHint">אמירנט או פסיכומטרי, /);
 });
 
 test('the preferences page offers a campus-day cap', () => {
@@ -627,7 +630,7 @@ test('the plans step offers show-by with the four criteria', () => {
   assert.ok(html.includes('data-chg="sortBy"'));
 });
 
-test('show-by friends without an active friend points to step 3', () => {
+test('show-by friends without an active friend points to the friends page', () => {
   const { sortBy, friends } = app.state;
   const text = (s) =>
     writes
@@ -648,8 +651,8 @@ test('show-by friends without an active friend points to step 3', () => {
     renderView();
   });
   app.state.sortBy = sortBy;
-  assert.ok(text('view-nofriends').includes('אין עדיין חברים. אפשר להוסיף <a href="#prefs">בשלב 3</a>.'));
-  assert.ok(text('view-hidden').includes('החברים מוסתרים. אפשר להציג אותם <a href="#prefs">בשלב 3</a>.'));
+  assert.ok(text('view-nofriends').includes('אין עדיין חברים. אפשר להוסיף <a href="#friends">ב״חברים״</a>.'));
+  assert.ok(text('view-hidden').includes('החברים מוסתרים. אפשר להציג אותם <a href="#friends">ב״חברים״</a>.'));
   assert.ok(!text('view-hidden').includes('אין עדיין חברים'));
   assert.ok(!text('view-friends').includes('אין עדיין חברים') && !text('view-friends').includes('החברים מוסתרים'));
 });
@@ -704,7 +707,7 @@ test('the board says what a plan left out, its close exams and hours, and the ne
     'שתי בחינות באותו יום',
     '28.01.2027 בשעות 09:00 ו-13:00',
     'בחינות בימים צמודים',
-    'כ-5 שעות שבועיות מחוץ לשעות הרצויות',
+    'כ-5 שעות מחוץ לשעות שביקשתם.',
     'בחינות באותו יום',
     'אלה החלופות הטובות ביותר שנמצאו',
     'data-act="prefsUndo"',
@@ -713,7 +716,7 @@ test('the board says what a plan left out, its close exams and hours, and the ne
     assert.ok(html.includes(part), part);
 });
 
-test('step 2 says when the search found no plan, and links to step 4', () => {
+test('the courses page says when the search found no plan, and links to the board', () => {
   const last = ui.last,
     text = (s) =>
       writes
@@ -729,8 +732,8 @@ test('step 2 says when the search found no plan, and links to step 4', () => {
     renderSide(null);
   });
   ui.last = last;
-  assert.equal(text('side-noplan'), 'לא נמצאה מערכת. הפרטים <a href="#">בשלב 4</a>.');
-  assert.ok(text('side-partial').startsWith('החיפוש לא הספיק.'));
+  assert.ok(text('side-noplan').includes('<span class="hint">לא נמצאה מערכת. הפרטים <a href="#">בלוח</a>.</span>'));
+  assert.ok(text('side-partial').includes('<span class="hint">החיפוש לא הספיק.'));
   assert.ok(!text('side').includes('לא נמצאה מערכת'), 'a plan: the summary line');
 });
 
@@ -814,11 +817,11 @@ test('step 1 asks for the grade sheet before the course list', () => {
     'על מנת להתייחס לפטורים'
   ])
     assert.ok(entry.includes(s), s);
-  assert.ok(!entry.includes('data-chg="status"') && !entry.includes('statusDone'));
+  assert.ok(!entry.includes('data-chg="status"') && !entry.includes('id="meCourses"'));
   assert.equal(parse(entry).querySelectorAll('#gradeMsg').length, 1);
   assert.ok(!entry.includes('<xss-t>'));
   const regular = (html) =>
-    html.includes('statusDone') && html.includes('data-chg="status"') && !html.includes('manualEntry');
+    html.includes('id="meCourses"') && html.includes('data-chg="status"') && !html.includes('manualEntry');
   assert.ok(
     regular(
       me('entry-returning', () => {
@@ -858,21 +861,17 @@ test('the terms come before the first question', async () => {
   const programSet = app.state.programSet;
   fake('me').hidden = false;
   document.body.dataset.view = 'me';
-  const terms = (html) => {
-    const root = parse(html);
-    assert.ok(html.includes('לפני שמתחילים') && !html.includes('מה המסלול שלך?') && !html.includes('<xss-t>'));
-    for (const s of [
-      'זה כלי עזר לתכנון בלבד. הוא לא רושם אתכם לקורסים: ההרשמה נעשית רק באפקה-נט.',
-      'החלופות שהכלי מציג הן אפשרויות, לא המלצה.',
-      'לפני ההרשמה מומלץ להתייעץ עם יועץ לימודים, במיוחד בכל חריגה מהמערכת המומלצת של המחלקה.',
-      'קראתי והבנתי'
-    ])
-      assert.ok(html.includes(s), s);
-    assert.equal(root.querySelectorAll('input[type="checkbox"][data-chg="termsTick"]').length, 1);
-    assert.ok(root.querySelector('button[data-act="acceptTerms"]').hasAttribute('disabled'));
-    assert.equal(root.querySelector('button[data-act="acceptTerms"]').text.trim(), 'המשך');
-    assert.ok(root.querySelector('a[href="legal.html#terms"]') && root.querySelector('a[href="legal.html#scope"]'));
-  };
+  // the terms are on the first-run card (TERMS_BLOCK): step 1 waits behind it, empty, and asks nothing yet
+  const { TERMS_BLOCK } = await import('../web/ui-me.js');
+  for (const s of [
+    'זה כלי עזר לתכנון בלבד. הוא לא רושם אתכם לקורסים: ההרשמה נעשית רק באפקה-נט.',
+    'החלופות שהכלי מציג הן אפשרויות, לא המלצה.',
+    'לפני ההרשמה מומלץ להתייעץ עם יועץ לימודים, במיוחד בכל חריגה מהמערכת המומלצת של המחלקה.'
+  ])
+    assert.ok(TERMS_BLOCK.includes(s), s);
+  const legal = parse(TERMS_BLOCK);
+  assert.ok(legal.querySelector('a[href="legal.html#terms"]') && legal.querySelector('a[href="legal.html#scope"]'));
+  const terms = (html) => assert.equal(html, '');
   terms(
     me('terms-none', () => {
       delete ls['afeka-sched-v1-terms'];
@@ -939,18 +938,16 @@ test('"המשך" stores the acceptance and redraws', async () => {
   assert.equal(ls['afeka-sched-v1-terms'], TERMS_VERSION);
 });
 
-test('the disclaimer under the pills links to the counselling page, escaped; without a URL it is plain text', () => {
+test('the disclaimer in "פרטים" on the board links to the counselling page, escaped; without a URL it is plain text', () => {
+  // the line of "פרטים" that holds it
   const html = (url) => {
     app.settings = { ...app.settings, counselingUrl: url };
     const n = writes.length;
     run('view-disclaimer', () => {
       renderView();
     });
-    return writes
-      .slice(n)
-      .filter((w) => w.id === 'disclaimer')
-      .map((w) => w.html)
-      .join('');
+    const pills = writes.slice(n).filter((w) => w.id === 'pills').at(-1).html;
+    return parse(pills).querySelectorAll('.a-det-body > p').find((p) => p.text.startsWith('אינו הרשמה ואינו המלצה.'))?.innerHTML ?? '';
   };
   assert.ok(html('').startsWith('אינו הרשמה') && !html('').includes('<a'));
   const a = parse(html('https://x.test/y?a=1&b="><xss-t>')).querySelectorAll('a');
@@ -997,7 +994,7 @@ test('registration turns: the label is escaped in the picker; the banner shows o
   const saved = [app.status, ...['א', 'ב'].map((k) => app.sem[k]?.fetchedAt)];
   app.status = null;
   for (const k of ['א', 'ב']) if (app.sem[k]) app.sem[k].fetchedAt = '2019-12-31T00:00:00Z'; // the year view reads both files
-  assert.ok(banner('t1').includes('הנתונים נמשכו לפני פתיחת התור שלך'));
+  assert.ok(banner('t1').includes('הנתונים נמשכו לפני פתיחת התור שלכם'));
   assert.ok(!banner('gone').includes('פתיחת התור'), 'a turn that is no longer listed warns about nothing');
   assert.ok(!banner(undefined).includes('פתיחת התור'));
   app.status = {
@@ -1154,7 +1151,7 @@ test('blocked times reach the backups, in the registration panel and in the copi
   assert.ok(named(panel()).includes(target), 'back in the panel without the block');
 });
 
-test('progress rank: a split alternative gets no rank pill and does not shift the regular ones (ranked among themselves)', () => {
+test('progress rank: a split alternative gets no rank line and does not shift the regular ones (ranked among themselves)', () => {
   const real = ui.last.results,
     pill = (res, cur) => {
       ui.last = { ...ui.last, results: res };
@@ -1193,7 +1190,7 @@ test('progress rank: a split alternative gets no rank pill and does not shift th
   );
   assert.match(pill(list, 1), /מקום 2 מתוך 2 בהתקדמות/, 'ranked among the 2 regular plans only');
   const last = pill(list, 2);
-  assert.ok(!/בהתקדמות|מקדמת הכי/.test(last) && last.includes('class="pill'), 'the split alternative shows no rank');
+  assert.ok(!/בהתקדמות|מקדמת הכי/.test(last) && last.includes('class="a-facts"'), 'the split alternative shows no rank');
   ui.last = { ...ui.last, results: real };
   ui.cur = 0;
   renderView();
@@ -1230,17 +1227,6 @@ test('a stale summary state is cleared at the start of the next ACT.advisor, als
   ui.last = last;
   assert.equal(printed, n);
   assert.ok(fake('print').hidden === true && !cls.contains('print-summary'));
-});
-
-test('the footer links to the counselling page only when settings give one (escaped by the DOM, https-validated upstream)', () => {
-  const link = (url) => {
-    app.settings = { ...app.settings, counselingUrl: url };
-    renderTop();
-    return [fake('counsel').hidden, fake('counselLink').href];
-  };
-  assert.deepEqual(link(''), [true, fake('counselLink').href]);
-  assert.deepEqual(link('https://x.test/y'), [false, 'https://x.test/y']);
-  app.settings = { ...app.settings, counselingUrl: '' };
 });
 
 test('remote notice: above every step, a red alert without a close button, escaped; absent when empty', () => {
@@ -1346,7 +1332,7 @@ test('approved line on step 1: "אושר על ידי המחלקה" with the day,
   app.settings = keep;
 });
 
-test('report a mistake: a real mailto link in the footer and the popover, only when supportEmail is set; the href is escaped', () => {
+test('report a mistake: a real mailto link in ☰ "מידע" and the popover, only when supportEmail is set; the href is escaped', () => {
   const keep = app.settings,
     gid = gids[0],
     btn = {
@@ -1371,14 +1357,19 @@ test('report a mistake: a real mailto link in the footer and the popover, only w
       .map((w) => w.html)
       .join('');
   };
+  const info = () => {
+    const n = writes.length;
+    run('info-report', () => {
+      ui.panel = 'info';
+      renderDrawer();
+    });
+    return parse(writes.slice(n).map((w) => w.html).join('')).querySelectorAll('.info-links a').find((l) => l.text.includes('דיווח על טעות'));
+  };
   app.settings = { ...keep, supportEmail: '' };
-  renderTop();
-  assert.equal(fake('report').hidden, true);
+  assert.equal(info(), undefined);
   assert.ok(!pop().includes('mailto:'));
   app.settings = { ...keep, supportEmail: 'a"b@c.d?x=1&y=<2>' };
-  renderTop();
-  assert.equal(fake('report').hidden, false);
-  assert.ok(fake('reportLink').href.startsWith('mailto:'));
+  assert.ok(info()?.getAttribute('href').startsWith('mailto:a%22b@c.d%3F'), 'the info link, escaped');
   const html = pop(),
     a = parse(html).querySelector('a[href^="mailto:"]');
   assert.ok(a && a.text.includes('דיווח על טעות'), 'the popover link');

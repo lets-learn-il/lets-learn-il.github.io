@@ -64,8 +64,13 @@ export const ICON = {
   user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
   list:
     '<path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
   pencil: '<path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3Z"/>',
+  // Learn's toolbox (ui-learn-toolbox.js): the cost of moed B, past exams, exam reminders
+  scale: '<path d="M12 3v18"/><path d="M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0Z"/><path d="m19 7-3 7a3 3 0 0 0 6 0Z"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   map:
     '<path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0' +
     'l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/>',
@@ -279,6 +284,9 @@ const friendAvs = (fr) =>
           .map((f) => f.name)
           .join(', ')
       )}" aria-hidden="true">+${fr.length - 2}</span>`
+    : '') +
+  (fr.length
+    ? `<span class="fr fr-compact" title="${esc(fr.map((f) => f.name).join(', '))}" aria-hidden="true">+${fr.length}</span>`
     : '');
 
 // Plain-Hebrew progress pill: rank 1 = the alternative that moves furthest in the degree (ties share it).
@@ -290,11 +298,13 @@ function block({ cid, c, g }, m, from, cls, pinned, fr, sr = '', lane = null) {
   // a lesson at the same time as another (the edit page, design A): side by side in lanes, marked as a clash
   const at = lane ? `;--l:${lane.l};--n:${lane.n}` : '';
   const srs = (sr ? `<span class="sr">${sr}, </span>` : '') + (lane ? '<span class="sr">מתנגש עם שיעור אחר באותה שעה, </span>' : '');
-  return `<button type="button" class="blk ${cls}${pinned ? ' pinned' : ''}${d < 80 ? ' short' : ''}${lane ? ' clash' : ''}" data-act="block" data-gid="${esc(g.id)}" data-k="${esc(k)}"
+  const mods = `${pinned ? ' pinned' : ''}${d < 80 ? ' short' : ''}${fr.length ? ' has-fr' : ''}${lane ? ' clash' : ''}`;
+  return `<button type="button" class="blk ${cls}${mods}" data-act="block" data-gid="${esc(g.id)}" data-k="${esc(k)}"
     aria-haspopup="dialog" style="--s:${toMin(m.start) - from * 60};--d:${d}${at}">
-    <span class="sr">יום ${DAYS[m.day]}׳, </span>${srs}<span class="blk-name">${nameHtml(c.name)}</span>
+    <span class="sr">יום ${DAYS[m.day]}׳, </span>${srs}<span class="blk-name" title="${esc(heb(c.name))}">${nameHtml(c.name)}</span>
     <span class="blk-meta"><bdi dir="ltr">${esc(m.start)}<span class="blk-end">–${esc(m.end)}</span></bdi></span>
-    <span class="blk-room">${esc(typeLabel(g.type))}${m.room ? ` · ${esc(m.room)}` : ''}</span>
+    <span class="blk-room"><span class="blk-type">${esc(typeLabel(g.type))}</span>${m.room ? `<span class="blk-where"> · ${esc(m.room)}</span>` : ''}</span>
+    ${g.lecturer ? `<span class="blk-lect">${esc(lecturerText(g.lecturer))}</span>` : ''}
     ${pinned ? `<span class="blk-pin">${icon('pin')}<span class="sr">, נעוץ</span></span>` : ''}
     ${fr.length ? `<span class="blk-fr">${friendAvs(fr)}<span class="sr">, עם ${fr.map((f) => esc(f.name)).join(', ')}</span></span>` : ''}
     <span class="sr"> (${esc(cid)})</span></button>`;
@@ -310,8 +320,9 @@ function busyBlock(b, from) {
 
 // A lesson's old place: a dashed box, a plain div. The visible label is hidden from screen readers, which get the phrase with the hours.
 function ghostBlock(b, from) {
-  return `<div class="off ghost" style="--s:${toMin(b.start) - from * 60};--d:${toMin(b.end) - toMin(b.start)}"><span class="off-l" aria-hidden="true">היה כאן</span>
-    <span class="sr">היה כאן: ${esc(b.start)}–${esc(b.end)}</span></div>`;
+  const label = esc(b.label ?? 'היה כאן');
+  return `<div class="off ghost${b.cmp ? ' cmp' : ''}" style="--s:${toMin(b.start) - from * 60};--d:${toMin(b.end) - toMin(b.start)}">
+    <span class="off-l" aria-hidden="true">${label}</span><span class="sr">${label}: ${esc(b.start)}–${esc(b.end)}</span></div>`;
 }
 
 // Lessons that share time within one day: each gets a lane (l of n) among the ones it overlaps (directly or through a chain of overlaps); a lesson that

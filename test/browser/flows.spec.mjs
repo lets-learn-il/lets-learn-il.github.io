@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { SITE, SIZES, STUDENT, DONE, DESIGN, friendsHash, gradeSheetPdf, openStep, openFriends, openAdvisor, openRegistration, takeOutRoot, onA, visit as visitIn, launch } from './helpers.mjs';
+import { SITE, SIZES, STUDENT, DONE, gradeSheetPdf, openStep, openFriends, openAdvisor, openRegistration, visit as visitIn, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -15,11 +15,6 @@ after(async () => {
 
 const visit = (t, size, seed, hash) => visitIn(browser, t, size, seed, hash);
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
-const focused = (page) =>
-  page.evaluate(() => {
-    const e = document.activeElement;
-    return e.dataset?.k ?? e.dataset?.act ?? e.getAttribute('href') ?? e.tagName;
-  });
 
 // Holds the first request for a PDF font until release(), so a test can act while the file is being built.
 const holdFirstFont = (page) => {
@@ -71,62 +66,9 @@ const readPdf = (page, expr) =>
   }, expr);
 
 for (const size of Object.keys(SIZES)) {
-  test(`${size}: terms gate by keyboard, track, year, manual entry, tick a course, an alternative shows`, async (t) => {
-    const page = await visit(t, size);
-    await page.locator('.gate').waitFor();
-    if (await onA(page)) return t.skip('A: the terms, the track and the year are the first-run card (first-run-a.spec.mjs)');
-    // Tab from the top reaches the checkbox, and once it is ticked (Space) the button; Enter on the button leaves the gate.
-    // Playwright's WebKit never puts links in the Tab order (Safari's default), so the two links are only checked to be real links that take focus.
-    const seen = new Set();
-    for (let i = 0; i < 30 && !seen.has('termsTick'); i++) {
-      await page.keyboard.press('Tab');
-      seen.add(await focused(page));
-    }
-    assert.ok(seen.has('termsTick'), `focus order saw ${[...seen]}`);
-    assert.ok(await page.locator('[data-act="acceptTerms"]').isDisabled(), 'the button waits for the tick');
-    await page.keyboard.press('Space');
-    await page.keyboard.press('Tab');
-    assert.equal(await focused(page), 'acceptTerms');
-    for (const href of ['legal.html#terms', 'legal.html#scope']) {
-      const link = page.locator(`.gate-links a[href="${href}"]`);
-      await link.focus();
-      assert.equal(await focused(page), href);
-    }
-    await page.locator('[data-act="acceptTerms"]').focus();
-    await page.keyboard.press('Enter');
-    // Track, then year: focus the tile and press Enter.
-    const tile = page.locator('[data-act="pickTrack"]').first();
-    await tile.waitFor();
-    assert.ok(await page.locator('[data-act="pickTrack"]').count() > 1, 'more than one track');
-    await page.locator('[data-act="pickTrack"][value="30"]').focus();
-    await page.keyboard.press('Enter');
-    await page.locator('[data-act="pickYear"]').first().waitFor();
-    await page.locator('[data-act="pickYear"][value="2"]').focus();
-    await page.keyboard.press('Enter');
-    // The grade-sheet entry screen offers the manual entry.
-    const manual = page.getByRole('button', { name: 'הזנה ידנית' });
-    await manual.waitFor();
-    assert.ok(
-      await page
-        .getByRole('button', { name: /ייבוא מגליון ציונים/ })
-        .first()
-        .isVisible()
-    );
-    await manual.click();
-    // Tick a course as passed (a segmented radio label), then step 4.
-    const before = await page.locator('.crs[data-st="passed"]').count(); // year ב׳ starts with year א׳ marked
-    await page.locator('.crs[data-st="none"] label:has(input[value="passed"])').first().click();
-    assert.equal(await page.locator('.crs[data-st="passed"]').count(), before + 1, 'one more course is marked passed');
-    await openStep(page, 'plan');
-    await weekReady(page);
-    assert.match(await page.locator('#altLabel').textContent(), /חלופה 1 מתוך/);
-  });
-}
-
-for (const size of Object.keys(SIZES)) {
   test(`${size}: split option dialog, cancel and confirm, Escape cancels`, async (t) => {
     const page = await visit(t, size, DONE, '#prefs');
-    if (await onA(page)) await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
     const split = page.locator('input[data-chg="split"]');
     await split.waitFor({ state: 'attached' });
     const dialog = page.locator('dialog[open]');
@@ -159,16 +101,13 @@ for (const size of Object.keys(SIZES)) {
   test(`${size}: Escape closes the registration panel, the map and the friend editor`, async (t) => {
     const page = await visit(t, size, DONE);
     await weekReady(page);
-    if (await onA(page)) await page.locator('.menu-btn').click(); // A: the ☰ menu is the one drawer left
-    else await page.locator('[data-act="panel"][data-panel="reg"]').click();
+    await page.locator('.menu-btn').click(); // the ☰ menu is the one drawer left
     const drawer = page.locator('#drawer[open]');
     await drawer.waitFor();
     await page.keyboard.press('Escape');
     await drawer.waitFor({ state: 'detached' });
-    if (await onA(page)) {
-      await page.locator('.menu-btn').click(); // A: the map is opened from ☰
-      await page.locator('#drawer [data-act="openMap"]').click();
-    } else await page.locator('[data-act="openMap"]').click();
+    await page.locator('.menu-btn').click(); // the map is opened from ☰
+    await page.locator('#drawer [data-act="openMap"]').click();
     await page.locator('#pmap[open]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#pmap[open]').waitFor({ state: 'detached' });
@@ -183,8 +122,7 @@ for (const size of Object.keys(SIZES)) {
     const page = await visit(t, size, DONE);
     await weekReady(page);
     await openAdvisor(page);
-    const root = await takeOutRoot(page);
-    assert.ok((await page.locator(`${root} .advisor-sum`).innerText()).trim().length > 100, 'the summary shows on screen');
+    assert.ok((await page.locator('#out .advisor-sum').innerText()).trim().length > 100, 'the summary shows on screen');
     assert.equal(await page.evaluate(() => window.__prints), 0, 'opening it prints nothing: a phone app may have no print at all');
     await page.locator('[data-act="advisor"]').click();
     // failed twice on GitHub with no print and no reason (11-24): if it happens again, say what the page held
@@ -200,7 +138,6 @@ for (const size of Object.keys(SIZES)) {
     });
     assert.equal(await page.locator('#print').getAttribute('hidden'), null); // style.css shows it only in print media
     assert.ok((await page.locator('#print').textContent()).trim().length > 100, 'the summary has text');
-    if (!(await onA(page))) await page.locator('#drawer [data-act="closeDrawer"]').click(); // A: the list is in the same tool
 
     await openRegistration(page);
     const [download] = await Promise.all([page.waitForEvent('download'), page.locator('[data-act="ics"]').click()]);
@@ -280,27 +217,15 @@ for (const size of Object.keys(SIZES)) {
   test(`${size}: by keyboard, the advisor summary and a text dialog open and Escape closes the dialog`, async (t) => {
     const page = await visit(t, size, DONE);
     await weekReady(page);
-    const A = await onA(page);
-    if (A) await openAdvisor(page);
-    else {
-      await page.locator('#advisorBtn').focus();
-      await page.keyboard.press('Enter');
-    }
+    await openAdvisor(page);
     await page.locator('[data-act="advisor"]').focus();
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => window.__prints === 1);
     assert.equal(await page.locator('#print').getAttribute('hidden'), null);
-    if (!A) {
-      await page.locator('#drawer [data-act="closeDrawer"]').click();
-      await page.waitForFunction(() => document.activeElement?.id === 'advisorBtn'); // the close event is queued: it returns the focus, so wait it out
-
-      await page.locator('[data-act="panel"][data-panel="reg"]').focus();
-      await page.keyboard.press('Space');
-      await page.locator('#drawer[open]').waitFor();
-    }
+    await openRegistration(page);
     // Failed at random under load, never alone (36 runs): if it comes back, this says which panel it reached.
     await page.locator('[data-act="copyReg"]').waitFor({ timeout: 10000 }).catch(async () => {
-      assert.fail(`no copy button in: ${(await page.locator(await takeOutRoot(page)).innerText()).slice(0, 120)}`);
+      assert.fail(`no copy button in: ${(await page.locator('#out').innerText()).slice(0, 120)}`);
     });
     await page.locator('[data-act="copyReg"]').focus();
     await page.keyboard.press('Enter');
@@ -444,7 +369,7 @@ for (const size of Object.keys(SIZES)) {
 for (const size of Object.keys(SIZES)) {
   test(`${size}: an inverted hour is refused`, async (t) => {
     const page = await visit(t, size, DONE, '#prefs');
-    if (await onA(page)) await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
     const nb = page.locator('input[data-chg="notBefore"]'),
       na = page.locator('input[data-chg="notAfter"]');
     await na.fill('10:00');
@@ -462,7 +387,7 @@ for (const size of Object.keys(SIZES)) {
 for (const size of Object.keys(SIZES)) {
   test(`${size}: the credit cap is labelled per semester`, async (t) => {
     const page = await visit(t, size, DONE, '#prefs');
-    if (await onA(page)) await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
     await page.locator('label', { hasText: 'תקרת נ״ז לסמסטר' }).locator('input[data-chg="maxCredits"]').waitFor();
   });
 }
@@ -478,7 +403,7 @@ const twoGroups = async () =>
 async function noaLink(t, size, button) {
   const [G1, G2] = await twoGroups();
   const NOA = { ...STUDENT, friends: [{ name: 'נועה', groups: [G1], weight: 1, active: true }] };
-  const page = await visit(t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(NOA) }, friendsHash());
+  const page = await visit(t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(NOA) }, '#friends');
   const link = await page.evaluate(
     async ([st, g]) => (await import('./share.js')).friendLink(location.origin + location.pathname, st, g),
     [{ ...NOA, name: 'נועה' }, [G2]]
@@ -505,7 +430,7 @@ for (const size of Object.keys(SIZES)) {
 for (const size of Object.keys(SIZES)) {
   test(`${size}: the year view shows the exam weight when only ב׳ has exams`, async (t) => {
     const page = await visit(t, size, DONE, '#prefs');
-    if (await onA(page)) await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
+    await page.locator('#prefs details[data-key="prefs-more"] > summary').click();
     await page.waitForLoadState('networkidle'); // a reload over the first fetches makes WebKit report them as errors
     await page.context().route('**/data/afeka/*-2/*.json', async (route) => {
       const res = await route.fetch();
@@ -529,7 +454,6 @@ for (const size of Object.keys(SIZES)) {
     assert.doesNotMatch(await page.locator('#me').innerText(), /בהנחה/);
   });
 
-  // the classic step bar's state is in classic-smoke.spec.mjs since the flip
 }
 
 test('a question still open does not end the first-visit welcome', async (t) => {
@@ -542,12 +466,12 @@ for (const [name, size] of [['320', { width: 320, height: 640 }], ['375', SIZES.
   test(`${name}: the board's warnings are seen, nothing overflows, and the week still starts on the first screens`, async (t) => {
     const page = await visit(t, size, FIRST);
     await weekReady(page);
-    // design A says that the data is old once: in the strip from 600px, in the board's line on a phone (the rules and "בדקו מול היועץ" are in the
+    // the data is old: said once, in the strip from 600px, in the board's line on a phone (the rules and "בדקו מול היועץ" are in the
     // details and in ☰ מידע)
-    const strip = DESIGN === 'a' && size.width >= 600;
+    const strip = size.width >= 600;
     const note = strip ? page.locator('.a-unofficial') : page.locator('#boardNote');
     assert.ok(await note.isVisible());
-    assert.match(await note.innerText(), DESIGN === 'a' ? /נבדק לפני \d+ ימים/ : /הכללים לא אושרו על ידי המחלקה/);
+    assert.match(await note.innerText(), /נבדק לפני \d+ ימים/);
     const m = await page.evaluate((sel) => ({
       over: document.documentElement.scrollWidth - innerWidth,
       note: document.querySelector(sel).getBoundingClientRect().height,
@@ -654,11 +578,11 @@ test('two tabs: a change in one stops the other from saving over it, until it re
   assert.equal(await b.evaluate(async () => (await import('./app.js')).app.state.name), 'מהלשונית השנייה');
 });
 
-// A later year asks what was passed in the years it makes earlier (a card over the board, phase 3): in design A the pick is taken on with "המשך"
+// A later year asks what was passed in the years it makes earlier (a card over the board, phase 3): the pick is taken on with "המשך"
 const pickYear = async (page, n) => {
   const was = Number(await page.locator('input[data-chg="pyear"]:checked').getAttribute('value'));
   await page.locator(`input[data-chg="pyear"][value="${n}"]`).evaluate((e) => e.click());
-  if (!(await onA(page)) || n <= was) return;
+  if (n <= was) return;
   const card = page.locator('dialog.a-fr-dlg[open]');
   if (await card.waitFor({ timeout: 5000 }).then(() => true, () => false)) await card.getByRole('button', { name: 'המשך' }).click();
 };
@@ -764,17 +688,14 @@ test('a study year picked while a new program loads: it applies to the new progr
     sent = page.waitForRequest(first, { timeout: 30000 });
   await pick.selectOption('20');
   await sent; // the switch to program 20 is loading, and stays so
-  const a = await onA(page), year = pickYear(page, 3);
-  if (a) {
-    await page.locator('input[data-chg="pyear"][value="3"]:checked').waitFor({ state: 'attached' });
-    hold.release(); // design A opens the card only after the program arrives
-  }
+  const year = pickYear(page, 3);
+  await page.locator('input[data-chg="pyear"][value="3"]:checked').waitFor({ state: 'attached' });
+  hold.release(); // the card opens only after the program arrives
   await year;
   await page.waitForFunction(() => {
     const s = JSON.parse(localStorage.getItem('afeka-sched-v1'));
     return s.program === 20 && s.startYear === 2025;
   }, null, { timeout: 30000 }); // the second choice is applied...
-  if (!a) hold.release(); // classic: only then do the first switch's files arrive
   await fetchesDone(page);
   const s = await savedState(page);
   assert.deepEqual([s.program, s.profile.year, s.startYear], [20, 3, 2025]);
@@ -942,7 +863,7 @@ for (const size of Object.keys(SIZES)) {
     const page = await visit(t, size, { ...DONE, 'afeka-sched-v1': JSON.stringify(student) }, '#me');
     const field = page.locator('input[data-chg="grade"][data-cid="90901"]');
     await field.waitFor({ state: 'attached', timeout: 30000 });
-    if (await onA(page)) await field.locator('xpath=ancestor::details[1]').locator('summary').click();
+    await field.locator('xpath=ancestor::details[1]').locator('summary').click();
     await field.fill('40');
     await field.dispatchEvent('change');
     await page.locator('#gradeAvg', { hasText: 'ממוצע' }).waitFor({ state: 'attached' });
@@ -1039,52 +960,10 @@ test('the same content builds once; another alternative builds again and an olde
   const count = fonts.length;
   await page.evaluate(async () => {
     const m = await import('./ui-drawer.js');
-    document.documentElement.dataset.design === 'a' ? m.renderOut() : m.renderDrawer();
+    m.renderOut();
   });
   await pdfReady(page);
   assert.equal(fonts.length, count, 'a repaint with the same content builds nothing');
-});
-
-test('closing the panel drops the file, even from a build that ends after it', async (t) => {
-  const page = await visit(t, 'desktop', DONE);
-  await weekReady(page);
-  if (await onA(page)) return t.skip('A: the take-out tool owns the file (out-a.spec.mjs)');
-  const hold = holdFirstFont(page);
-  await openAdvisor(page);
-  await hold.reached;
-  await page.locator('#drawer [data-act="closeDrawer"]').click();
-  hold.release();
-  await page.waitForTimeout(800);
-  const held = () => page.evaluate(async () => Boolean((await import('./ui-advisor-pdf.js')).advisorPdfFile()));
-  assert.equal(await held(), false);
-  await openAdvisor(page);
-  await pdfReady(page);
-  assert.equal(await held(), true);
-  await page.locator('#drawer [data-act="closeDrawer"]').click();
-  await page.waitForTimeout(200); // the close event is queued
-  assert.equal(await held(), false);
-});
-
-test('on a desktop, another panel replacing this one drops the file, even from a build that ends after it', async (t) => {
-  const page = await visit(t, 'desktop', DONE);
-  await weekReady(page);
-  if (await onA(page)) return t.skip('A: the take-out tool owns the file (out-a.spec.mjs)');
-  await openAdvisor(page);
-  await pdfReady(page);
-  await page.locator('[data-act="panel"][data-panel="reg"]').click();
-  const held = () => page.evaluate(async () => Boolean((await import('./ui-advisor-pdf.js')).advisorPdfFile()));
-  assert.equal(await held(), false, 'a finished file is dropped');
-  await openAdvisor(page);
-  await pdfReady(page);
-  await page.locator('#drawer [data-act="closeDrawer"]').click();
-  await page.waitForTimeout(200);
-  const hold = holdFirstFont(page);
-  await openAdvisor(page);
-  await hold.reached;
-  await page.locator('[data-act="panel"][data-panel="reg"]').click();
-  hold.release();
-  await page.waitForTimeout(800);
-  assert.equal(await held(), false, 'and so is a late one');
 });
 
 test('a character no font holds is named in the panel and left out of the file', async (t) => {
@@ -1130,7 +1009,7 @@ const planText = (page) =>
     return c.textContent;
   });
 const openDetails = async (page) => {
-  if (DESIGN === 'a' && !(await page.locator('#pills .a-details').evaluate((d) => d.open))) await page.locator('#pills .a-details > summary').click();
+  if (!(await page.locator('#pills .a-details').evaluate((d) => d.open))) await page.locator('#pills .a-details > summary').click();
 };
 for (const [name, scope] of [['one semester', 'א'], ['a year', 'year']]) {
   test(`${name}: one credit above the cap is shown on request and changes nothing until it is applied`, async (t) => {
@@ -1168,11 +1047,9 @@ test('any new search drops the answer about the old settings', async (t) => {
   await openDetails(page);
   await page.locator('[data-act="capProbe"]').click();
   await page.locator('[data-act="capApply"]').waitFor({ timeout: 30000 });
-  // the scope is on the board in classic, only in "מה חשוב לי" under A (a column beside the board at this width)
-  if (DESIGN === 'a') {
-    await openStep(page, 'prefs');
-    await page.locator('label:has(input[name="scope"][value="year"])').click();
-  } else await page.locator('label:has(input[name="bscope"][value="year"])').click();
+  // the scope is in "מה חשוב לי" (a column beside the board at this width)
+  await openStep(page, 'prefs');
+  await page.locator('label:has(input[name="scope"][value="year"])').click();
   assert.equal(await page.locator('.cap-preview').count(), 0, 'gone at once, not when the new search ends');
   await page.locator('[data-act="capProbe"]').waitFor({ timeout: 30000 });
   assert.equal(await page.locator('[data-act="capApply"]').count(), 0);

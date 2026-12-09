@@ -1,10 +1,10 @@
 // Design A's frame (web/ui-shell.js): the week board always on screen, one tool open as a panel over it (a bottom sheet on a phone, a side column
-// from 1080px), a dock of tools, build / improve as two tabs. Every visit passes { design: 'a' }, so CI tests A even though it runs the specs
-// with only BROWSER set. No top-level await in a spec: node:test then hangs after the run.
+// from 1080px), a dock of tools, build / improve as two tabs.
+// No top-level await in a spec: node:test then hangs after the run.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { SITE, SIZES, STUDENT, DONE, DESIGN_KEY, TOUR_SEEN, MODE_BUILD, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, SIZES, STUDENT, DONE, TOUR_SEEN, MODE_BUILD, passFirstRun, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -14,7 +14,7 @@ after(async () => {
   await browser?.close();
 });
 
-const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light', false, false, { design: 'a' });
+const visit = (t, size, seed, hash = '') => visitIn(browser, t, size, seed, hash, 'light');
 const weekReady = (page) => page.locator('#week .blk').first().waitFor({ timeout: 30000 });
 const hash = (page) => page.evaluate(() => location.hash);
 const activeId = (page) => page.evaluate(() => document.activeElement?.id ?? '');
@@ -31,7 +31,7 @@ for (const size of ['phone', { width: 1920, height: 900 }])
   test(`${typeof size === 'string' ? size : size.width}: tools use one surface, one key and at most one primary`, async (t) => {
     const page = await visit(t, size, DONE);
     await weekReady(page);
-    const primary = { me: 0, courses: 0, wishes: 0, friends: 1, out: 1 };
+    const primary = { me: 0, courses: 0, wishes: 0, friends: 1, out: 0 };
     for (const [tool, id] of Object.entries(TOOL_PAGE)) {
       await dock(page, tool).click();
       await page.locator(`#panel #${id}`).waitFor({ state: 'visible' });
@@ -39,7 +39,9 @@ for (const size of ['phone', { width: 1920, height: 900 }])
       const key = page.locator(`#${id} .a-tool-key`);
       assert.equal(await key.count(), 1, `${tool}: one key`);
       assert.equal(await key.isVisible(), true, `${tool}: the key is visible`);
-      assert.deepEqual(await key.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]), ['21px', '600']);
+      // a number is the tool's key at 18px; a tool without one keys its first section's short heading (owner 2026-12-08)
+      assert.deepEqual(await key.evaluate((e) => [getComputedStyle(e).fontSize, getComputedStyle(e).fontWeight]),
+        ['me', 'courses'].includes(tool) ? ['18px', '700'] : ['13px', '600'], tool);
       const counts = await page.locator(`#${id} .btn.primary`).evaluateAll((els) => els.filter((e) => e.checkVisibility()).length);
       assert.equal(counts, primary[tool], `${tool}: no competing primary actions`);
       const cards = await page.locator(`#${id} :is(.me-card, .me-main, .course, .crs, .frow, .fr-empty)`).evaluateAll((els) =>
@@ -55,15 +57,158 @@ for (const size of ['phone', { width: 1920, height: 900 }])
         assert.equal(await page.locator('#me [data-act="eraseAll"]').count(), 0);
         assert.equal(await page.locator('#me a[href="legal.html#privacy"]').isVisible(), true, 'privacy notice remains visible');
       } else if (tool === 'courses') assert.match(await key.textContent(), /^\d+ קורסים · [\d.]+ נ״ז בתכנון$/);
-      else assert.equal(await key.textContent(), { wishes: 'מה חשוב לך?', friends: 'הוספת חבר', out: 'רשימה להרשמה' }[tool]);
+      else assert.equal(await key.textContent(), { wishes: 'עדיפויות', friends: 'הוספת חבר', out: 'שיתוף' }[tool]);
       if (tool === 'wishes') assert.equal(await page.locator('#prefs [data-act="backup"]').count(), 0);
       if (tool === 'out') {
-        assert.equal(await page.locator('#out [data-k="outBackup"]').isVisible(), true);
+        const backup = page.locator('#out [data-k="outBackup"]');
+        assert.equal(await backup.isVisible(), true);
+        const fit = await backup.evaluate((e) => {
+          const r = e.getBoundingClientRect(), p = document.getElementById('aPb').getBoundingClientRect();
+          return r.top >= p.top && r.bottom <= Math.min(innerHeight, p.bottom);
+        });
+        assert.equal(fit, true, 'outBackup is visible without scrolling');
+        await page.locator('#out details[data-key="out-reg"] > summary').click();
+        assert.equal(await page.locator('#out .btn.primary').evaluateAll((els) => els.filter((e) => e.checkVisibility()).length), 1);
         assert.equal(await page.locator('#out [data-act="copyReg"]').getAttribute('class'), 'btn primary');
         assert.equal(await page.locator('#out [data-act="ics"]').getAttribute('class'), 'btn');
       }
     }
   });
+
+for (const size of ['phone', { width: 1920, height: 900 }])
+  test(`${typeof size === 'string' ? size : size.width}: out folds default closed, keep state/focus across redraws & alt switches, and keep share/backup above the fold`, async (t) => {
+    const page = await visit(t, size, DONE, '#out');
+    await weekReady(page);
+    await page.locator('#panel #out').waitFor({ state: 'visible' });
+    await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true');
+    const regFold = page.locator('#out details[data-key="out-reg"]');
+    const advFold = page.locator('#out details[data-key="out-adv"]');
+    const regSum = page.locator('#out details[data-key="out-reg"] > summary');
+    const advSum = page.locator('#out details[data-key="out-adv"] > summary');
+    assert.equal(await regFold.evaluate((e) => e.open), false);
+    assert.equal(await advFold.evaluate((e) => e.open), false);
+    assert.equal(await regSum.textContent(), 'רשימה להרשמה');
+    assert.equal(await advSum.textContent(), 'סיכום ליועץ');
+    assert.equal(await page.locator('#out [data-act="copyReg"]').isVisible(), false);
+    assert.equal(await page.locator('#out .advisor-sum').isVisible(), false);
+    const aboveFold = await page.evaluate(() => {
+      const pb = document.getElementById('aPb').getBoundingClientRect();
+      const lim = Math.min(innerHeight, pb.bottom);
+      return [document.getElementById('outShareSec'), document.querySelector('#out [data-k="outBackup"]')].every((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top >= pb.top && r.bottom <= lim;
+      });
+    });
+    assert.equal(aboveFold, true, 'share heading and backup button fit without scrolling');
+    const settled = (key, open) =>
+      page.evaluate(async ([k, o]) => {
+        const { openDetails } = await import('./ui-common.js'), end = Date.now() + 5000;
+        while (openDetails.has(k) !== o) {
+          if (Date.now() > end) throw new Error(`the kept fold state for ${k} never became ${o}`);
+          await new Promise((r) => setTimeout(r, 20));
+        }
+      }, [key, open]);
+    for (const [key, fold, sum, press] of [['out-reg', regFold, regSum, 'Enter'], ['out-adv', advFold, advSum, 'Space']]) {
+      await sum.focus();
+      await page.keyboard.press(press);
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} opens on ${press}`);
+      await settled(key, true);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus on open`);
+      await page.evaluate(async () => (await import('./app.js')).refresh());
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} stays open after refresh`);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus after refresh`);
+      await page.evaluate(async () => (await import('./ui-view.js')).go(1));
+      assert.equal(await fold.evaluate((e) => e.open), true, `${key} stays open after switching alternative`);
+      assert.equal(await sum.evaluate((e) => e === document.activeElement), true, `${key} keeps focus after switching alternative`);
+    }
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+
+test('board .a-share uses navigator.share, desktop WhatsApp without copy, and popup-blocked copy fallback; copyMine/outShare stay copy-only', async (t) => {
+  const page = await visit(t, 'desktop', DONE);
+  await weekReady(page);
+  const shareBtn = page.locator('.a-share');
+  assert.equal((await shareBtn.textContent()).trim(), 'שתף');
+  // 1. Native share sheet when navigator.share exists.
+  await page.evaluate(() => {
+    window.__shares = [];
+    window.__copies = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => { window.__shares.push(data); },
+      configurable: true,
+      writable: true
+    });
+    navigator.clipboard.writeText = async (text) => { window.__copies.push(text); };
+  });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__shares.length === 1);
+  const shared = await page.evaluate(async () => {
+    const d = window.__shares[0];
+    const { app } = await import('./app.js'), { readHash } = await import('./share.js');
+    return { ...d, hash: new URL(d.url).hash, parsed: await readHash(new URL(d.url).hash, app.state), copies: window.__copies.length };
+  });
+  assert.equal(shared.title, 'המערכת שלי');
+  assert.ok(shared.text.length > 0);
+  assert.ok(shared.hash.startsWith('#f='));
+  assert.equal(shared.parsed.type, 'friend');
+  assert.equal(shared.copies, 0);
+  // 2. Desktop WhatsApp when navigator.share is absent: no 'noopener' feature, clears win.opener, no copy.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true, writable: true });
+    window.__opened = null;
+    window.open = (...args) => {
+      const [u, target, f] = args;
+      window.__opened = { u, target, f, argc: args.length, win: { opener: {} } };
+      return window.__opened.win;
+    };
+  });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__opened !== null);
+  const wa = await page.evaluate(() => ({
+    u: window.__opened.u,
+    t: window.__opened.target,
+    f: window.__opened.f,
+    argc: window.__opened.argc,
+    opener: window.__opened.win.opener,
+    copies: window.__copies.length,
+    dialogs: document.querySelectorAll('dialog[open] textarea').length
+  }));
+  assert.ok(wa.u.startsWith('https://wa.me/?text='), wa.u);
+  assert.equal(wa.t, '_blank');
+  assert.equal(wa.f, undefined);
+  assert.equal(wa.argc, 2);
+  assert.equal(wa.opener, null);
+  assert.equal(wa.copies, 0);
+  assert.equal(wa.dialogs, 0);
+  // 3. Popup blocked (window.open returns null): falls back to copy().
+  await page.evaluate(() => { window.open = () => null; });
+  await shareBtn.click();
+  await page.waitForFunction(() => window.__copies.length === 1);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[0])).hash.startsWith('#f='));
+  // 4. Explicit copy buttons (#friends copyMine and #out outShare) stay copy-only even when navigator.share exists.
+  await page.evaluate(() => {
+    window.__shares = [];
+    window.__copies = [];
+    Object.defineProperty(navigator, 'share', {
+      value: async (data) => { window.__shares.push(data); },
+      configurable: true,
+      writable: true
+    });
+  });
+  await dock(page, 'friends').click();
+  await page.locator('#panel #friends').waitFor({ state: 'visible' });
+  await page.locator('#friends details[data-key="friends-mine"] > summary').click();
+  await page.locator('#friends [data-k="copyMine"]').click();
+  await page.waitForFunction(() => window.__copies.length === 1);
+  assert.equal(await page.evaluate(() => window.__shares.length), 0);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[0])).hash.startsWith('#f='));
+  await dock(page, 'out').click();
+  await page.locator('#panel #out').waitFor({ state: 'visible' });
+  await page.locator('#out [data-k="outShare"]').click();
+  await page.waitForFunction(() => window.__copies.length === 2);
+  assert.equal(await page.evaluate(() => window.__shares.length), 0);
+  assert.ok(new URL(await page.evaluate(() => window.__copies[1])).hash.startsWith('#f='));
+});
 
 test('delete-all remains in the menu with its confirmation; cancelling preserves the record and returns focus', async (t) => {
   // the plain board: on a phone an open tool's scrim covers the top bar (a tap there closes the tool first)
@@ -85,17 +230,6 @@ test('delete-all remains in the menu with its confirmation; cancelling preserves
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.activeElement?.dataset?.k === 'menu', null, { timeout: 5000 }); // a closed dialog gives the focus back in its close event, a task later
   assert.equal(await page.locator('.menu-btn').evaluate((e) => e === document.activeElement), true);
-});
-
-test('classic keeps its record delete-all, preferences backup, course cards and English advice', async (t) => {
-  const page = await visitIn(browser, t, 'desktop', DONE, '#me', 'light', false, false, { design: 'classic' });
-  await page.locator('#me [data-act="eraseAll"]').waitFor();
-  assert.ok((await page.locator('#me .me-card').first().evaluate((e) => getComputedStyle(e).borderRadius)) !== '0px');
-  assert.equal(await page.locator('#me .a-help').count(), 0);
-  await page.evaluate(() => (location.hash = '#prefs'));
-  await page.locator('#prefs [data-k="backup"]').waitFor();
-  assert.equal(await page.locator('#prefs .a-tool-key').count(), 0);
-  assert.equal(await page.locator('#prefs [data-k="copyMine"]').isVisible(), true, 'classic sharing stays unfolded');
 });
 
 for (const size of ['phone', { width: 1920, height: 900 }])
@@ -197,20 +331,26 @@ for (const width of [320, 1280])
     await page.waitForFunction(() => document.activeElement?.classList.contains('menu-btn'));
   });
 
-// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, ten closed questions, the support address in the last, back to its row
+// ☰ "שאלות נפוצות" (owner 11-24): a page of its own in the menu's sheet, thirteen closed questions, the support address in the last, back to its row
 for (const width of [320, 1280])
-  test(`${width}: the menu's questions page: ten closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
+  test(`${width}: the menu's questions page: thirteen closed questions, an answer opens, the address, back to its row, Escape to ☰`, async (t) => {
     const page = await visit(t, { width, height: 900 }, DONE);
     await weekReady(page);
     await page.locator('.menu-btn').click();
     await page.locator('#drawer [data-k="menu-faq"]').click();
     assert.equal(await page.locator('#drawerTitle').textContent(), 'שאלות נפוצות');
     const qs = page.locator('#drawer .faq details');
-    assert.equal(await qs.count(), 10);
+    assert.equal(await qs.count(), 13);
     assert.deepEqual(await qs.evaluateAll((ds) => ds.filter((d) => d.open).length), 0);
     for (const sum of await page.locator('#drawer .faq summary').all()) assert.ok((await sum.boundingBox()).height >= 44);
     await page.locator('#drawer .faq summary').first().click();
     assert.ok((await qs.first().locator('p').innerText()).includes('אין חשבון'));
+    const learnFaq = qs.filter({ has: page.locator('summary', { hasText: 'איך מתכננים את תקופת המבחנים?' }) });
+    await learnFaq.locator('summary').click();
+    const learnText = await learnFaq.locator('p').innerText();
+    assert.ok(learnText.includes('להזיז שעות לימוד'));
+    assert.ok(learnText.includes('לוח הלימוד מתעדכן מיד'));
+    assert.doesNotMatch(learnText, /בלוק/);
     const mail = page.locator('#drawer .faq details').last().locator('a[href^="mailto:"]');
     assert.equal(await mail.getAttribute('href'), `mailto:${await page.evaluate(async () => (await import('./app.js')).app.settings.supportEmail)}`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
@@ -249,11 +389,13 @@ test('phone: no tool is open at the plain address, and the dock shows which one 
   assert.equal(await dock(page, 'me').getAttribute('aria-pressed'), 'false');
 });
 
-test('the old #prefs address opens the wishes, with a link to the friends it used to hold', async (t) => {
+// the wishes' own link to the friends went with the compact panels (owner 2026-12-08): the dock has them
+test('the old #prefs address opens the wishes, and the dock opens the friends it used to hold', async (t) => {
   const page = await visit(t, 'phone', DONE, '#prefs');
   await page.locator('#panel #prefs').waitFor({ state: 'visible' });
   assert.equal(await visible(page, '#friends'), false);
-  await page.locator('#prefs a[href="#friends"]').click();
+  assert.equal(await page.locator('#prefs a[href="#friends"]').count(), 0);
+  await dock(page, 'friends').click();
   await page.locator('#panel #friends').waitFor({ state: 'visible' });
 });
 
@@ -285,10 +427,10 @@ test('behind the gate the board is inert, and the skip link goes to the gate', a
   assert.equal(await activeId(page), 'frTitle');
 });
 
-test('opening a tool from the plain board closes a drawer that was open (#friends is the plans to the classic router)', async (t) => {
+test('opening a tool from the plain board closes a drawer that was open', async (t) => {
   const page = await visit(t, 'phone', DONE);
   await weekReady(page);
-  await page.evaluate(() => document.querySelector('[data-act="panel"][data-panel="reg"]').click());
+  await page.locator('.menu-btn').click();
   await page.locator('#drawer[open]').waitFor();
   await page.evaluate(() => (location.hash = '#friends'));
   await page.locator('#drawer[open]').waitFor({ state: 'detached' });
@@ -329,12 +471,12 @@ test('phone: Escape closes the sheet and focus returns to the dock button that o
 });
 
 test('phone: the close button leaves no tool in the address and keeps the query', async (t) => {
-  const page = await visit(t, 'phone', DONE, '?design=a#courses');
+  const page = await visit(t, 'phone', DONE, '?x=1#courses');
   await page.locator('#panel #courses').waitFor({ state: 'visible' });
   await page.locator('#panel [data-k="closeTool"]').click();
   await page.locator('#panel').waitFor({ state: 'hidden' });
   assert.equal(await hash(page), '');
-  assert.match(page.url(), /[?]design=a$/, 'the query stays, the fragment is gone');
+  assert.match(page.url(), /[?]x=1$/, 'the query stays, the fragment is gone');
 });
 
 test('phone: Back closes an open tool', async (t) => {
@@ -478,7 +620,7 @@ test('320 px wide: nothing scrolls sideways, on the board and with a tool open',
   }
 });
 
-test('the alternatives switcher is visible on the board and on every build tool (classic hides it off the plans)', async (t) => {
+test('the alternatives switcher is visible on the board and on every build tool', async (t) => {
   const page = await visit(t, 'phone', DONE);
   await weekReady(page);
   for (const h of ['', '#me', '#courses', '#prefs', '#friends', '#out']) {
@@ -552,7 +694,7 @@ test('a failed data load locks the dock, and a tool shows the board\'s retry, ne
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
   await page.route('**/data/afeka/2027-*/30-2026.json', (r) => r.abort());
   t.after(() => context.close());
   await page.goto(SITE + '#friends');
@@ -567,7 +709,7 @@ test('a failed data load at 1280: every retry button on screen can be pressed (t
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...DONE, ...TOUR_SEEN, ...MODE_BUILD });
   await page.route('**/data/afeka/2027-*/30-2026.json', (r) => r.abort());
   t.after(() => context.close());
   await page.goto(SITE);
@@ -586,7 +728,7 @@ test('a failed data load at 1280: every retry button on screen can be pressed (t
 // The first run (phase 3): the header keeps the site's name and dark mode only, until the pass ends; ☰, the mode tabs and the strip come back with the board.
 for (const size of ['phone', { width: 320, height: 640 }, { width: 1280, height: 800 }])
   test(`${size.width ?? 'phone'}: the header at the first run is the site's name and dark mode; ☰, the mode tabs and the strip return with the board`, async (t) => {
-    const page = await visitIn(browser, t, size, null, '', 'light', false, false, { design: 'a' });
+    const page = await visitIn(browser, t, size, null, '', 'light');
     await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
     const shown = (sel) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.checkVisibility() && e.getBoundingClientRect().width > 0).length);
     assert.equal(await shown('#title'), 1, 'the site name');
@@ -597,7 +739,7 @@ for (const size of ['phone', { width: 320, height: 640 }, { width: 1280, height:
     await passFirstRun(page, { year: 1 }); // nothing earlier to pass: the board has a plan to show (a later year's earlier courses are step 2's list)
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // a phone shows one day at a time
     assert.equal(await shown('.menu-btn'), 1, '☰ is back');
-    assert.equal(await shown('.a-top .modes a'), 2, 'the mode tabs are back');
+    assert.equal(await shown('.a-top .modes a'), 3, 'the mode tabs (build, improve, learn) are back');
     assert.equal(await shown('#aStrip'), 1, 'the strip is back');
     assert.equal(await shown('#firstRun'), 0, 'the card is gone');
   });
@@ -619,7 +761,7 @@ test('landscape phone at the first run: the card is on screen, centred, with no 
   const page = await context.newPage();
   await context.addInitScript((items) => {
     for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
-  }, { ...TOUR_SEEN, ...MODE_BUILD, [DESIGN_KEY]: 'a' });
+  }, { ...TOUR_SEEN, ...MODE_BUILD });
   t.after(() => context.close());
   await page.goto(SITE);
   await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
@@ -636,7 +778,7 @@ test('landscape phone at the first run: the card is on screen, centred, with no 
 
 // ---- Q14: the legal page's top bar and the way back ----
 for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
-  test(`${size.width}px: legal.html has design A's top bar with the way back, nothing scrolls sideways; classic has neither`, async (t) => {
+  test(`${size.width}px: legal.html has the top bar with the way back, nothing scrolls sideways`, async (t) => {
     const page = await visit(t, size, DONE);
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
     await page.waitForLoadState('networkidle'); // every fetch of the app is done: none is cut off by the page change
@@ -646,7 +788,6 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
     assert.equal(await bar.locator('a[href="./"]').count(), 1, 'the way back');
     const box = await bar.locator('a[href="./"]').boundingBox();
     assert.ok(box.height >= 43.5 && box.width >= 43.5, `a target: ${Math.round(box.width)}x${Math.round(box.height)}`);
-    assert.equal(await page.locator('.legal .back').isVisible(), false, 'its own link is the bar now');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'no sideways scroll');
     // an anchor is not left under the sticky bar
     const measure = () =>
@@ -654,7 +795,7 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
         const bar = document.querySelector('.a-legal-top'), sticky = getComputedStyle(bar).position === 'sticky';
         return { top: document.getElementById('privacy').getBoundingClientRect().top, under: sticky ? bar.getBoundingClientRect().bottom : 0 };
       });
-    // the fonts arrive after the first scroll to the anchor and move the text (in classic too): go to the anchor again once they are there
+    // the fonts arrive after the first scroll to the anchor and move the text: go to the anchor again once they are there
     await page.evaluate(async () => {
       await document.fonts.ready;
       location.hash = '#terms';
@@ -667,32 +808,7 @@ for (const size of [{ width: 320, height: 640 }, { width: 1280, height: 800 }])
     await page.locator('.a-shell').waitFor({ timeout: 30000 });
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // the app has loaded: nothing is cut off at the end
     await page.waitForLoadState('networkidle');
-    // classic: the old page, no bar
-    const old = await visitIn(browser, t, size, DONE, '', 'light', false, false, { design: 'classic' });
-    await old.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
-    await old.waitForLoadState('networkidle');
-    await old.goto(SITE + 'legal.html');
-    assert.equal(await old.locator('.a-legal-top').isVisible(), false);
-    assert.equal(await old.locator('.legal .back').isVisible(), true);
   });
-
-test('legal.html with blocked storage: the way back keeps ?design=a', async (t) => {
-  const context = await browser.newContext({ viewport: SIZES.desktop, locale: 'he-IL' });
-  t.after(() => context.close());
-  await context.addInitScript(() => {
-    const boom = () => {
-      throw new Error('blocked');
-    };
-    Object.defineProperty(window, 'localStorage', { get: boom });
-  });
-  const page = await context.newPage();
-  await page.goto(SITE + 'legal.html?design=a');
-  await page.locator('.a-legal-top').waitFor({ state: 'visible' });
-  assert.equal(await page.locator('.a-legal-top a[data-keep-design]').getAttribute('href'), './?design=a');
-  await page.locator('.a-legal-top a[data-keep-design]').click();
-  await page.locator('.a-shell').waitFor({ timeout: 30000 });
-  await page.waitForLoadState('networkidle');
-});
 
 // ---- phase 1 task 3: the dock, one-line tabs on a wide screen, centred on a tablet ----
 const LABELS = ['המצב שלי', 'קורסים', 'מה חשוב לי', 'חברים', 'להוציא'];
@@ -725,9 +841,99 @@ test('768px, a tool open: the sheet sits above the centred dock and does not ove
   assert.ok(m.panel.bottom <= m.dock.top + 0.5, JSON.stringify(m)); // no overlap, whichever engine rounds how
   assert.ok(Math.abs(m.dock.height - 64) <= 0.5, `the dock is exactly --a-dock tall: ${m.dock.height}`);
 });
-test('768px: the dock is centred and at most 560px wide', async (t) => {
+// 12-05 batch B: the tablet dock spans the window width while its visible tabs stay centred within 560px.
+test('768px: the dock spans the window width and its tabs are centred within 560px', async (t) => {
   const page = await visit(t, { width: 768, height: 1024 }, DONE);
   await page.locator('.dock').waitFor({ state: 'visible' });
-  const d = await page.evaluate(() => document.querySelector('.dock').getBoundingClientRect());
-  assert.ok(d.width <= 560 + 1 && Math.abs(d.left - (768 - d.right)) <= 1, JSON.stringify(d));
+  const m = await page.evaluate(() => {
+    const cw = document.documentElement.clientWidth;
+    const dock = document.querySelector('.dock').getBoundingClientRect().toJSON();
+    const rects = [...document.querySelectorAll('.dock .dk:not([hidden])')].map((b) => b.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left)), right = Math.max(...rects.map((r) => r.right));
+    return { cw, dock, tabs: { count: rects.length, left, right, width: right - left } };
+  });
+  assert.ok(m.tabs.count > 0, JSON.stringify(m));
+  assert.ok(Math.abs(m.dock.left) <= 1 && Math.abs(m.dock.right - m.cw) <= 1 && Math.abs(m.dock.width - m.cw) <= 1, JSON.stringify(m));
+  assert.ok(m.tabs.width <= 560 + 1 && Math.abs(m.tabs.left - (m.cw - m.tabs.right)) <= 1, JSON.stringify(m));
+});
+
+// V2.1 Task 3: board frames stay inset; shared Edit-page chrome keeps its existing radius.
+test('desktop frames: the tool column and the alternatives are 12px-round cards with a gutter', async (t) => {
+  const page = await visit(t, { width: 1280, height: 800 }, DONE, '#courses');
+  await weekReady(page);
+  await page.locator('#panel #courses').waitFor({ state: 'visible' });
+  await page.locator('#alts .rail-n').first().waitFor({ state: 'visible' });
+  await page.evaluate(() => document.fonts.ready);
+  const m = await page.evaluate(() => {
+    const dock = document.querySelector('.dock'), panel = document.querySelector('.a-panel'), alts = document.querySelector('.a-alts');
+    const ds = getComputedStyle(dock), ps = getComputedStyle(panel), as = getComputedStyle(alts);
+    return {
+      dockRadii: [ds.borderTopLeftRadius, ds.borderTopRightRadius],
+      panelRadii: [ps.borderBottomLeftRadius, ps.borderBottomRightRadius],
+      altsRadii: [as.borderTopLeftRadius, as.borderTopRightRadius, as.borderBottomLeftRadius, as.borderBottomRightRadius],
+      shadows: [ds.boxShadow, ps.boxShadow],
+      gap: panel.getBoundingClientRect().left - document.getElementById('board').getBoundingClientRect().right,
+      topGap: dock.getBoundingClientRect().top - document.getElementById('aStrip').getBoundingClientRect().bottom,
+      dockHeight: dock.getBoundingClientRect().height
+    };
+  });
+  assert.deepEqual(m.dockRadii, ['12px', '12px']);
+  assert.deepEqual(m.panelRadii, ['12px', '12px']);
+  assert.deepEqual(m.altsRadii, ['12px', '12px', '12px', '12px']);
+  assert.deepEqual(m.shadows, ['none', 'none']);
+  assert.ok(m.gap >= 12, `the tool and board have a gutter: ${m.gap}`);
+  assert.equal(m.topGap, 12, 'the dock starts 12px below the strip');
+  assert.equal(m.dockHeight, 52, 'the dock includes both borders in its 52px height');
+});
+
+test('desktop frames: a short window keeps the panel inside with its gutter', async (t) => {
+  const page = await visit(t, { width: 1280, height: 600 }, DONE, '#out');
+  await weekReady(page);
+  await page.locator('#panel #out').waitFor({ state: 'visible' });
+  await page.locator('#alts .rail-n').first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true');
+  await page.evaluate(() => document.fonts.ready);
+  const m = await page.evaluate(() => {
+    const panel = document.querySelector('.a-panel'), pb = document.getElementById('aPb');
+    pb.scrollTop = pb.scrollHeight;
+    const last = [...document.getElementById('out').children].filter((e) => e.checkVisibility()).at(-1);
+    return {
+      panel: panel.getBoundingClientRect(), rail: document.getElementById('alts').getBoundingClientRect(),
+      scroller: pb.getBoundingClientRect(), last: last.getBoundingClientRect(),
+      scrollTop: pb.scrollTop, overflow: pb.scrollHeight > pb.clientHeight, height: innerHeight
+    };
+  });
+  assert.ok(m.panel.bottom <= m.height - 11, `panel ends with its gutter: ${m.panel.bottom}`);
+  assert.ok(m.rail.bottom <= m.height - 11, `rail ends with its gutter: ${m.rail.bottom}`);
+  assert.ok(!m.overflow || m.scrollTop > 0, 'content taller than the panel scrolls'); // the compact tool may fit
+  assert.ok(m.last.top >= m.scroller.top && m.last.bottom <= Math.min(m.scroller.bottom, m.height - 11),
+    `the last item is fully inside the scroller and window: ${JSON.stringify(m)}`);
+});
+
+test('desktop frames: 1080px wide, no page scroll sideways', async (t) => {
+  const page = await visit(t, { width: 1080, height: 800 }, DONE, '#courses');
+  await weekReady(page);
+  await page.locator('#panel #courses').waitFor({ state: 'visible' });
+  await page.locator('#alts [data-k="alts-fold"]').click();
+  await page.locator('#alts .alt-card').first().waitFor({ state: 'visible' });
+  const m = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
+    panelWidth: document.querySelector('.a-panel').getBoundingClientRect().width,
+    weekWidth: document.getElementById('week').getBoundingClientRect().width,
+    alts: document.querySelector('.a-alts').getBoundingClientRect(), altsCss: (({position, top, bottom, height, maxHeight}) => ({position, top, bottom, height, maxHeight}))(getComputedStyle(document.querySelector('.a-alts'))), altsClass: document.querySelector('.a-alts').className
+  }));
+  assert.ok(m.scrollWidth <= m.width, `no horizontal page scroll: ${JSON.stringify(m)}`);
+  // owner 12-05: thin 6px gutter and a 336px tool column at 1080-1279
+  assert.ok(Math.abs(m.panelWidth - 336) <= 1, `the tool column is 336px: ${m.panelWidth}`);
+  assert.ok(m.weekWidth >= 574, `#week width at 1080x800 is >= 574: ${m.weekWidth}`);
+  assert.equal(m.alts.width, 240, 'the open alternatives column is 240px');
+  assert.equal(m.alts.left, 6, 'the overlay has an inline-end gutter in RTL');
+  assert.equal(m.alts.bottom, 794, `the overlay has a bottom gutter: ${JSON.stringify(m)}`);
+});
+
+test('desktop frames: the edit page keeps its layout', async (t) => {
+  const page = await visit(t, { width: 1280, height: 800 }, DONE, '#edit');
+  await page.locator('#edit').waitFor({ state: 'visible' });
+  // Read before the frame CSS change: the desktop Edit dock already has border-radius:12px.
+  assert.equal(await page.locator('.dock').evaluate((e) => getComputedStyle(e).borderTopLeftRadius), '12px');
 });

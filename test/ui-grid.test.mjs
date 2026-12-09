@@ -387,6 +387,31 @@ test('a block wraps the end time in .blk-end so narrow blocks can drop it', () =
   assert.match(html, /<bdi dir="ltr">08:00<span class="blk-end">–10:00<\/span><\/bdi>/);
 });
 
+test('renderWeek: emits .has-fr, .fr-compact, and .blk-name title while keeping .blk-end and .sr', () => {
+  const html = renderWeek({
+    data: {
+      courses: {
+        A: {
+          name: 'מבוא להנדסת מערכות מידע א\' (נ"ז) "מתקדם"',
+          groups: [{ id: 'a1', type: 'הרצאה', meetings: [{ day: 2, start: '08:00', end: '08:50', room: '101' }], linked: [], primary: true, full: false, exams: [], lecturer: '' }]
+        }
+      }
+    },
+    res: { courses: ['A'], groups: ['a1'] },
+    range: { from: 8, to: 18, days: 5 },
+    colors: new Map([['A', 0]]),
+    dashed: new Set(),
+    pins: ['a1'],
+    friends: [{ name: 'נועה כהן', groups: ['a1'], active: true }, { name: 'רון לוי', groups: ['a1'], active: true }],
+    day: 2
+  });
+  assert.match(html, /class="blk c0 pinned short has-fr"/);
+  assert.match(html, /<span class="blk-name" title="מבוא להנדסת מערכות מידע א׳ \(נ״ז\) &quot;מתקדם&quot;">/);
+  assert.match(html, /<span class="fr fr-compact" title="נועה כהן, רון לוי" aria-hidden="true">\+2<\/span>/);
+  assert.match(html, /<bdi dir="ltr">08:00<span class="blk-end">–08:50<\/span><\/bdi>/);
+  assert.match(html, /, עם נועה כהן, רון לוי/);
+});
+
 test('hourRange: a busy block outside lesson hours extends the range (blocks are passed as meetings)', () => {
   const lessons = [m(2, '10:00', '11:50')];
   assert.deepEqual(hourRange([...lessons, m(2, '19:00', '22:00')]), { from: 9, to: 22, days: 5 });

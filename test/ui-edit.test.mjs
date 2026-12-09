@@ -34,7 +34,7 @@ test('stepOneHtml: a tie row lists both candidates, a none row offers no group, 
 test('stepOneHtml: the way in, the registered box, the next button; copy is exact', () => {
   const root = html([SURE]);
   const t = root.text;
-  for (const s of ['קובץ מערכת (אקסל מאפקה-נט, PDF או צילום)', 'לבחור קורסים וקבוצות ידנית', 'המערכת כבר רשומה במכללה', 'הבא: שינויים'])
+  for (const s of ['קובץ מערכת (אקסל מאפקה-נט, PDF או צילום)', 'לבחור קורסים וקבוצות ידנית', 'המערכת כבר רשומה במכללה', 'לשינויים'])
     assert.ok(t.includes(s), s);
   // the yedion's sign-in opens beside the site: the student downloads the Excel file there and loads it here
   const a = root.querySelector('.edit-yedion a');
@@ -116,16 +116,6 @@ test('lessonsFromRows: chosen groups give their lessons; none gives fixed lesson
   const gone = lessonsFromRows([row({})], { 0: '271039999' }, data);
   assert.deepEqual(gone.map((l) => [l.group, l.day, l.start]), [[null, 5, '12:00']], 'a group missing from the data stays fixed with the row hours');
   assert.deepEqual(lessonsFromRows([NONE], { 0: null }, null).map((l) => l.day), [1], 'no data: fixed rows still read');
-});
-
-test('stepOneHtml: the loaded line says the semester and how many courses were read', () => {
-  assert.match(html([SURE, row({}), NONE]).text, /נטענה מערכת של סמסטר א׳ · 3 קורסים/);
-  assert.match(html([SURE, { ...SURE, type: 'תרגול' }]).text, /נטענה מערכת של סמסטר א׳ · קורס אחד/);
-});
-
-test('stepOneHtml: a course read by name and its tutorial picked by code count once', () => {
-  const byName = row({ code: null, via: 'name', name: 'MATLAB', chosen: '271033601', confidence: 'weak' });
-  assert.match(html([byName, row({ chosen: '271033601', confidence: 'sure' })]).text, /· קורס אחד/);
 });
 
 test('movedDay: the new day of a moved meeting unless it is shown; a move within the day is none; a lecture and tutorial trading days is a move', () => {
@@ -236,7 +226,7 @@ const oneMove = (data, over = {}) => {
   return { edit: st(base, over), p: { lessons: now, score: 1, changed: ['A'], added: [], removed: [] }, data };
 };
 
-test('proposalHtml: the summary line, one card with the old hours struck and the new ones, the disclaimer', () => {
+test('proposalHtml: the summary line, one card with the old hours struck and the new ones', () => {
   const { edit, p, data } = oneMove(mv());
   const root = parse(proposalHtml(edit, p, data));
   assert.ok(root.querySelector('.prop-sum').text.includes('יום א׳ התפנה'));
@@ -245,8 +235,7 @@ test('proposalHtml: the summary line, one card with the old hours struck and the
   assert.match(cards[0].querySelector('s').text, /08:00/);
   assert.match(cards[0].querySelector('.now').text, /10:00/);
   assert.ok(cards[0].text.includes('מרצה'), 'the lecturer changes: shown');
-  assert.ok(root.text.includes(PROPOSAL_ONLY));
-  assert.equal(PROPOSAL_ONLY, 'הצעה בלבד. ההרשמה נעשית במכללה.');
+  assert.ok(!root.text.includes(PROPOSAL_ONLY), 'the disclaimer is in the copied text, not on the card');
 });
 
 test('proposalHtml: a full destination carries the full-group tag when not registered', () => {
@@ -297,14 +286,6 @@ test('no action of the proposal screens says החל or הרשמה', () => {
   const { edit, p, data } = oneMove(mv());
   const html = proposalHtml(edit, p, data) + navHtml(1, 2) + searchNotesHtml({ proposals: [], enabling: ['A'], timedOut: true, diagnosis: [] }, edit, data);
   for (const b of parse(html).querySelectorAll('button')) assert.ok(!/החל|הרשמ/.test(b.text), b.text);
-});
-
-test('stepOneHtml: "כל שינוי נשמר מיד" is shown only while saving really works, and by default', () => {
-  const hint = (opts) => html([SURE], {}, opts).querySelector('[data-saved]');
-  assert.match(hint(undefined).text, /כל שינוי נשמר מיד/);
-  assert.equal(hint(undefined).hasAttribute('hidden'), false);
-  assert.equal(hint({ saving: true }).hasAttribute('hidden'), false);
-  assert.equal(hint({ saving: false }).hasAttribute('hidden'), true, 'a failed save, or another tab, hides the promise');
 });
 
 // ---------- split lecture and tutorial (F.2): the build page's warning, in the proposal and beside a swap option ----------
@@ -373,26 +354,14 @@ test('loadedLineA: the courses and the days of what is loaded, in one line (desi
   assert.equal(loadedLineA([]), '');
 });
 
-test('searchNotesHtml under design A: a fixed group with no schedule blames the goal when the goal is the cause, the group otherwise; classic says neither', () => {
+test('searchNotesHtml: a fixed group with no schedule blames the goal when the goal is the cause, the group otherwise', () => {
   const d = small(), e = { ...st([L('A', 'A1', 1, '08:00', '09:50', 'אלף')]), added: ['B'], swaps: { B: ['x'] } };
   const none = { proposals: [], enabling: [], timedOut: false, diagnosis: [] };
-  const was = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  const onA = (fn) => {
-    Object.defineProperty(globalThis, 'document', { configurable: true, value: { documentElement: { dataset: { design: 'a' } } } });
-    try {
-      return fn();
-    } finally {
-      if (was) Object.defineProperty(globalThis, 'document', was);
-      else delete globalThis.document;
-    }
-  };
-  const group = onA(() => parse(searchNotesHtml(none, e, d)).text);
+  const group = parse(searchNotesHtml(none, e, d)).text;
   assert.ok(group.includes('לא נמצאה מערכת עם הקבוצה הזו'), 'the group, when nothing says it is the goal');
-  const goal = onA(() => parse(searchNotesHtml({ ...none, goalBlocks: 'פחות חלונות, לסיים עד 15:00' }, e, d)).text);
+  const goal = parse(searchNotesHtml({ ...none, goalBlocks: 'פחות חלונות, לסיים עד 15:00' }, e, d)).text;
   assert.ok(goal.includes('היעד "פחות חלונות, לסיים עד 15:00" לא מתאפשר עם הקבוצה הזו. בלי היעד יש הצעה.'), 'the goal, named');
   assert.ok(!goal.includes('לא נמצאה מערכת עם הקבוצה הזו'), 'and the group is not blamed then');
-  const classic = parse(searchNotesHtml({ ...none, goalBlocks: 'פחות חלונות' }, e, d)).text;
-  assert.ok(!classic.includes('הקבוצה הזו'), 'classic has neither sentence');
 });
 
 test('goalText: the goals that are on, in the chips\' words', async () => {
