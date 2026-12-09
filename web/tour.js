@@ -145,6 +145,10 @@ export const TOUR_PANEL_EDIT_CHANGES = [
 ];
 export const TOUR_PANEL_EDIT_SEARCH = [
   { sel: '#csText', text: 'מקלידים קוד, שם קורס או מרצה כדי לבדוק אילו קבוצות מתאימות למערכת.' },
+  {
+    sel: '[data-ed="csFit"]',
+    text: '״מה נכנס״ מראה, בלי להקליד, קורסים פתוחים מהתואר שנכנסים שלמים לחור במערכת. ״בלי יום נוסף״ משאיר רק ימים שכבר יש בהם שיעורים.'
+  },
   { sel: '.cs-chips', text: 'מסננים לפי יום, שעה, סמסטר או תוכנית, ומוסיפים או מחליפים קבוצה בשינויים.' }
 ];
 export const TOUR_PANEL_LEARN = [
