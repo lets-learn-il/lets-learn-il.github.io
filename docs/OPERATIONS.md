@@ -14,7 +14,7 @@
 - **סוג התוכן של קבצי `.mjs`** חייב להיות JavaScript (`text/javascript`). שרת שמחזיר להם `application/octet-stream` שובר את הסיור ואת ייבוא ה-PDF (ראו "אחרי כל פריסה").
 - **מדיניות האבטחה (CSP) כתובה בתוך ה-HTML** (תג `<meta http-equiv="Content-Security-Policy">` ב-`index.html` וב-`legal.html`), ולכן אין צורך להגדיר כותרות בשרת. פירוט ב-[SECURITY](SECURITY.md).
 - **מעבר לכתובת אחרת:**
-  - מחליפים את הכתובת הקבועה ב-`web/index.html` (`og:url` ו-`og:image`, שורות 18 ו-21) ואת קישורי ה-issues ב-`web/index.html` וב-`web/legal.html`. בקבצי `web/*.js` הנתיבים יחסיים.
+  - מעדכנים את `og:url` ו־`og:image` ב־`web/index.html` (שורות 18 ו-21), ואת קישורי ה־issues ב־`web/legal.html`. בקבצי `web/*.js` הנתיבים יחסיים.
   - הבדיקה [test/app.test.mjs:164](../test/app.test.mjs) מקודדת את `https://lets-learn-il.github.io/og.png`. מעדכנים גם אותה, אחרת `npm test` והפריסה נכשלים.
   - הכתובת הישנה מופיעה גם ב-`README.md`, ב-`TERMS.md` וב-[.github/ISSUE_TEMPLATE/config.yml:4](../.github/ISSUE_TEMPLATE/config.yml).
   - ב-[scripts/check-fresh.mjs:7](../scripts/check-fresh.mjs) הכתובת קבועה. בלי לעדכן אותה, בדיקת הדופק ממשיכה לבדוק את הכתובת הישנה.

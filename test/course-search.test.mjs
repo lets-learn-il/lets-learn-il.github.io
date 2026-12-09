@@ -194,7 +194,7 @@ test('each course: a heading, its code and credits, options with their tag and t
   assert.match(full.querySelector('.tag.bad').text, /^מלא$/);
   const none = view({}, { list: [row({ options: [] })], more: false });
   assert.match(none.querySelector('.cs-course').text, /אין קבוצה פתוחה/);
-  assert.equal(none.querySelectorAll('button').length, 1 /* only the back button of the view */);
+  assert.equal(none.querySelectorAll('button').length, 2 /* only the view's back and "סיור" buttons */);
 });
 
 test('a conditional course says what it needs and its "הוספה" carries both; a closed or read-only row has no button, only its reason', () => {

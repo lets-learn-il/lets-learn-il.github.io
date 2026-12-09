@@ -347,15 +347,9 @@ test('both pages carry a CSP: self by default, no plugins or base override, no s
     /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/
   )[1];
   assert.doesNotMatch(legal, /wasm|blob:/, 'legal.html runs no OCR');
-});
-
-test('the unofficial-tool line lives once, inside the page footer', () => {
-  const html = readFileSync('web/index.html', 'utf8');
-  const foot = html.match(/<footer class="site-foot"[\s\S]*?<\/footer>/)?.[0] ?? '';
-  assert.match(foot, /כלי עזר לא רשמי/);
-  assert.match(foot, /legal\.html#terms/);
-  assert.match(foot, /legal\.html#accessibility/);
-  assert.equal(html.slice(html.indexOf('<body')).split('כלי עזר לא רשמי').length, 2); // the visible page; the meta description repeats it for link previews
+  // its look is in style.css: no <style> block, so no inline style is allowed either
+  assert.doesNotMatch(legal, /unsafe-inline/, 'legal.html allows no inline style');
+  assert.doesNotMatch(readFileSync('web/legal.html', 'utf8'), /<style/, 'legal.html has no <style> block');
 });
 
 import { routeOf, hashOf, STEPS } from '../web/app.js';
@@ -377,15 +371,6 @@ test('normalize keeps the exempt list as short strings, empty by default', () =>
 test('status page CSS is scoped to #me: the map lane div.ml.me must not inherit it', () => {
   const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
   assert.deepEqual(css.match(/(^|[\s,}])\.me(?![\w-])/gm), null);
-});
-
-test('index.html: one step link per step, in order, with hashOf hrefs', () => {
-  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
-  const links = [...html.matchAll(/<a href="([^"]*)" data-view="([a-z]+)"/g)].map((m) => [m[2], m[1]]);
-  assert.deepEqual(
-    links,
-    STEPS.map((v) => [v, hashOf(v) || '#'])
-  );
 });
 
 test('hashOf is routeOf inverse for every step', () => {
@@ -844,6 +829,40 @@ test('normalize caps failed and choices like grades, and refuses impossible hour
   assert.equal(s.constraints.notAfter, '23:59');
 });
 
+test('requiredCourses: only required lists through the study year default to must', async () => {
+  const { app: a, requiredCourses, candidateMode } = await import('../web/app.js');
+  const was = [a.data, a.state, a.cls, a.clsSummer];
+  a.data = {
+    year: 2027, startYear: 2026,
+    lists: [
+      { name: "קורסי חובה שנה א'", courses: ['old', 'shared'] },
+      { name: "קורסי חובה שנה ב'", courses: ['current', 'shared'] },
+      { name: "קורסי חובה שנה ג'", courses: ['later'] },
+      { name: 'פרויקט גמר', courses: ['project'] }
+    ]
+  };
+  a.state = { profile: { year: 1, specs: [] }, choices: {} };
+  a.cls = { statuses: Object.fromEntries(['old', 'shared', 'current', 'later', 'project'].map((id) => [id, { status: 'available' }])) };
+  a.clsSummer = null;
+  try {
+    assert.deepEqual(requiredCourses(), ['old', 'shared']);
+    assert.equal(candidateMode('current'), 'no', 'year 1 does not require later years');
+    a.state.profile.year = 2;
+    assert.deepEqual(requiredCourses(), ['old', 'shared', 'current']);
+    assert.equal(candidateMode('old'), 'must');
+    assert.equal(candidateMode('current'), 'must');
+    assert.equal(candidateMode('later'), 'no');
+    a.cls.statuses.old.status = 'done';
+    assert.equal(candidateMode('old'), null);
+    a.state.choices.current = 'optional';
+    assert.equal(candidateMode('current'), 'optional');
+    a.state.profile.year = 3;
+    assert.equal(candidateMode('project'), 'optional');
+  } finally {
+    [a.data, a.state, a.cls, a.clsSummer] = was;
+  }
+});
+
 test('yearCourses: a fifth-year evening student gets the year ה list', async () => {
   const { app: a, yearCourses } = await import('../web/app.js');
   const d = frozen('2027-1/32-2024.json'),
@@ -911,7 +930,7 @@ test('normalize: constraints.split is off by default, kept when true, false for 
 
 test('legal.html: dated for this change; the English line says the exemption is computed from the Amirnet or psychometric score; the list says it goes by the data shown', () => {
   const html = readFileSync('web/legal.html', 'utf8');
-  assert.match(html, /עדכון אחרון: 24\.11\.2026/);
+  assert.match(html, /עדכון אחרון: 8\.12\.2026/);
   assert.match(html, /רמת האנגלית[^<]*הכלי מחשב פטור רק לפי ציון האנגלית \(אמירנט או פסיכומטרי\) שהזנתם/);
   assert.match(html, /<h3>מה הכלי בודק<\/h3>\s*<ul>\s*<li>הכול לפי הנתונים שמוצגים בכלי, שנמשכו מהידיעון/);
 });

@@ -1,24 +1,33 @@
-// The first-visit tour in WebKit, phone and desktop: it starts after the gate on a first visit, walks the step bar, closes with Escape or "דלג", is not shown again,
-// the replay button restarts it, and the plans part starts once on the first alternatives screen. The other specs mark the tour seen (helpers.mjs TOUR_SEEN).
+// The first-visit tour in WebKit, phone and desktop: its bubble stays readable, it closes with Escape or "דלג", the replay from ☰ restarts it, and the plans
+// part starts once on the first alternatives screen (the first-run flow and its intro are in first-run-a.spec.mjs). The other specs mark the tour seen (helpers.mjs TOUR_SEEN).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { SIZES, DONE, DESIGN, TOUR_SEEN, openStep, visit as visitIn, launch } from './helpers.mjs';
-import { TOUR_INTRO, TOUR_PLANS, TOUR_INTRO_A, TOUR_PLANS_A, TOUR_KEY } from '../../web/tour.js';
+import { readFileSync } from 'node:fs';
+import { SIZES, DONE, STUDENT, TOUR_SEEN, openStep, visit as visitIn, launch } from './helpers.mjs';
+import {
+  TOUR_INTRO_A as INTRO,
+  TOUR_PLANS_A as PLANS,
+  TOUR_PANEL_LEARN,
+  TOUR_PANEL_EDIT_LOAD,
+  TOUR_PANEL_EDIT_MINE,
+  TOUR_PANEL_EDIT_CHANGES,
+  TOUR_PANEL_EDIT_SEARCH,
+  TOUR_PANEL_WISHES,
+  TOUR_PANEL_OUT,
+  TOUR_PANEL_COURSES,
+  TOUR_KEY
+} from '../../web/tour.js';
+import { EDIT_KEY, emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
+import { takeSnap } from '../../web/changes.js';
 
-// DESIGN=a runs this file against design A: its stops, and the replay from the ☰ menu (its first-run flow is in first-run-a.spec.mjs)
-const A = DESIGN === 'a';
-const INTRO_SEEN = A ? 'intro,shell' : 'intro'; // A: the intro also counts as "what's new" seen
-const INTRO = A ? TOUR_INTRO_A : TOUR_INTRO;
-const PLANS = A ? TOUR_PLANS_A : TOUR_PLANS;
+const INTRO_SEEN = 'intro,shell'; // the intro also counts as "what's new" seen
+// by keyboard: a ring on the popover's button is the keyboard's (a mouse press leaves no :focus-visible)
 const replayTour = async (page) => {
-  if (A) {
-    // by keyboard: a ring on the popover's button is the keyboard's (a mouse press leaves no :focus-visible)
-    await page.locator('.menu-btn').focus();
-    await page.keyboard.press('Enter');
-    await page.locator('#drawer[open]').waitFor();
-    await page.locator('#drawer [data-act="tour"]').focus();
-    await page.keyboard.press('Enter');
-  } else await page.locator('#tourBtn').click();
+  await page.locator('.menu-btn').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#drawer[open]').waitFor();
+  await page.locator('#drawer [data-act="tour"]').focus();
+  await page.keyboard.press('Enter');
 };
 
 let browser;
@@ -39,7 +48,7 @@ const nothingFor = async (page, ms = 700) => {
   await page.waitForTimeout(ms);
   assert.equal(await page.locator(POP).count(), 0, 'no tour');
 };
-// Next through every stop: returns the text of each, checks the counter and the last button.
+// Next through every stop: returns the text of each, checks visibility, the counter and the last button.
 async function walk(page) {
   const texts = [];
   for (let i = 1; ; i++) {
@@ -47,6 +56,12 @@ async function walk(page) {
       (n) => document.querySelector('.driver-popover-progress-text')?.textContent.startsWith(`${n} מתוך`),
       i
     );
+    const visible = await page.evaluate(() => {
+      const el = document.querySelector('.driver-active-element');
+      const r = el?.getBoundingClientRect();
+      return !!el && (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0) && r.width > 0 && r.height > 0;
+    });
+    assert.equal(visible, true, `stop ${i} targets a visible element`);
     texts.push(await page.locator('.driver-popover-description').innerText());
     const total = Number((await progress(page)).split(' ').pop());
     if (i === total) break;
@@ -58,13 +73,23 @@ async function walk(page) {
   return texts;
 }
 
+const realSemA = () => JSON.parse(readFileSync(new URL('../fixtures/real/2027-1/30-2026.json', import.meta.url), 'utf8'));
+const registeredEdit = (data, { changed = false } = {}) => {
+  const edit = loadSchedule(emptyEdit(), lessonsOf(['273000302', '273000302/1'], data), datasetOf(data, STUDENT), true);
+  if (!changed) return edit;
+  const snap = takeSnap(edit, data);
+  const first = snap.groups['273000302'].meets[0];
+  first.start = first.start === '07:00' ? '07:30' : '07:00';
+  return { ...edit, snap };
+};
+
 for (const size of Object.keys(SIZES)) {
   const visit = (t, seed, hash) => visitIn(browser, t, size, seed, hash, 'light', true);
 
   // An iPhone collapsed the box to its padding, one word a line (3.11). This engine does not do that alone: containment gives the text no width to size by.
   test(`${size}: the bubble keeps a readable width and stays on screen, whatever its text measures`, async (t) => {
-    const page = await visit(t, A ? { ...DONE, ...TOUR_SEEN } : DONE, A ? '' : '#me');
-    if (A) await weekReady(page);
+    const page = await visit(t, { ...DONE, ...TOUR_SEEN });
+    await weekReady(page);
     await replayTour(page);
     await opened(page);
     await page.addStyleTag({ content: '.driver-popover-description, .driver-popover-footer { contain:inline-size; }' });
@@ -85,65 +110,10 @@ for (const size of Object.keys(SIZES)) {
     }
   });
 
-  test(`${size}: after the gate the tour walks the step bar, never shows twice, and the replay button starts it again`, async (t) => {
-    if (A) return t.skip('A: the gate, the intro and the replay are in first-run-a.spec.mjs');
-    const page = await visit(t);
-    await page.locator('.gate').waitFor();
-    // on the gate the tour button is hidden: the theme button keeps its place at the end of the bar (its auto margin)
-    assert.notEqual(
-      await page.locator('.theme-btn').evaluate((b) => getComputedStyle(b).marginInlineStart),
-      '0px',
-      'theme button at the end of the bar on the gate'
-    );
-    await page.locator('[data-k="termsTick"]').check();
-    await page.locator('[data-act="acceptTerms"]').click();
-    await page.locator('[data-act="pickTrack"]').first().waitFor();
-    await nothingFor(page, 400); // the step bar is hidden until the track and the year are chosen: the tour waits for it
-    await page.locator('[data-act="pickTrack"][value="30"]').click();
-    await page.locator('[data-act="pickYear"]').first().waitFor();
-    await nothingFor(page, 400);
-    await page.locator('[data-act="pickYear"][value="2"]').click();
-    await opened(page);
-    assert.equal(await page.locator(POP).getAttribute('role'), 'dialog');
-    assert.equal(await page.locator(POP).getAttribute('aria-label'), 'סיור באתר');
-    assert.equal(await progress(page), `1 מתוך ${TOUR_INTRO.length}`);
-    assert.equal(await page.locator('.driver-popover-next-btn').innerText(), 'הבא');
-    assert.equal(await page.locator('.driver-popover-prev-btn').innerText(), 'הקודם');
-    assert.equal(await page.locator('.driver-popover-close-btn').innerText(), 'דלג');
-    await page.waitForFunction(() => document.activeElement.className.includes('driver-popover-next-btn'), null, {
-      timeout: 5000
-    }); // focus is on "הבא": set a frame after the popover is drawn
-    const box = await page.locator(POP).boundingBox();
-    assert.ok(
-      box.x >= 0 && box.x + box.width <= SIZES[size].width && box.y >= 0 && box.y + box.height <= SIZES[size].height,
-      `the popover is on screen: ${JSON.stringify(box)}`
-    );
-    assert.deepEqual(
-      await walk(page),
-      TOUR_INTRO.map((s) => s.text),
-      'every stop, in order, with its text'
-    );
-    assert.equal(await page.evaluate(() => document.body.classList.contains('touring')), false);
-    assert.equal(await stored(page), INTRO_SEEN);
-    assert.notEqual(
-      await page.evaluate(() => document.activeElement.tagName),
-      'BODY',
-      'focus is not lost to the page when the tour ends'
-    );
-    await page.reload();
-    await page.locator('#meTitle').waitFor();
-    await nothingFor(page);
-    await page.locator('#tourBtn').click(); // the replay
-    await opened(page);
-    assert.equal(await progress(page), `1 מתוך ${TOUR_INTRO.length}`);
-    assert.equal(await page.locator('.driver-popover-prev-btn').isDisabled(), true, 'no stop before the first');
-  });
-
   test(`${size}: "דלג" on the first tour drops the second one too`, async (t) => {
-    // A: a visitor who saw neither part gets the intro by itself, so skipping it is tested from nothing seen
-    const page = await visit(t, DONE, A ? '' : '#me');
-    if (A) await weekReady(page);
-    else await replayTour(page);
+    // a visitor who saw neither part gets the intro by itself, so skipping it is tested from nothing seen
+    const page = await visit(t, DONE);
+    await weekReady(page);
     await opened(page);
     assert.equal(await stored(page), INTRO_SEEN, 'the intro is seen when it starts');
     await page.locator('.driver-popover-close-btn').click();
@@ -159,12 +129,8 @@ for (const size of Object.keys(SIZES)) {
   test(`${size}: Escape and "דלג" close the tour, the focus goes back, the arrows follow the reading direction`, async (t) => {
     const page = await visit(t, { ...DONE, ...TOUR_SEEN });
     await weekReady(page);
-    const replay = page.locator(A ? '.menu-btn' : '#tourBtn');
-    if (A) await replayTour(page);
-    else {
-      await replay.focus();
-      await page.keyboard.press('Enter');
-    }
+    const replay = page.locator('.menu-btn');
+    await replayTour(page);
     await opened(page);
     await page.waitForFunction(() => document.activeElement.className.includes('driver-popover-next-btn'), null, {
       timeout: 5000
@@ -176,7 +142,7 @@ for (const size of Object.keys(SIZES)) {
     assert.ok(ring, 'the focused button shows a focus ring');
     await page.keyboard.press('Tab'); // Tab stays in the popover: next -> the highlighted button -> "דלג"... never out to the page behind the dimmed layer
     assert.equal(
-      await page.evaluate(() => !!document.activeElement.closest('.driver-popover, #tourBtn')),
+      await page.evaluate(() => !!document.activeElement.closest('.driver-popover')),
       true,
       'Tab keeps focus in the tour'
     );
@@ -185,7 +151,7 @@ for (const size of Object.keys(SIZES)) {
     await page.waitForFunction(() =>
       document.querySelector('.driver-popover-progress-text')?.textContent.startsWith('2 מתוך')
     );
-    assert.match(await page.locator('.driver-popover-description').innerText(), A ? /^הכלים/ : /^המצב שלי/);
+    assert.match(await page.locator('.driver-popover-description').innerText(), /^הכלים/);
     assert.equal(
       await page.evaluate(() => document.querySelector('#altLabel').textContent.startsWith('חלופה 1 ')),
       true,
@@ -202,23 +168,12 @@ for (const size of Object.keys(SIZES)) {
       true,
       'focus is back on the replay button'
     );
-    await (A ? replayTour(page) : replay.click());
+    await replayTour(page);
     await opened(page);
     await page.locator('.driver-popover-close-btn').click();
     await closed(page);
     assert.equal(await page.locator('.driver-popover').count(), 0);
-    if (A) return; // the click on ☰ opens the menu, not the tour: its focus return is in first-run-a.spec.mjs
-    // A mouse or touch replay: WebKit does not focus a clicked button, so the tour must put the focus back itself.
-    await page.click('#tourBtn');
-    await opened(page);
-    await page.keyboard.press('Escape');
-    await closed(page);
-    await page.waitForFunction(() => document.activeElement.id === 'tourBtn', null, { timeout: 2000 }).catch(() => {}); // the popover goes first, then the focus
-    assert.equal(
-      await page.evaluate(() => document.activeElement.id),
-      'tourBtn',
-      'focus is on the replay button after a click, then Escape'
-    );
+    // the click on ☰ opens the menu, not the tour: its focus return is in first-run-a.spec.mjs
   });
 
   test(`${size}: the plans part waits for step 4 when the results came while another step was open`, async (t) => {
@@ -240,9 +195,296 @@ for (const size of Object.keys(SIZES)) {
       await walk(page),
       PLANS.map((s) => s.text)
     );
-    assert.equal(await stored(page), A ? 'intro,shell,plans' : 'intro,plans');
+    assert.equal(await stored(page), 'intro,shell,plans');
     await page.reload();
     await weekReady(page);
     await nothingFor(page);
   });
+
+  test(`${size}: replaying the intro tour walks all updated build stops`, async (t) => {
+    const page = await visit(t, { ...DONE, ...TOUR_SEEN });
+    await weekReady(page);
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      INTRO.map((s) => s.text)
+    );
+  });
+
+  test(`${size}: panel-learn skips missing targets when empty and walks visible stops when exams exist`, async (t) => {
+    const empty = await visit(t, TOUR_SEEN, '#learn');
+    await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
+    await replayTour(empty);
+    await opened(empty);
+    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[4].text, TOUR_PANEL_LEARN[12].text]);
+    assert.match(await stored(empty), /panel-learn/);
+
+    const data = realSemA();
+    data.courses['30003'].credits = 2;
+    data.courses['30003'].groups.forEach((g) => {
+      g.exams = [
+        { kind: 'בחינה', moed: 1, date: '2027-01-29', time: '09:00' },
+        { kind: 'בחינה', moed: 2, date: '2027-02-15', time: '09:00' }
+      ];
+    });
+    const record = { ...STUDENT, scope: 'א', passed: STUDENT.passed.filter((id) => id !== '30003') };
+    const edit = registeredEdit(data);
+    const page = await visit(
+      t,
+      // the guided Learn flow was done already, and the daily plan is the open tool: this walks the board
+      { ...DONE, ...TOUR_SEEN, 'afeka-sched-v1': JSON.stringify(record), [EDIT_KEY]: JSON.stringify(edit),
+        'afeka-sched-v1-learn-guided': JSON.stringify([JSON.stringify([2027, 'א', 30, 2026])]), 'session:afeka-sched-v1-learn-screen': 'plan' },
+      '#learn'
+    );
+    await page.locator('#learnExams').waitFor({ timeout: 30000 });
+    await page.clock.setFixedTime(new Date('2027-01-23T12:00:00+02:00'));
+    await page.context().route('**/data/afeka/2027-1/30-2026.json', (r) =>
+      r.fulfill({ contentType: 'application/json', body: JSON.stringify(data) })
+    );
+    await page.reload();
+    await page.locator('#learnExams .learn-options').first().waitFor({ timeout: 30000 });
+    await page.locator('#learnPlan [data-learn-action="item"]').first().waitFor({ timeout: 30000 });
+    await page.locator('[data-act="learnExport"]').waitFor({ timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(await walk(page), [
+      TOUR_PANEL_LEARN[5].text,
+      TOUR_PANEL_LEARN[6].text,
+      TOUR_PANEL_LEARN[9].text,
+      TOUR_PANEL_LEARN[10].text,
+      TOUR_PANEL_LEARN[11].text
+    ]);
+    await page.locator('.dock [data-tool="moodle"]').click();
+    await page.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(await walk(page), [
+      TOUR_PANEL_LEARN[6].text,
+      TOUR_PANEL_LEARN[9].text,
+      TOUR_PANEL_LEARN[10].text,
+      TOUR_PANEL_LEARN[11].text,
+      TOUR_PANEL_LEARN[12].text
+    ]);
+    // back to the toolbox: its tour walks the map card and the tool cards (a phone closes the tool sheet over the board first)
+    if (size === 'phone') await page.locator('.learn-sheet-x').click();
+    await page.locator('.ltb-backbar [data-tb="home"]').click();
+    await page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.deepEqual(await walk(page), TOUR_PANEL_LEARN.slice(0, 4).map((s) => s.text));
+  });
+
+  test(`${size}: panel-edit-* tours cover empty load, step 1, changes with notice and slots, and course search`, async (t) => {
+    const emptyLoad = await visit(t, { ...DONE, ...TOUR_SEEN }, '#edit');
+    await emptyLoad.locator('#edit .edit-card').waitFor({ timeout: 30000 });
+    await replayTour(emptyLoad);
+    await opened(emptyLoad);
+    assert.deepEqual(
+      await walk(emptyLoad),
+      TOUR_PANEL_EDIT_LOAD.map((s) => s.text)
+    );
+    assert.match(await stored(emptyLoad), /panel-edit-load/);
+
+    const data = realSemA();
+    const edit = registeredEdit(data, { changed: true });
+    const seed = { ...DONE, ...TOUR_SEEN, [EDIT_KEY]: JSON.stringify(edit) };
+
+    const stepOne = await visit(t, seed, '#edit');
+    await stepOne.locator('.edit-reg').waitFor({ timeout: 30000 });
+    await stepOne.locator('[data-act="changesSeen"]').waitFor({ timeout: 30000 });
+    await replayTour(stepOne);
+    await opened(stepOne);
+    assert.deepEqual(
+      await walk(stepOne),
+      TOUR_PANEL_EDIT_MINE.map((s) => s.text)
+    );
+    assert.match(await stored(stepOne), /panel-edit-mine/);
+
+    const stepTwo = await visit(t, seed, '#edit/changes');
+    await stepTwo.locator('.ed-slots').waitFor({ timeout: 30000 });
+    await stepTwo.locator('[data-act="changesSeen"]').waitFor({ timeout: 30000 });
+    await replayTour(stepTwo);
+    await opened(stepTwo);
+    assert.deepEqual(
+      await walk(stepTwo),
+      TOUR_PANEL_EDIT_CHANGES.map((s) => s.text)
+    );
+    assert.match(await stored(stepTwo), /panel-edit-changes/);
+
+    await stepTwo.locator('[data-ed="openSearch"]').click();
+    await stepTwo.locator('#csText').waitFor({ state: 'visible', timeout: 30000 });
+    await replayTour(stepTwo);
+    await opened(stepTwo);
+    assert.deepEqual(
+      await walk(stepTwo),
+      TOUR_PANEL_EDIT_SEARCH.map((s) => s.text)
+    );
+    assert.match(await stored(stepTwo), /panel-edit-search/);
+  });
+
+  test(`${size}: auto-start on first entry to #prefs, #out, #learn, #edit/changes and persistence across reload`, async (t) => {
+    const edit = registeredEdit(realSemA());
+    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,shell,plans', [EDIT_KEY]: JSON.stringify(edit) });
+    await weekReady(page);
+    await nothingFor(page, 400);
+
+    await page.evaluate(() => (location.hash = '#prefs'));
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      TOUR_PANEL_WISHES.map((s) => s.text)
+    );
+    assert.ok((await stored(page)).split(',').includes('panel-wishes'));
+    await page.reload();
+    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
+    await nothingFor(page, 500);
+
+    await page.evaluate(() => (location.hash = '#out'));
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      TOUR_PANEL_OUT.map((s) => s.text)
+    );
+    assert.ok((await stored(page)).split(',').includes('panel-out'));
+    await page.reload();
+    await page.locator('#outTitle').waitFor({ timeout: 30000 });
+    await nothingFor(page, 500);
+
+    await page.evaluate(() => (location.hash = '#learn'));
+    await opened(page);
+    const learnTexts = await walk(page);
+    assert.ok(learnTexts.length >= 1 && learnTexts.every((x) => TOUR_PANEL_LEARN.some((s) => s.text === x)));
+    assert.ok((await stored(page)).split(',').includes('panel-learn'));
+    await page.reload();
+    await page.locator('#learn .a-tour-btn').first().waitFor({ state: 'visible', timeout: 30000 });
+    await nothingFor(page, 500);
+
+    await page.evaluate(() => (location.hash = '#edit/changes'));
+    await opened(page);
+    assert.deepEqual(await walk(page), [
+      TOUR_PANEL_EDIT_CHANGES[0].text,
+      TOUR_PANEL_EDIT_CHANGES[1].text,
+      TOUR_PANEL_EDIT_CHANGES[3].text
+    ]);
+    assert.ok((await stored(page)).split(',').includes('panel-edit-changes'));
+    await page.reload();
+    await page.locator('#edit .goals').waitFor({ timeout: 30000 });
+    await nothingFor(page, 500);
+  });
+
+  test(`${size}: replay via panel "סיור" button returns focus to button and ☰ replay matches active panel`, async (t) => {
+    const edit = registeredEdit(realSemA());
+    const page = await visit(t, { ...DONE, ...TOUR_SEEN, [EDIT_KEY]: JSON.stringify(edit) }, '#out');
+    const outBtn = page.locator('#out .a-tour-btn');
+    await outBtn.waitFor({ state: 'visible', timeout: 30000 });
+    await outBtn.click();
+    await opened(page);
+    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_PANEL_OUT[0].text);
+    await page.keyboard.press('Escape');
+    await closed(page);
+    assert.equal(
+      await outBtn.evaluate((b) => b === document.activeElement),
+      true,
+      'focus returns to #out "סיור" button'
+    );
+
+    await page.evaluate(() => (location.hash = '#learn'));
+    const learnBtn = page.locator('#learn .a-tour-btn').first();
+    await learnBtn.waitFor({ state: 'visible', timeout: 30000 });
+    await learnBtn.click();
+    await opened(page);
+    const learnFirst = await page.locator('.driver-popover-description').innerText();
+    assert.ok(TOUR_PANEL_LEARN.some((s) => s.text === learnFirst));
+    await page.keyboard.press('Escape');
+    await closed(page);
+    assert.equal(
+      await learnBtn.evaluate((b) => b === document.activeElement),
+      true,
+      'focus returns to #learn "סיור" button'
+    );
+
+    await page.evaluate(() => (location.hash = '#prefs'));
+    await page.locator('#prefsTitle').waitFor({ state: 'visible', timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_PANEL_WISHES[0].text);
+    await page.keyboard.press('Escape');
+    await closed(page);
+
+    await page.evaluate(() => (location.hash = '#edit/changes'));
+    await page.locator('#edit .goals').waitFor({ state: 'visible', timeout: 30000 });
+    await replayTour(page);
+    await opened(page);
+    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_PANEL_EDIT_CHANGES[0].text);
+    await page.keyboard.press('Escape');
+    await closed(page);
+  });
+
+  test(`${size}: S5 anti-fatigue: "דלג" marks panel seen across leave, re-enter, and reload`, async (t) => {
+    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,shell,plans' });
+    await weekReady(page);
+    await page.evaluate(() => (location.hash = '#prefs'));
+    await opened(page);
+    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_PANEL_WISHES[0].text);
+    await page.locator('.driver-popover-close-btn').click();
+    await closed(page);
+    assert.ok((await stored(page)).split(',').includes('panel-wishes'));
+    await page.evaluate(() => (location.hash = ''));
+    await weekReady(page);
+    await page.evaluate(() => (location.hash = '#prefs'));
+    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
+    await nothingFor(page, 500);
+    await page.reload();
+    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
+    await nothingFor(page, 500);
+  });
+
+  test(`${size}: legacy returning user with "intro,plans,shell,learn,edit" sees panel-learn and panel-edit-* once, never re-sees intro/plans/shell`, async (t) => {
+    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,plans,shell,learn,edit' });
+    await weekReady(page);
+    await nothingFor(page);
+
+    await page.evaluate(() => (location.hash = '#learn'));
+    await opened(page);
+    const firstLearn = await page.locator('.driver-popover-description').innerText();
+    assert.ok(TOUR_PANEL_LEARN.some((s) => s.text === firstLearn), 'panel-learn auto-opens for legacy user');
+    await page.locator('.driver-popover-close-btn').click();
+    await closed(page);
+    assert.ok((await stored(page)).split(',').includes('panel-learn'));
+    await page.reload();
+    await page.locator('#learn .a-tour-btn').first().waitFor({ state: 'visible', timeout: 30000 });
+    await nothingFor(page);
+
+    await page.evaluate(() => (location.hash = '#edit'));
+    await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
+    await opened(page);
+    assert.deepEqual(
+      await walk(page),
+      TOUR_PANEL_EDIT_LOAD.map((s) => s.text)
+    );
+    assert.ok((await stored(page)).split(',').includes('panel-edit-load'));
+    await page.reload();
+    await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
+    await nothingFor(page);
+  });
 }
+
+test('desktop: S5 anti-fatigue: never chains panel-courses after plans on arrival, starts on explicit #courses', async (t) => {
+  const page = await visitIn(browser, t, 'desktop', { ...DONE, [TOUR_KEY]: INTRO_SEEN }, '', 'light', true);
+  await weekReady(page);
+  await opened(page);
+  assert.deepEqual(
+    await walk(page),
+    PLANS.map((s) => s.text)
+  );
+  await nothingFor(page, 700);
+  assert.equal((await stored(page)).split(',').includes('panel-courses'), false, 'panel-courses did not chain');
+
+  await page.locator('.dock [data-tool="courses"]').click();
+  await opened(page);
+  const texts = await walk(page);
+  assert.equal(texts[0], TOUR_PANEL_COURSES[0].text);
+  assert.equal(texts[1], TOUR_PANEL_COURSES[1].text);
+  assert.ok((await stored(page)).split(',').includes('panel-courses'));
+});

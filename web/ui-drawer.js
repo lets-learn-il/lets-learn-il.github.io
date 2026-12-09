@@ -32,12 +32,12 @@ import {
   examsNoteHtml,
   conflictsFor,
   conflictLine,
-  freshness,
   freshnessA,
   approvedText,
   disclaimerHtml,
   LEGAL_LINE,
-  RULES_UNAPPROVED
+  RULES_UNAPPROVED,
+  panelTourBtn
 } from './ui-text.js';
 import { approvedOn } from './settings.js';
 import { menuPanel } from './ui-mode.js';
@@ -59,8 +59,7 @@ import {
   keepFolds,
   $,
   ui,
-  toolHelp,
-  designOn
+  toolHelp
 } from './ui-common.js';
 
 // ---------- step 3 and the drawer ----------
@@ -79,7 +78,7 @@ const blockRow = (b, i) => {
 
 // The sections of the preferences page that design A's first-run step 4 shows again under "עוד הגדרות" (ui-pass-prefs.js). p prefixes the radio names and
 // the ids, so the card and the hidden page never share them; p = '' is the page itself.
-export const daysSec = (c, notes, p = '') => `<section class="dr-sec">${designOn() && !p
+export const daysSec = (c, notes, p = '') => `<section class="dr-sec">${!p
   ? `<div class="a-help-head"><h3>ימים שאני רוצה פנויים</h3>${toolHelp('daysHelp', 'ימים שאני רוצה פנויים', `${notes.days} ${strictnessHint(c.dayOffHard)}`)}</div>`
   : '<h3>ימים שאני רוצה פנויים</h3>'}
       <div class="daypills" role="group" aria-label="ימים פנויים">${[1, 2, 3, 4, 5, 6]
@@ -88,23 +87,23 @@ export const daysSec = (c, notes, p = '') => `<section class="dr-sec">${designOn
         data-day="${d}" data-k="doff-${d}" aria-pressed="${c.dayOff.includes(d)}">${DAYS[d]}׳<span class="sr"> ${DAY_FULL[d]}</span></button>`
         )
         .join('')}</div>
-      ${designOn() && !p ? '' : `<p class="hint">${esc(notes.days)}</p>`}
+      ${p ? `<p class="hint">${esc(notes.days)}</p>` : ''}
       ${seg(`${p}dayHard`, 'עד כמה זה מחייב?', HARD, c.dayOffHard ? 'hard' : 'soft', 'data-chg="dayHard"', true)}
-      ${designOn() && !p ? '' : `<p class="hint">${strictnessHint(c.dayOffHard)}</p>`}</section>`;
-export const hoursSec = (c, notes, p = '') => `<section class="dr-sec">${designOn() && !p
+      ${p ? `<p class="hint">${strictnessHint(c.dayOffHard)}</p>` : ''}</section>`;
+export const hoursSec = (c, notes, p = '') => `<section class="dr-sec">${!p
   ? `<div class="a-help-head"><h3>שעות</h3>${toolHelp('hoursHelp', 'שעות', `${notes.hours} ${strictnessHint(c.windowHard)}`)}</div>`
   : '<h3>שעות</h3>'}
       <div class="times"><label class="field">לא לפני <input type="time" data-chg="notBefore" data-k="notBefore" value="${esc(c.notBefore)}"></label>
       <label class="field">לא אחרי <input type="time" data-chg="notAfter" data-k="notAfter" value="${esc(c.notAfter)}"></label></div>
-      ${designOn() && !p ? '' : `<p class="hint">${esc(notes.hours)}</p>`}
+      ${p ? `<p class="hint">${esc(notes.hours)}</p>` : ''}
       ${seg(`${p}winHard`, 'עד כמה זה מחייב?', HARD, c.windowHard ? 'hard' : 'soft', 'data-chg="winHard"', true)}
-      ${designOn() && !p ? '' : `<p class="hint">${strictnessHint(c.windowHard)}</p>`}</section>`;
-export const busySec = (c, p = '') => `<section class="dr-sec">${designOn() && !p
+      ${p ? `<p class="hint">${strictnessHint(c.windowHard)}</p>` : ''}</section>`;
+export const busySec = (c, p = '') => `<section class="dr-sec">${!p
   ? `<div class="a-help-head"><h3 id="busyH">זמן תפוס</h3>${toolHelp('busyHelp', 'זמן תפוס', 'עבודה, אימון: החיפוש לא ישבץ שיעורים בזמנים האלה.')}</div>`
   : `<h3 id="${p}busyH">זמן תפוס</h3><p class="hint">עבודה, אימון: החיפוש לא ישבץ שיעורים בזמנים האלה.</p>`}
       <div role="group" aria-labelledby="${p}busyH">${c.blocks.map(blockRow).join('')}</div>
       ${c.blocks.length < MAX_BLOCKS ? `<button type="button" class="btn" data-act="blkAdd" data-k="blkAdd">+ הוסף זמן תפוס</button>` : ''}</section>`;
-export const moreSec = (c, p = '') => `<section class="dr-sec">${designOn() && !p
+export const moreSec = (c, p = '') => `<section class="dr-sec">${!p
   ? `<div class="a-help-head"><h3>עוד אפשרויות</h3>${toolHelp('morePrefsHelp', 'עוד אפשרויות', 'שתי בחינות באותו תאריך ובאותה שעה לא נכנסות בכל מקרה, כי אי אפשר לגשת לשתיהן.')}</div>`
   : '<h3>עוד אפשרויות</h3>'}
       <label class="field">תקרת נ״ז לסמסטר <input type="number" inputmode="decimal" min="0" step="0.5" placeholder="ללא"
@@ -113,9 +112,16 @@ export const moreSec = (c, p = '') => `<section class="dr-sec">${designOn() && !
         .map((n) => `<option value="${n}"${(c.maxDays ?? '') === n ? ' selected' : ''}>${n || 'ללא'}</option>`)
         .join('')}</select></label>
       <label class="check"><input type="checkbox" data-chg="examsForbid" data-k="examsForbid"${c.examsSameDay === 'forbid' ? ' checked' : ''}> לאסור 2 בחינות באותו יום</label>
-      ${designOn() && !p ? '' : '<p class="hint">שתי בחינות באותו תאריך ובאותה שעה לא נכנסות בכל מקרה, כי אי אפשר לגשת לשתיהן.</p>'}
+      ${p ? '<p class="hint">שתי בחינות באותו תאריך ובאותה שעה לא נכנסות בכל מקרה, כי אי אפשר לגשת לשתיהן.</p>' : ''}
       <label class="check"><input type="checkbox" data-chg="includeFull" data-k="includeFull"${c.includeFull ? ' checked' : ''}> לכלול קבוצות מלאות</label>
       <label class="check"><input type="checkbox" data-chg="split" data-k="split"${c.split ? ' checked' : ''}> להציג גם הרצאה ותרגול מופרדים</label></section>`;
+
+const PANEL_SCOPE = [['year', 'כל השנה'], ['א', 'סמסטר א׳'], ['ב', 'סמסטר ב׳']];
+const PRIO_NAME = { friends: 'חברים', progress: 'התקדמות בתואר' };
+// One weight: a radio group named by its row, each radio named by its step; the scale's words are shown once, above the columns.
+const prioRow = (k, name, cur) => `<fieldset class="prio-row"><legend>${esc(name)}</legend>${SCALE.map(
+  ([v, t]) => `<label><input type="radio" name="w-${k}" value="${v}"${v === cur ? ' checked' : ''} data-k="w-${k}-${v}" data-chg="w" data-w="${k}"
+    aria-label="${t}"></label>`).join('')}</fieldset>`;
 
 function prefsPanel() {
   const { state, data } = app,
@@ -138,39 +144,35 @@ function prefsPanel() {
       <button type="button" class="btn" data-act="clearPins" data-k="clearPins">${icon('pin')} נקה נעיצות</button></section>`
         : ''
     }
-    <section class="dr-sec">${designOn() ? `<div class="a-help-head"><h3>איפוס העדפות</h3>${toolHelp('resetPrefsHelp', 'איפוס העדפות',
+    <section class="dr-sec"><div class="a-help-head"><h3>איפוס העדפות</h3>${toolHelp('resetPrefsHelp', 'איפוס העדפות',
       'מחזיר את התכנון לשנה והעמסה מאוזנת, את המשקלים, הימים והשעות, תקרת הנ״ז, בחינות באותו יום, ' +
-      'קבוצות מלאות והפרדת הרצאה ותרגול לברירת המחדל. המצב האישי, הקורסים, הנעיצות, הזמן התפוס והחברים לא משתנים.')}</div>` : ''}
-      <button type="button" class="btn" data-act="resetPrefs" data-k="resetPrefs">איפוס העדפות</button>
-      ${designOn() ? '' : `<p
-        class="hint">מחזיר את התכנון לשנה והעמסה מאוזנת, את המשקלים, הימים והשעות,
-        תקרת הנ״ז, בחינות באותו יום, קבוצות מלאות והפרדת הרצאה ותרגול לברירת המחדל. המצב האישי, הקורסים, הנעיצות, הזמן התפוס והחברים לא משתנים.</p>`}</section>
-    ${designOn() ? '' : `<footer class="dr-foot"><button type="button" class="btn ghost" data-act="backup" data-k="backup">${icon('copy')} העתק קישור גיבוי מלא</button>
-      <p class="hint">פרטי: כולל את כל המצב שלך. לשימוש רק במכשירים שלך.</p></footer>`}`;
+      'קבוצות מלאות והפרדת הרצאה ותרגול לברירת המחדל. המצב האישי, הקורסים, הנעיצות, הזמן התפוס והחברים לא משתנים.')}</div>
+      <button type="button" class="btn" data-act="resetPrefs" data-k="resetPrefs">איפוס העדפות</button></section>`;
+  // design A's panel (owner 2026-12-08): the scope and the load as short rows, the weights as one table with the scale named once
   return `
     ${
       app.sem['ב']
-        ? `<section class="dr-sec">${designOn() ? '' : '<h3>תכנון</h3>'}
-      ${seg('scope', 'לתכנן', SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
-      ${scopeOf(state.scope) === 'year' ? seg('load', 'איפה להעמיס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
+        ? `<section class="dr-sec prefs-plan">
+      ${seg('scope', 'תקופה', PANEL_SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
+      ${scopeOf(state.scope) === 'year' ? seg('load', 'עומס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
         : ''
     }
-    <section class="dr-sec"><h3${designOn() ? ' class="a-tool-key"' : ''}>מה חשוב לך?</h3>
-      ${WEIGHTS.filter(([k]) => k !== 'examSpread' || data.examsPublished)
-        .map(([k, t]) =>
-          seg(`w-${k}`, t, SCALE, nearestStep(state.weights[k], [0, 1, 3, 5]), `data-chg="w" data-w="${k}"`, true)
-        )
-        .join('')}</section>
-    ${designOn() ? details('prefs-more', 'עוד הגדרות', more, 1) : more}`;
+    <section class="dr-sec"><h3 class="a-tool-key" id="prioTitle">עדיפויות</h3>
+      <div class="prio" role="group" aria-labelledby="prioTitle"><div class="prio-scale" aria-hidden="true"><span></span>${
+        SCALE.map(([, t]) => `<span>${t === 'לא חשוב' ? 'לא' : t}</span>`).join('')}</div>${
+        WEIGHTS.filter(([k]) => k !== 'examSpread' || data.examsPublished)
+          .map(([k, t]) => prioRow(k, PRIO_NAME[k] ?? t, nearestStep(state.weights[k], [0, 1, 3, 5])))
+          .join('')}</div></section>
+    ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
 }
 
 function friendsPanel() {
   const { state } = app,
     known = allGroupIds();
   const mine = `<label class="field col">השם שלי בקישור <input type="text" maxlength="60" data-chg="myName" data-k="myName" value="${esc(state.name)}"></label>
-      <button type="button" class="btn fr-wide" data-act="share" data-k="copyMine">${icon('copy')} העתק את הקישור שלי</button>
-      <button type="button" class="btn fr-wide" data-act="shareOut" data-k="shareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
-      <p class="hint">הקישור כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים.</p>`;
+      <div class="out-actions"><button type="button" class="btn" data-act="copyShare" data-k="copyMine">${icon('copy')} העתק קישור</button>
+      <button type="button" class="btn" data-act="shareOut" data-k="shareOut">${icon('share')} שתף</button></div>
+      <p class="hint">שם וקבוצות של החלופה המוצגת. בלי ציונים.</p>`;
   const row = (f, i) => {
     const miss = f.groups.filter((g) => !known.has(g)).length;
     return `<div class="frow"><span class="av lg" aria-hidden="true">${esc(initials(f.name))}</span>
@@ -186,26 +188,18 @@ function friendsPanel() {
       <label class="check"><input type="checkbox" data-chg="factive" data-i="${i}" data-k="fa-${i}"${f.active ? ' checked' : ''}> להציג במערכת</label></div></div>`;
   };
   return `
-    <section class="dr-sec fr-sec">${designOn()
-      ? `<div class="a-help-head"><h3 class="a-tool-key">הוספת חבר</h3>${toolHelp('friendHow', 'הוספת חבר', 'בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.')}</div>`
-      : '<h3>הוספת חבר</h3><p class="hint" id="friendHow">בקשו מחבר ללחוץ על ״שתף״ ולשלוח לכם את הקישור, והדביקו אותו כאן.</p>'}
+    <section class="dr-sec fr-sec" id="friendsAddSec"><h3 class="a-tool-key">הוספת חבר</h3>
       <form id="addFriendForm" class="row"><label for="friendUrl" class="sr">קישור שחבר שלח</label>
-        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="ltr" data-k="friendUrl" placeholder="הדביקו קישור" value="${esc(ui.friendUrl)}"
-          aria-describedby="friendHow${ui.friendMsg ? ' friendErr' : ''}"${ui.friendMsg ? ' aria-invalid="true"' : ''}>
+        <input id="friendUrl" type="text" inputmode="url" autocomplete="off" dir="auto" data-k="friendUrl" placeholder="קישור של חבר" value="${esc(ui.friendUrl)}"${
+          ui.friendMsg ? ' aria-describedby="friendErr" aria-invalid="true"' : ''}>
         <button type="submit" class="btn primary" data-k="addFriend">${icon('user-plus')} הוסף</button></form>
       ${ui.friendMsg ? `<p class="err-text" id="friendErr" role="alert">${icon('alert')} ${esc(ui.friendMsg)}</p>` : ''}
-      <button type="button" class="btn fr-wide" id="openFriendEditor" data-act="openFriendEditor" data-k="openFriendEditor">הזנת מערכת של חבר</button></section>
-    <section class="dr-sec fr-sec">${designOn()
-      ? `<div class="a-help-head"><h3>החברים שלי</h3>${toolHelp('friendsListHelp', 'החברים שלי', 'הדביקו למעלה קישור שחבר שלח, או הזינו את המערכת שלו ידנית.')}</div>`
-      : '<h3>החברים שלי</h3>'}${
-      state.friends.map(row).join('') ||
-      `<div
-      class="fr-empty">${icon('user-plus')}<p><b>עוד אין חברים</b></p>${designOn() ? '' : `<p
-      class="hint">הדביקו למעלה קישור שחבר שלח, או הזינו את המערכת שלו ידנית.</p>`}</div>`
+      <button type="button" class="linklike fr-manual" id="openFriendEditor" data-act="openFriendEditor" data-k="openFriendEditor">או הזנה ידנית<span
+        class="sr"> של מערכת של חבר</span></button></section>
+    <section class="dr-sec fr-sec" id="friendsListSec"><h3>החברים שלי (${state.friends.length})</h3>${
+      state.friends.map(row).join('') || '<p class="hint fr-none">אין עדיין.</p>'
     }</section>
-    ${designOn() ? details('friends-mine', 'הקישור שלי', mine, 1)
-      : `<section class="dr-sec fr-sec"><h3>הקישור שלי</h3>
-      ${mine}</section>`}`;
+    ${details('friends-mine', 'הקישור שלי', mine, 1)}`;
 }
 
 // A pair lists each semester under its own heading, each against its own data file; a single result has one untitled part.
@@ -217,16 +211,14 @@ const regParts = (r) =>
 // Lecturers chosen from a lesson's popover: one row each, with a remove button. Shown only once there is one.
 const lecturerSec = (L) =>
   (Object.keys(L).length
-    ? `<section class="dr-sec">${designOn()
-      ? `<div class="a-help-head"><h3>מרצים</h3>${toolHelp('lecturersHelp', 'מרצים', 'בוחרים מתוך חלון השיעור בלוח.')}</div>`
-      : '<h3>מרצים</h3>'}<ul class="plain">${Object.entries(L)
+    ? `<section class="dr-sec"><div class="a-help-head"><h3>מרצים</h3>${toolHelp('lecturersHelp', 'מרצים', 'בוחרים מתוך חלון השיעור בלוח.')}</div><ul class="plain">${Object.entries(L)
         .map(
           ([name, mode]) => `<li>${
             mode === 'avoid' ? 'להימנע מקבוצות של ' : 'להעדיף את '
           }<b>${esc(lecturerText(name))}</b> <button type="button" class="btn sm" data-act="lecturerDrop" data-name="${esc(name)}"
   aria-label="${esc(`הסר את ${lecturerText(name)}`)}">הסר</button></li>`
         )
-        .join('')}</ul>${designOn() ? '' : '<p class="hint">בוחרים מתוך חלון השיעור בלוח.</p>'}</section>`
+        .join('')}</ul></section>`
     : '');
 
 export function registrationText(r) {
@@ -259,7 +251,7 @@ function regPanel() {
           gs = c.groups.filter((g) => res.groups.includes(g.id));
         return `<li class="c${colors.get(cid) ?? 7}"><span class="dot" aria-hidden="true"></span><div class="grow"><b>${esc(c.name)}</b>
       ${res.split?.includes(cid) ? `<span class="tag warn">${esc(SPLIT_TAG)}</span>` : ''}
-      <span class="hint">${esc(cid)} · <span class="nw">${c.credits} נ״ז</span></span>
+      <span class="hint"><bdi dir="ltr">${esc(cid)}</bdi> · <span class="nw">${c.credits} נ״ז</span></span>
       <p>${gs
         .map((g) => {
           const back = backups(data, res, g.id, app.state.constraints);
@@ -281,12 +273,10 @@ function regPanel() {
       })
       .join('');
   const parts = regParts(raw);
-  // A: when every listed group was read at the same time, the list says it once ("המקומות נכונים ל-21.10, 21:13") and each group only its state; a group
+  // when every listed group was read at the same time, the list says it once ("המקומות נכונים ל-21.10, 21:13") and each group only its state; a group
   // with a time of its own, or none, keeps its own text
-  const sharedAt = designOn()
-    ? sharedFreshAt(parts.flatMap((p) => p.res.courses.flatMap((cid) =>
-        p.data.courses[cid].groups.filter((g) => p.res.groups.includes(g.id)).map((g) => groupFreshParts(g, seatsAt(cid, p.data))))))
-    : '';
+  const sharedAt = sharedFreshAt(parts.flatMap((p) => p.res.courses.flatMap((cid) =>
+    p.data.courses[cid].groups.filter((g) => p.res.groups.includes(g.id)).map((g) => groupFreshParts(g, seatsAt(cid, p.data))))));
   const exams = parts
     .flatMap((p) => p.res.exams)
     .filter((e) => e.kind === 'בחינה')
@@ -294,7 +284,7 @@ function regPanel() {
   return [
     'רשימה להרשמה',
     `<p class="hint">חלופה ${ui.cur + 1} מתוך ${ui.last.results.length}. ההרשמה עצמה נעשית באפקה-נט.</p>${
-      designOn() ? `<p class="hint">${disclaimerHtml(app.settings.counselingUrl)}</p>` : '' // A: the moment a student goes to register, and the board no longer says it
+      `<p class="hint">${disclaimerHtml(app.settings.counselingUrl)}</p>` // the moment a student goes to register, and the board no longer says it
     }${sharedAt ? `<p class="hint">המקומות נכונים ל-${esc(sharedAt)}</p>` : ''}
     ${parts
       .map(
@@ -323,25 +313,15 @@ export function icsParts(r) {
   return parts.every((p) => p.dates) ? parts : null;
 }
 
-// Step 3: preferences, then friends, laid out like the status page (style.css .step-page); the search re-runs after every change.
-export function renderPrefs() {
-  if (designOn()) return renderWishesAndFriends();
-  $('prefs').innerHTML =
-    `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2><p class="me-step">סמנו מה חשוב לכם במערכת והוסיפו חברים. המערכות מתעדכנות לבד.</p></div>
-    <div class="me-grid halves">
-      <section class="me-card dr-body" aria-labelledby="prefsPrefs"><h2 id="prefsPrefs">העדפות</h2>${prefsPanel()}</section>
-      <section class="me-card dr-body" aria-labelledby="friendsTitle"><h2 id="friendsTitle">חברים</h2>${friendsPanel()}</section></div>
-    <div class="me-foot"><span class="hint">כל שינוי נשמר מיד.</span><a class="btn primary" href="#">הבא: מערכות</a></div>`;
-}
-
-// Design A: the wishes and the friends are two tools (#prefs and #friends), each with its own labelled heading the shell can focus. The wishes carry
+// The wishes and the friends are two tools (#prefs and #friends), each with its own labelled heading the shell can focus. The wishes carry
 // a link to the friends: a bookmark to #prefs used to hold both.
-function renderWishesAndFriends() {
+export function renderPrefs() {
   keepFolds($('prefs')); keepFolds($('friends'));
-  $('prefs').innerHTML = `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2>
-      <p class="a-friends-link"><a href="#friends">${icon('users')} חברים</a></p></div>
+  $('prefs').innerHTML = `<div class="me-head"><h2 id="prefsTitle" tabindex="-1">מה חשוב לי</h2>${
+    panelTourBtn('panel-wishes', 'מה חשוב לי')}</div>
     <section class="me-card dr-body" aria-label="העדפות">${prefsPanel()}</section>`; // A: the tool's own heading is the one (no second "העדפות")
-  $('friends').innerHTML = `<div class="me-head"><h2 id="friendsPageTitle" tabindex="-1">חברים</h2></div>
+  $('friends').innerHTML = `<div class="me-head"><h2 id="friendsPageTitle" tabindex="-1">חברים</h2>${
+    panelTourBtn('panel-friends', 'חברים')}</div>
     <section class="me-card dr-body" aria-labelledby="friendsPageTitle">${friendsPanel()}</section>`;
 }
 
@@ -365,69 +345,71 @@ function advisorPanel() {
   ${printable ? `<button type="button" class="btn" data-act="advisor" data-k="advisor">${icon('file')} הדפסה</button>` : ''}
   <button type="button" class="btn" data-act="advisorCopy" data-k="advisorCopy">${icon('copy')} העתק טקסט</button>
   ${advisorPdfNote()}
-  ${printable && !designOn() ? '<p class="hint advisor-hint">לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.</p>' : ''}`
+`
   ];
 }
 // ---------- design A: the take-out tool (#out), and the information panel of the ☰ menu ----------
 // One tool for everything that leaves the site: the registration list (copy, calendar file), the advisor summary (PDF, print, copy) and the links
 // (to friends, a full backup). The panels above fill it, so the drawer and the tool cannot drift apart. The advisor PDF belongs to this tool: it is
 // built when the tool renders and dropped when the tool is left (ui-shell.js applyShell), never by ☰ opening or a drawer closing.
-const outCard = (id, title, body, actions = '') =>
-  `<section class="me-card dr-body out-sec" aria-labelledby="${id}">${id === 'outAdv' && !/\bGSA\//.test(navigator.userAgent)
-    ? `<div class="a-help-head"><h2 id="${id}">${title}</h2>${toolHelp('outAdvisorHelp', title, 'לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.')}</div>`
-    : `<h2 id="${id}"${id === 'outReg' ? ' class="a-tool-key"' : ''}>${title}</h2>`}${actions ? `<div class="out-actions">${actions}</div>` : ''}${body}</section>`;
 export function renderOut() {
   const box = $('out');
   if (!box || box.hidden || !app.data || !app.state || app.loadFailed) return;
+  keepFolds(box);
   // a re-render replaces the buttons and the heading: focus that was inside goes back to the same key or id
   const had = box.contains(document.activeElement) ? document.activeElement : null,
     key = had && (had.dataset.k ? `[data-k="${CSS.escape(had.dataset.k)}"]` : had.id && `#${CSS.escape(had.id)}`);
   const [regTitle, regBody, regActions] = regPanel(),
     [advTitle, advBody, advActions] = advisorPanel();
+  const advHelp = !/\bGSA\//.test(navigator.userAgent)
+    ? toolHelp('outAdvisorHelp', advTitle, 'לא נפתחת הדפסה? בדפדפן שבתוך אפליקציה היא לא תמיד עובדת. אפשר לשתף את ה-PDF.')
+    : '';
   // keys of their own: the friends and wishes tools hold "copyMine", "shareOut" and "backup" and are hidden, but before this tool in the page
+  // owner 2026-12-08: two short sections, each a row of buttons and a one-line hint
   const share = `<div class="out-actions">
-    <button type="button" class="btn" data-act="share" data-k="outShare">${icon('copy')} העתק את הקישור שלי</button>
-    <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף (וואטסאפ ועוד)</button>
-    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור גיבוי מלא</button></div>
-    <p class="hint">הקישור לחברים כולל רק את השם ואת הקבוצות של החלופה המוצגת, בלי ציונים. קישור הגיבוי פרטי: הוא כולל את כל המצב שלכם, לשימוש רק במכשירים שלכם.</p>`;
-  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא את המערכת</h2></div>${outCard('outReg', regTitle, regBody, regActions)}${
-    outCard('outAdv', advTitle, advBody, advActions)
-  }${outCard('outShareSec', 'שיתוף וגיבוי', share)}`;
+    <button type="button" class="btn" data-act="copyShare" data-k="outShare">${icon('copy')} העתק קישור</button>
+    <button type="button" class="btn" data-act="shareOut" data-k="outShareOut">${icon('share')} שתף</button></div>
+    <p class="hint">שם וקבוצות של החלופה המוצגת. בלי ציונים.</p>`;
+  const backup = `<div class="out-actions">
+    <button type="button" class="btn" data-act="backup" data-k="outBackup">${icon('copy')} העתק קישור<span class="sr"> גיבוי</span></button>
+    <button type="button" class="btn" data-act="backupFile" data-k="outBackupFile">${icon('download')} שמור קובץ<span class="sr"> גיבוי</span></button>
+    <button type="button" class="btn" data-act="backupLoad" data-k="outBackupLoad">${icon('upload')} טען קובץ<span class="sr"> גיבוי</span></button></div>
+    <p class="hint">כל נתוני המערכת, בלי הלמידה. לשמור אצלכם.</p>`;
+  box.innerHTML = `<div class="me-head"><h2 id="outTitle" tabindex="-1">להוציא</h2>${
+    panelTourBtn('panel-out', 'להוציא')}</div>${
+    details('out-reg', regTitle, `<div class="out-fold-body">${regActions ? `<div class="out-actions">${regActions}</div>` : ''}${regBody}</div>`, 1)
+  }${
+    details('out-adv', advTitle, `<div class="out-fold-body">${advHelp}${advActions ? `<div class="out-actions">${advActions}</div>` : ''}${advBody}</div>`, 1)
+  }<section class="me-card dr-body out-sec" aria-labelledby="outShareSec"><h3 id="outShareSec" class="a-tool-key">שיתוף</h3>${share}</section>
+  <section class="me-card dr-body out-sec" aria-labelledby="outBackupSec"><h3 id="outBackupSec">גיבוי</h3>${backup}</section>`;
   if (key) box.querySelector(key)?.focus({ preventScroll: true });
 }
 
-const UNOFFICIAL = 'כלי עזר לא רשמי, שאינו קשור למכללת אפקה. הנתונים נלקחים מהידיעון הציבורי ועלולים להיות שגויים או ישנים. ההרשמה באפקה-נט היא הקובעת.';
 const LEGAL = [['terms', 'תנאי שימוש'], ['privacy', 'פרטיות ועוגיות'], ['accessibility', 'הצהרת נגישות'], ['contact', 'בקשת הסרה']];
-// What the classic page keeps in its footer and its header line, in one place: the notice, how fresh the data is and who approved the rules, the
-// legal pages, the report address and the counselling page (both only when settings.json gives them).
+// The notice, how fresh the data is and who approved the rules, the legal pages, the report address and the counselling page (both only when
+// settings.json gives them).
 function infoPanel() {
   const { data, state, settings } = app,
     report = data && state ? reportHref() : '',
     counsel = settings.counselingUrl;
-  // A: the freshness sentence in design A's words (the failed and never-checked states say so), the legal line in full: the board's strip says them short
-  const f = data && (designOn() ? freshnessA : freshness)(boardStatus(), data.fetchedAt),
+  // the freshness sentence (the failed and never-checked states say so), the legal line in full: the board's strip says them short
+  const f = data && freshnessA(boardStatus(), data.fetchedAt),
     approved = data && state && approvedOn(settings, data.program, data.startYear),
     conflicts = state ? conflictsFor(settings, state.program, state.startYear) : [];
   const linkA = (href, text) => `<li><a href="${esc(href)}" target="_blank" rel="noopener"><span>${text}</span>
     ${icon('external-link')}<span class="sr"> (נפתח בלשונית חדשה)</span></a></li>`;
-  const links = designOn()
-    ? LEGAL.map(([id, text]) => linkA(`legal.html#${id}`, text))
-      .concat(report ? [linkA(report, 'דיווח על טעות')] : [])
-      .concat(counsel ? [linkA(counsel, 'הכוון אקדמי')] : [])
-    : LEGAL.map(([id, text]) => `<li><a href="legal.html#${id}">${text}</a></li>`)
-    .concat(report ? [`<li><a href="${esc(report)}">דיווח על טעות</a></li>`] : [])
-    .concat(counsel ? [`<li><a href="${esc(counsel)}" target="_blank" rel="noopener">הכוון אקדמי<span class="sr"> (נפתח בחלון חדש)</span></a></li>`] : []);
+  const links = LEGAL.map(([id, text]) => linkA(`legal.html#${id}`, text))
+    .concat(report ? [linkA(report, 'דיווח על טעות')] : [])
+    .concat(counsel ? [linkA(counsel, 'הכוון אקדמי')] : []);
   return [
     'מידע',
-    `<section class="dr-sec info-sec"><h3>על הכלי</h3>${designOn()
-      ? `<p>${esc(LEGAL_LINE)}</p><p>כלי עזר לא רשמי, שאינו קשור למכללת אפקה. הנתונים נלקחים מהידיעון הציבורי ועלולים להיות שגויים או ישנים.</p>`
-      : `<p>${esc(UNOFFICIAL)}</p>`}</section>
-    ${f ? `<section class="dr-sec info-sec"><h3>הנתונים</h3><p class="hint">${esc(f.text)}${approved ? ` · ${esc(approvedText(approved))}` : ''}</p>${designOn() ? `
-      <p class="hint">לפני ההרשמה מומלץ להתייעץ עם יועץ לימודים.</p>` : ''}
+    `<section class="dr-sec info-sec"><h3>על הכלי</h3><p>${esc(LEGAL_LINE)}</p>
+      <p>כלי עזר לא רשמי, שאינו קשור למכללת אפקה. הנתונים נלקחים מהידיעון הציבורי ועלולים להיות שגויים או ישנים.</p></section>
+    ${f ? `<section class="dr-sec info-sec"><h3>הנתונים</h3><p class="hint">${esc(f.text)}${approved ? ` · ${esc(approvedText(approved))}` : ''}</p>
+      <p class="hint">לפני ההרשמה מומלץ להתייעץ עם יועץ לימודים.</p>
       ${approved ? '' : `<p class="hint">${esc(RULES_UNAPPROVED)} בדקו מול היועץ לפני ההרשמה.</p>`}
       ${conflicts.map((c) => `<p class="hint warn-text">${icon('alert')} ${esc(conflictLine(c))}</p>`).join('')}</section>` : ''}
-    <section class="dr-sec info-sec"><h3>קישורים</h3><ul class="plain info-links">${links.join('')}</ul></section>`,
-    designOn() ? '' : '<button type="button" class="btn" data-act="menu" data-k="infoBack">חזרה לתפריט</button>'
+    <section class="dr-sec info-sec"><h3>קישורים</h3><ul class="plain info-links">${links.join('')}</ul></section>`
   ];
 }
 
@@ -437,13 +419,26 @@ const FAQ = [
   ['צריך להירשם או להתחבר?', 'לא. אין חשבון. הכול נשמר בדפדפן שבו השתמשתם.'],
   ['כבר יש לי מערכת. אפשר לשנות בה רק קורס אחד?',
     'כן. בראש הדף עוברים ל"שיפור מערכת קיימת", טוענים את המערכת, מסמנים איזה קורס יכול לזוז ומבקשים הצעות. "העתק שינויים" נותן מה להוסיף ומה להסיר באפקה-נט.'],
-  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "לתכנן", בוחרים "רק א׳" או "רק ב׳". "שנה" בונה זוג מערכות, אחת לכל סמסטר.'],
+  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "תקופה", בוחרים "סמסטר א׳" או "סמסטר ב׳". "כל השנה" בונה זוג מערכות, אחת לכל סמסטר.'],
   ['למה קורס לא נכנס למערכת?',
     'מעל המערכת כתוב אילו קורסים לא נכנסו לחלופה הזו. ב"קורסים" קורס חובה שלא נכנס מסומן "לא נכנס למערכת" עם הסיבה, וקורס שחסרה לו דרישת קדם מופיע ב"חסומים".'],
   ['איך נרשמים בפועל?',
     'ב"להוציא" פותחים את "רשימה להרשמה" ומעתיקים משם את מספרי הקבוצות לאפקה-נט ("העתק הכל" מעתיק את כל הרשימה). ההרשמה עצמה נעשית רק באפקה-נט.'],
-  ['איך מוסיפים חבר?', 'ב"חברים" מדביקים קישור שחבר שלח, או בוחרים "הזנת מערכת של חבר". שיעור משותף מסומן בלוח.'],
-  ['איך מעבירים את המערכת לטלפון?', 'ב"להוציא" לוחצים "העתק קישור גיבוי מלא" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם.'],
+  ['איך מוסיפים חבר?', 'ב"חברים" מדביקים קישור שחבר שלח, או בוחרים "הזנה ידנית". שיעור משותף מסומן בלוח.'],
+  ['איך מעבירים את המערכת לטלפון?',
+    'ב"להוציא", תחת "גיבוי", לוחצים "העתק קישור" ופותחים את הקישור בטלפון. הקישור כולל את הנתונים שלכם, אז שומרים אותו לעצמכם. ' +
+    'אפשר גם לבחור "שמור קובץ" ולפתוח את הקובץ בטלפון דרך "טען קובץ". נתוני הלמידה אינם כלולים.'],
+  ['איך מתכננים את תקופת המבחנים?',
+    'בלשונית "למידה" בוחרים לכל קורס מועד א׳, מועד ב׳ או דחייה, בודקים התנגשויות והשלכות, ומתאימים שליטה ושעות לימוד. ' +
+    'לוח הלימוד מתעדכן מיד; אפשר להזיז שעות לימוד, לסמן בוצע, לנעול ימים ולייצא ליומן נפרד. ' +
+    'בלשוניות הנוספות מכוונים שעות לימוד ביום ומוצאים הוראות למטלות Moodle ביומן. הלוח נשמר במכשיר הזה בלבד.'],
+  ['איך רואים מה השתנה במערכת הרשומה?',
+    'ב"שיפור מערכת קיימת", אחרי שטוענים מערכת, מסמנים "המערכת כבר רשומה במכללה". ' +
+    'בביקורים הבאים האתר מציג שינויים בקבוצות, בשעות, בחדרים, במרצים ובבחינות כשנתוני הידיעון מתעדכנים. ' +
+    '"ראיתי" מאשר את השינויים ומעדכן את נקודת ההשוואה.'],
+  ['איך שומרים ומשווים כמה מערכות?',
+    'ב"שיפור מערכת קיימת", במסך "שינויים", שומרים עד חמש מערכות בשמות. ' +
+    'אפשר להשוות כל מערכת שמורה למערכת שמוצגת על הלוח, לעבור אליה או למחוק אותה.'],
   ['מאיפה תאריכי הבחינות?', 'מהידיעון של המכללה. המועדים המחייבים הם של המכללה.'],
   ['מה ההבדל בין תוכנית, מסלול ומחזור?',
     'תוכנית היא המחלקה (למשל הנדסה מכנית). מסלול הוא יום או ערב, ובאתר בוחרים אותם יחד, למשל "הנדסה מכנית (ערב)". מחזור הוא השנה שבה התחלתם ללמוד.']
@@ -460,15 +455,15 @@ function faqPanel() {
 const PANELS = { reg: regPanel, advisor: advisorPanel, menu: menuPanel, info: infoPanel, faq: faqPanel };
 // A: the ☰ rows that open a page of their own inside the menu's sheet, with "חזרה לתפריט" back to the row
 const MENU_PAGES = { info: 'menu-info', faq: 'menu-faq' };
-// the ☰ menu and its pages are a modal side sheet; under A nothing else opens as a drawer
-const sideSheet = (name) => name === 'menu' || (designOn() && name in MENU_PAGES);
+// the ☰ menu and its pages are a modal side sheet; nothing else opens as a drawer
+const sideSheet = (name) => name === 'menu' || name in MENU_PAGES;
 export function renderDrawer() {
   if (!ui.panel) return;
   keepFolds($('drawer'));
-  const onTitle = designOn() && document.activeElement?.id === 'drawerTitle'; // the heading that took focus when the panel changed (A)
+  const onTitle = document.activeElement?.id === 'drawerTitle'; // the heading that took focus when the panel changed
   // actions: a row that stays under the header while the body scrolls
   const [title, body, actions = ''] = PANELS[ui.panel]();
-  const back = designOn() && ui.panel in MENU_PAGES
+  const back = ui.panel in MENU_PAGES
     ? '<button type="button" class="btn icon-btn ghost info-back" data-act="menu" data-k="infoBack" aria-label="חזרה לתפריט">→</button>'
     : '';
   $('drawer').innerHTML = `<div class="dr-top"><div class="dr-head">${back}<h2 id="drawerTitle">${title}</h2>
@@ -485,8 +480,7 @@ export function renderDrawer() {
 }
 // ponytail: the modal/docked mode is picked when the drawer opens; resizing across the boundary while it is open keeps the old mode.
 export function openPanel(name, from) {
-  // on a desktop one panel can replace another, with no close between them. A: the file belongs to the take-out tool, not to a drawer (renderOut)
-  if (name !== 'advisor' && !designOn()) dropAdvisorPdf();
+  // one panel can replace another, with no close between them. The file belongs to the take-out tool, not to a drawer (renderOut)
   const d = $('drawer');
   // the ☰ menu is modal and a side sheet, other panels are not: switching between them reopens the dialog in its new mode
   if (d.open && (d.classList.contains('side') !== sideSheet(name) || (sideSheet(name) && !d.classList.contains('modal')))) {
@@ -495,11 +489,11 @@ export function openPanel(name, from) {
     return;
   }
   const switching = d.open;
-  const backTo = designOn() && switching && name === 'menu' ? MENU_PAGES[ui.panel] : null; // the row of the page being left
+  const backTo = switching && name === 'menu' ? MENU_PAGES[ui.panel] : null; // the row of the page being left
   ui.panel = name;
-  if (!(switching && designOn())) ui.opener = from; // A: ☰ -> information -> back is one sheet; closing returns to the ☰ button, not to a gone one
+  if (!switching) ui.opener = from; // ☰ -> information -> back is one sheet; closing returns to the ☰ button, not to a gone one
   renderDrawer();
-  if (switching && designOn()) {
+  if (switching) {
     // The pressed button is gone: a menu page takes the heading; Back returns to its menu row (a fresh dialog keeps its first button).
     const h = backTo ? d.querySelector(`[data-k="${backTo}"]`) : $('drawerTitle');
     if (!backTo) h.tabIndex = -1;
@@ -507,10 +501,10 @@ export function openPanel(name, from) {
   }
   if (!d.open) {
     // modal: native focus trap, inert page, Escape, scrim (::backdrop). The ☰ menu is a side sheet and modal at every width.
-    const modal = sideSheet(name) || matchMedia(SHEET).matches || designOn(); // A: the tool column holds the side, so a drawer is always a sheet
-    d.classList.toggle('modal', modal);
+    // the tool column holds the side, so a drawer is always a sheet
+    d.classList.add('modal');
     d.classList.toggle('side', sideSheet(name));
-    modal ? d.showModal() : d.show();
+    d.showModal();
   }
   if (!sideSheet(name) || matchMedia(SHEET).matches) document.body.classList.add('drawer-open'); // wide: the page does not make room for the menu
 }

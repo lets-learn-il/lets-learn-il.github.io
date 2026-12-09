@@ -5,7 +5,7 @@ import { app, esc, refresh } from './app.js';
 import { yearsOf } from './rules.js';
 import { icon } from './ui-grid.js';
 import {
-  $, ui, seg, YEARS, designOn, firstRun, setFirstRun, firstRunOn, passOpen, termsOk, firstDraft, clearFirstDraft, keepLanding, markOnboarded, markEntered,
+  $, ui, seg, YEARS, firstRun, setFirstRun, firstRunOn, passOpen, termsOk, firstDraft, clearFirstDraft, keepLanding, markOnboarded, markEntered,
   shownTitle, openDetails, keepFolds
 } from './ui-common.js';
 import { stepOf, markOf, nextStep, prevStep, stepLine, yearsFor, startReady } from './first-run.js';
@@ -77,7 +77,8 @@ function footHtml(step) {
     : `<button type="button" class="btn ghost" data-act="frBack" data-k="frBack">${icon('chevron-right')}<span>חזרה</span></button>`;
   const alt =
     first && passOpen()
-      ? '<p class="a-fr-alt"><a href="#edit" data-k="frEdit">יש לך כבר מערכת? שיפור מערכת קיימת</a></p>'
+      ? `<p class="a-fr-alt"><a href="#edit" data-k="frEdit">יש לך כבר מערכת? שיפור מערכת קיימת</a></p>
+        <p class="a-fr-alt">יש קובץ גיבוי? <button type="button" class="linklike" data-act="backupLoad" data-k="frBackupLoad">טעינת קובץ גיבוי</button></p>`
       : '';
   return `<div class="a-fr-foot"><div class="a-fr-btns">${go}${back}</div>${alt}${first ? '' : `<p class="a-fr-legal">${LEGAL_SHORT}</p>`}</div>`;
 }
@@ -99,7 +100,7 @@ function cardHtml() {
 let drawn = '';
 export function renderFirstRun() {
   const host = $('firstRun');
-  if (!host || !designOn()) return;
+  if (!host) return;
   const on = firstRunOn();
   if (passOpen()) keepLanding(app.friendLanding); // a friend's link waits in step 5, and survives a reload with the mark
   document.body.classList.toggle('first-run', on);
@@ -116,14 +117,7 @@ export function renderFirstRun() {
     host.innerHTML = html;
     drawn = html;
   }
-  measureFoot();
 }
-// the sticky foot's height: a focused control scrolls into view above it (design-a.css scroll-padding)
-function measureFoot() {
-  const foot = document.querySelector('.a-fr-foot');
-  document.documentElement.style.setProperty('--fr-foot-h', `${foot ? foot.offsetHeight : 0}px`);
-}
-addEventListener('resize', () => document.body.classList.contains('first-run') && measureFoot());
 
 // A step change: the card is drawn for the new step, at its top, with focus on its heading.
 export function toStep(mark) {

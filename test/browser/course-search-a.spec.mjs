@@ -7,7 +7,7 @@ import { DONE, launch, visit as visitIn } from './helpers.mjs';
 let browser;
 before(async () => { browser = await launch(); });
 after(async () => { await browser?.close(); });
-const visit = (t, size) => visitIn(browser, t, size, DONE, '#courses', 'light', false, false, { design: 'a' });
+const visit = (t, size) => visitIn(browser, t, size, DONE, '#courses', 'light');
 const idle = (page) => page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') !== 'true', null, { timeout: 60000 });
 const groups = (page) => page.locator('#side details[data-key]').evaluateAll((els) => els.map((e) => [e.dataset.key, e.open]));
 const ids = (page) => page.locator('#side [data-course-id]:visible').evaluateAll((els) => els.map((e) => e.dataset.courseId));
@@ -117,10 +117,4 @@ test('phone: query, caret and matching groups survive a completed search; Escape
   assert.equal(await page.locator('#panel').isVisible(), true);
   assert.equal(new URL(page.url()).hash, '#courses');
   assert.equal(await input.evaluate((e) => e === document.activeElement), true);
-});
-
-test('classic keeps its course tool without a search field or row folds', async (t) => {
-  const page = await visitIn(browser, t, 'desktop', DONE, '#courses', 'light', false, false, { design: 'classic' });
-  await page.locator('#side article.course').first().waitFor();
-  assert.equal(await page.locator('#courseQuery, #side .a-course-more, #side .a-crs').count(), 0);
 });

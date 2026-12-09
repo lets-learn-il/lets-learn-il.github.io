@@ -16,7 +16,7 @@ const DECODED_MAX = 262144;
 export const encode = async (obj) =>
   toB64url(await pipe(new TextEncoder().encode(JSON.stringify(obj)), new CompressionStream('deflate')));
 
-export const decode = async (s) => {
+export const decode = async (s, max = DECODED_MAX) => {
   const compressed = fromB64url(s);
   const decompressor = new Response(
     new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate'))
@@ -27,7 +27,7 @@ export const decode = async (s) => {
     const { done, value } = await decompressor.read();
     if (done) break;
     totalBytes += value.length;
-    if (totalBytes > DECODED_MAX) throw new Error('Decompressed size exceeds limit');
+    if (totalBytes > max) throw new Error('Decompressed size exceeds limit');
     chunks.push(value);
   }
   const decompressed = new Uint8Array(totalBytes);
@@ -54,10 +54,28 @@ export const friendLink = async (base, state, groups) => `${base}#f=${await enco
 export const backupLink = async (base, state, edit = null) => `${base}#b=${await encode({ ...state, v: 1, ...(edit ? { edit } : {}) })}`;
 // The longest backup readHash reads (and, decoded, DECODED_MAX bytes: decode). A link over either limit would be copied and then refused.
 export const BACKUP_MAX = 65536;
+export const FILE_MAX = 1048576, FILE_DECODED_MAX = 2097152;
+export const backupFileText = (link, at) => JSON.stringify({ kind: 'afeka-sched-backup', v: 1, at, link });
+export function parseBackupFile(text) {
+  if (new TextEncoder().encode(text).length > FILE_MAX) return { error: 'הקובץ גדול מדי לקובץ גיבוי' };
+  try {
+    const obj = JSON.parse(text);
+    if (obj?.kind === 'afeka-sched-backup' && obj.v === 1 && typeof obj.link === 'string' && obj.link.startsWith('#b='))
+      return { link: obj.link };
+  } catch {}
+  return { error: 'זה לא קובץ גיבוי של האתר' };
+}
 // Would the link be read back? The caller asks before copying a link that carries the edit state.
 export const backupReadable = async (link, { year, semester }) => (await readHash(link.slice(link.indexOf('#')), { year, semester }))?.type === 'backup';
 
-export async function readHash(hash, { year, semester }) {
+export async function readHash(hash, opts) {
+  const result = await readHashValue(hash, opts);
+  if (result?.error && opts.file === true && hash.startsWith('#b='))
+    return { error: result.error.replace('הקישור', 'קובץ הגיבוי').replace('גרסת קישור', 'גרסת קובץ גיבוי') };
+  return result;
+}
+
+async function readHashValue(hash, { year, semester, file = false }) {
   const m = hash.match(/^#([fb])=(.+)$/);
   if (!m) return null;
 
@@ -65,12 +83,13 @@ export async function readHash(hash, { year, semester }) {
   const encoded = m[2];
 
   // Cap input size: friend ≤ 4096, backup ≤ 65536
-  const maxLen = type === 'f' ? 4096 : BACKUP_MAX;
+  const fromFile = file === true && type === 'b';
+  const maxLen = type === 'f' ? 4096 : fromFile ? FILE_MAX : BACKUP_MAX;
   if (encoded.length > maxLen) return { error: 'הקישור פגום' };
 
   let payload;
   try {
-    payload = await decode(encoded);
+    payload = await decode(encoded, fromFile ? FILE_DECODED_MAX : DECODED_MAX);
   } catch {
     return { error: 'הקישור פגום' };
   }

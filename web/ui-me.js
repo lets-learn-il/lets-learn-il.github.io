@@ -6,7 +6,7 @@ import { progressInfo } from './map-layout.js';
 import { askRows } from './ui-dialog.js';
 import { readGradeSheet, parseGradeSheet, skippedRows, gradeChanges, applyGradeChanges, sheetConfirms } from './grade-import.js';
 import { approvedOn } from './settings.js';
-import { creditsGoal, courseCount, conflictsFor, approvedText, conflictLine } from './ui-text.js';
+import { creditsGoal, courseCount, conflictsFor, approvedText, conflictLine, panelTourBtn } from './ui-text.js';
 import {
   STATUS,
   FAILS,
@@ -27,14 +27,11 @@ import {
   keepFolds,
   toast,
   heb,
-  nameHtml,
   listTitle,
   outsideBoxes,
   outsideBox,
   $,
-  ui,
-  toolHelp,
-  designOn
+  ui
 } from './ui-common.js';
 
 // ---------- status page (#me) ----------
@@ -56,31 +53,8 @@ function chip(id, li) {
     n = s.failed[id] ?? 0,
     k = `${li}-${id}`,
     nm = heb(app.data.courses[id].name);
-  if (status(id) === 'exempt' && !designOn())
-    return `<div class="crs" data-st="exempt" aria-disabled="true"><b>${nameHtml(app.data.courses[id].name)}</b> <span class="tag ok">פטור</span></div>`;
   const st = s.passed.includes(id) ? 'passed' : n ? 'failed' : 'none';
-  if (designOn()) return chipA(id, k, nm, st, n);
-  return `<div class="crs" data-st="${st}">${seg(
-    `st-${k}`,
-    nm,
-    STATUS,
-    st,
-    `data-chg="status" data-id="${esc(id)}"`,
-    true
-  )}${
-    st === 'passed' && s.exempt?.includes(id)
-      ? ' <span class="tag ok">פטור</span>' // exempt on the grade sheet: no grade, no attempt
-      : st === 'passed' || st === 'failed' // a failing grade counts in the average too (regulation 9.4.2, 11.4.2)
-        ? `<div class="crs-row"><label class="field grade-f">ציון <input class="grade" type="number" min="0" max="100" inputmode="numeric"
-      aria-label="${esc(`ציון ב${nm}`)}" data-chg="grade" data-cid="${esc(id)}" data-k="grade-${esc(k)}" value="${esc(s.grades[id] ?? '')}"></label>${
-          st === 'passed'
-            ? `
-      <label class="check"><input type="checkbox" data-chg="failedBefore" data-id="${esc(id)}" data-k="fb-${esc(k)}"
-      aria-label="${esc(`נכשלתי בעבר ב${nm}`)}"${n ? ' checked' : ''}> נכשלתי בעבר בקורס זה</label>`
-            : ''}</div>`
-        : ''
-  }${n ? seg(`fc-${k}`, st === 'passed' ? 'כמה פעמים?' : 'כמה פעמים נכשלתי?', FAILS, n, `data-chg="failCount" data-id="${esc(id)}"`, true) : ''}${
-    st === 'none' && askOutside.has(id) ? outsideBoxes(id, k) : ''}${(recWarn[id] ?? []).map((t) => `<p class="hint warn-text">${esc(t)}</p>`).join('')}</div>`;
+  return chipA(id, k, nm, st, n);
 }
 
 function chipA(id, k, nm, st, n) {
@@ -141,8 +115,8 @@ const specForm = (saved) => {
   const aloneName = areas.find((s) => s.id === rule.alone[0])?.name,
     word = PICK_WORD[rule.pick] ?? `${rule.pick} תחומים`;
   const modes = [
-    ['none', 'עוד לא בחרתי'],
-    ...(rule.pick > 1 && aloneName ? [['alone', `${aloneName} בלבד`]] : []),
+    ['none', 'לא נבחרה'],
+    ...(rule.pick > 1 && aloneName ? [['alone', aloneName]] : []),
     ['pick', word]
   ].map(([v, t]) => [v, esc(t)]);
   return `${seg('p-spec', 'התמחות', modes, mode, 'data-chg="specMode"', true)}
@@ -159,7 +133,7 @@ const specForm = (saved) => {
       ${saved.length ? '' : `<p class="hint" role="status">בחרו ${esc(word)}</p>`}`
         : ''
     }
-    ${designOn() ? '' : '<p class="hint">בוחרים התמחות בשנה ג׳. אפשר להשאיר ריק.</p>'}${rule.verified === false ? '<p class="hint">כלל הבחירה עוד לא נבדק מול תוכנית הלימודים הרשמית.</p>' : ''}`;
+    ${rule.verified === false ? '<p class="hint">כלל הבחירה עוד לא נבדק מול תוכנית הלימודים הרשמית.</p>' : ''}`;
 };
 
 // Degree checklist: what each requirement still needs, from the same numbers as the progress bar (progressInfo).
@@ -287,11 +261,8 @@ export function renderMe() {
   const pct = Math.min(100, Math.round(pr.ratio * 100));
   const goal = creditsGoal(pr.earned, pr.required, studyYear(data, state));
   const goalAt = goal.indexOf(' הנדרשים');
-  const progressTop = designOn()
-    ? `<div class="progress-top"><div><b class="a-tool-key">${esc(goalAt < 0 ? goal : goal.slice(0, goalAt))}</b>${pr.required
-      ? `<p class="hint">${esc(goal.slice(goalAt + 1))} · ${pct}%</p>` : ''}</div></div>`
-    : `<div class="progress-top"><span><b>${esc(goal)}</b>${pr.required ? ` · ${pct}%` : ''}</span>${
-      pr.required ? '<span class="hint">יעד 70% (תקנון 11.4.4)</span>' : ''}</div>`;
+  const progressTop = `<div class="progress-top"><div><b class="a-tool-key">${esc(goalAt < 0 ? goal : goal.slice(0, goalAt))}</b>${pr.required
+    ? `<p class="hint">${esc(goal.slice(goalAt + 1))} · ${pct}%</p>` : ''}</div></div>`;
   // Years already studied are open; later years and the other lists sit in a collapsed section.
   // A chosen year opens its own list too (and the earlier ones); without a choice only the earlier years are open.
   const open = state.profile.year ?? studyYear(data, state) - 1;
@@ -305,67 +276,49 @@ export function renderMe() {
         ? `<button type="button" class="btn" data-act="yearPassed" data-li="${l.i}"
     data-k="year-${l.i}">סמן את כל שנה ${esc(l.year)}׳ כ״עברתי״</button>`
         : ''
-    }</div><div class="chips${designOn() ? ' a-crs-list' : ''}">${l.courses.map((id) => chip(id, l.i)).join('')}</div></div>`;
+    }</div><div class="chips a-crs-list">${l.courses.map((id) => chip(id, l.i)).join('')}</div></div>`;
   const sp = specLists(data, state.profile.specs),
     isSpec = (l) => sp.all.has(l.code),
     anyYear = (l) => !isSpec(l) && /חברה ורוח/.test(l.name); // taken in any year: open right after the studied years, not folded among the later lists
   // #side uses 'specOthers'; #me keeps its own fold key
   const others = lists.filter((l) => !past(l) && !isSpec(l) && !anyYear(l)),
     specOthers = lists.filter((l) => isSpec(l) && !sp.chosen.has(l.code));
-  const premarked = (y) =>
-    // ensurePassed (app.js)
-    (y < 2 ? '' : y === 2 ? ' (שנה א׳ מסומנת מראש)' : ` (שנים א׳–${'אבגד'[y - 2]}׳ מסומנות מראש)`);
-  const step = onboarded()
-    ? 'עדכנו מה עברתם או נכשלתם בו. מערכת השעות מתעדכנת לבד.'
-    : `<b>צעד ראשון:</b> סמנו מה כבר עברתם${premarked(studyYear(data, state))}, ואז לחצו ״הבא: קורסים״.`;
   const entry = entryScreen();
   const importBtn = (
     cls
-  ) => `<button type="button" class="btn${cls}" data-act="gradeImport" data-k="gradeImport">${icon('file')} ייבוא מגליון ציונים (PDF)</button>
+  ) => `<button type="button" class="btn${cls}" data-act="gradeImport" data-k="gradeImport">${icon('file')} ייבוא ציונים (PDF)</button>
     <input type="file" id="gradeFile" hidden accept="application/pdf" data-chg="gradeFile">`;
   const gradeMsg = `<p class="hint" id="gradeMsg" role="status">${esc(ui.gradeMsg)}</p>`;
-  const profile = `<section class="me-card profile" aria-labelledby="meProfile">${designOn()
-    ? `<div class="a-help-head"><h2 id="meProfile">פרופיל</h2>${toolHelp('meProfileHelp', 'פרופיל',
-      'יש לכם כמה ציונים? בדקו מול המזכירות איזה מהם נחשב. הקיץ מתוכנן אחרי שנת הלימודים' +
-      (data.specializations?.length ? ' בוחרים התמחות בשנה ג׳. אפשר להשאיר ריק.' : ''))}</div>`
-    : '<h2 id="meProfile">פרופיל</h2>'}
+  // design A's panel (owner 2026-12-08): short labels, the hints in one line, no help button per section
+  const profile = `<section class="me-card profile" aria-labelledby="meProfile"><h2 id="meProfile">פרופיל</h2>
           ${identityPick(state.profile.year, true)}${unverified}
-          ${
-            designOn()
-              ? // A: input format beside the field, the longer advice in the profile's section help
-                `<label class="field">ציון אנגלית (אמירנט או פרק האנגלית בפסיכומטרי) <input type="number" inputmode="numeric" min="50" max="150" step="1" data-chg="amirnet" data-k="amirnet"
-            value="${esc(state.profile.amirnet ?? '')}" aria-describedby="amirnetHint"></label>
-          <p class="hint" id="amirnetHint">50–150. ריק אם לא ידוע.</p>`
-              : `<label class="field">ציון אנגלית (אמירנט או פרק האנגלית בפסיכומטרי) <input type="number" inputmode="numeric" min="50" max="150" step="1" data-chg="amirnet" data-k="amirnet"
-            value="${esc(state.profile.amirnet ?? '')}"><span class="hint">סולם 50–150. ריק אם לא ידוע. יש לכם כמה ציונים? בדקו מול המזכירות איזה מהם נחשב.</span></label>`
-          }
+          <div class="field eng-f"><label for="amirnetIn">ציון אנגלית</label><span class="eng-in"><input id="amirnetIn" type="number" inputmode="numeric" min="50" max="150" step="1"
+            data-chg="amirnet" data-k="amirnet" value="${esc(state.profile.amirnet ?? '')}" aria-describedby="amirnetHint">
+          <span class="hint" id="amirnetHint">אמירנט או פסיכומטרי, <bdi dir="ltr">50–150</bdi></span></span></div>
           ${turnPick(state.profile.turn)}
           ${data.specializations?.length ? `<div class="spec-sec">${specForm(state.profile.specs)}</div>` : ''}
-          <label class="check"><input type="checkbox" data-chg="summer" data-k="summer"${state.profile.summer ? ' checked' : ''}> אני מתכנן/ת סמסטר קיץ השנה</label>
-          ${designOn() ? '' : '<p class="hint">הקיץ מתוכנן אחרי שנת הלימודים</p>'}
+          <label class="check"><input type="checkbox" data-chg="summer" data-k="summer"${state.profile.summer ? ' checked' : ''}> כולל סמסטר קיץ</label>
           ${state.outsideDone.length
             ? `<p class="hint">סימנת שעשית מחוץ לתוכנית:</p>${state.outsideDone.map((n, i) => outsideBox(n, `me-${i}`)).join('')}`
             : ''}
           ${conflictsFor(app.settings, state.program, state.startYear)
             .map((t) => `<p class="hint warn-text">${esc(conflictLine(t))} בדקו מול המחלקה.</p>`)
             .join('')}</section>`;
-  const prog = `<section class="me-card" aria-labelledby="meProg">${designOn() && pr.required
-    ? `<div class="a-help-head"><h2 id="meProg">התקדמות</h2>${toolHelp('meProgressHelp', 'התקדמות', 'יעד 70% (תקנון 11.4.4)')}</div>`
-    : '<h2 id="meProg">התקדמות</h2>'}
+  const prog = `<section class="me-card" aria-labelledby="meProg"><h2 id="meProg">התקדמות</h2>
           <div class="progress">${progressTop}
           ${pr.required // year א׳ has no target: no bar at a meaningless 100%
             ? `<div class="bar" role="progressbar" aria-label="התקדמות בתוכנית" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i
             style="width:${pct}%"></i><span class="target" aria-hidden="true"></span></div>`
             : ''}</div>
+          <div class="me-acts"><button type="button" class="btn" data-act="openMap" data-k="meMap" aria-haspopup="dialog">${icon('map')} מפת התקדמות</button>
+          ${entry ? '' : importBtn('')}</div>${entry ? '' : gradeMsg}
           ${checklist(data, state)}
-          <p class="hint" id="gradeAvg" aria-live="polite">${avgLine()}</p>${
-            designOn() ? `
-          <button type="button" class="btn" data-act="openMap" data-k="meMap" aria-haspopup="dialog">${icon('map')} מפת התקדמות</button>` : ''
-          }
-          ${entry ? '' : importBtn('') + gradeMsg}</section>`;
+          <p class="hint" id="gradeAvg" aria-live="polite">${avgLine()}</p></section>`;
   // A first visit: the import first, the course list only after a choice (enterList).
   if (entry) {
-    el.innerHTML = `<div class="me-entry"><div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2><p class="me-step"><b>צעד ראשון:</b> סמנו מה
+    el.innerHTML = `<div class="me-entry"><div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
+      panelTourBtn('panel-me', 'המצב שלי')
+    }<p class="me-step"><b>צעד ראשון:</b> סמנו מה
       כבר עברתם. הכי מהיר: גליון הציונים מהפורטל.</p></div>
       <div class="me-entry-cards">${profile}${prog}</div>
       <section class="me-card me-choice" aria-labelledby="meChoice"><h2 id="meChoice">איך מסמנים מה עברתם?</h2>
@@ -375,17 +328,13 @@ export function renderMe() {
         ${gradeMsg}</section></div>`;
     return;
   }
-  el.innerHTML = `<div class="me-head${designOn() ? ' a-help-head' : ''}"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${designOn()
-    ? toolHelp('meHelp', 'המצב שלי', 'עדכנו מה עברתם או נכשלתם בו. מערכת השעות מתעדכנת לבד.')
-    : `<p class="me-step">${step}</p>`}</div>
+  el.innerHTML = `<div class="me-head"><h2 id="meTitle" tabindex="-1">המצב שלי</h2>${
+    panelTourBtn('panel-me', 'המצב שלי')}</div>
     <div class="me-grid">
       <div class="me-side">
         ${profile}
         ${prog}
-        ${designOn() ? '<p class="hint">הכול נשמר רק בדפדפן הזה. <a href="legal.html#privacy" target="_blank" rel="noopener">פרטיות<span class="sr"> (נפתח בחלון חדש)</span></a></p>'
-          : `<section class="me-card" aria-labelledby="meData"><h2 id="meData">הנתונים שלי</h2>
-          <p class="hint">הכול נשמר רק בדפדפן הזה. <a href="legal.html#privacy" target="_blank" rel="noopener">פרטיות<span class="sr"> (נפתח בחלון חדש)</span></a></p>
-          <button type="button" class="btn" data-act="eraseAll" data-k="eraseAll">${icon('trash')} מחק את כל הנתונים שלי</button></section>`}
+        <p class="hint">נשמר רק בדפדפן הזה. <a href="legal.html#privacy" target="_blank" rel="noopener">פרטיות<span class="sr"> (נפתח בחלון חדש)</span></a></p>
       </div>
       <section class="me-main" aria-labelledby="meCourses"><h2 id="meCourses" tabindex="-1">קורסים לפי שנה</h2>
         <div id="recordRegWarnings">${regWarnHtml()}</div>
@@ -398,8 +347,7 @@ export function renderMe() {
         ${details('others', 'שנים מתקדמות וקורסים נוספים', others.map(group).join(''), others.length)}
         ${details('meSpecOthers', 'התמחויות אחרות', specOthers.map(group).join(''), specOthers.length)}
       </section>
-    </div>
-    <div class="me-foot"><span class="hint">כל שינוי נשמר מיד.</span><a class="btn primary" href="#courses" data-act="statusDone" data-k="statusDone">הבא: קורסים</a></div>`;
+    </div>`;
 }
 
 // ---------- grade-sheet import (PDF read on this device only, never stored) ----------

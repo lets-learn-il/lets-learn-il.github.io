@@ -225,18 +225,17 @@ export function keptLanding() {
   }
   return null;
 }
-// The pass is open: design A, build mode, a student who has not finished it. The edit page (#edit) is never gated by it.
-export const passOpen = () => designOn() && !isEditHash(location.hash) && firstRun() !== 'done';
+// The pass is open in build mode for students who have not finished it. Improve and Learn do not open the pass.
+export const passOpen = () => location.hash !== '#learn' && !isEditHash(location.hash) && firstRun() !== 'done';
 app.passOpen = passOpen; // app.js asks before it fills in the earlier years (ensurePassed, switchTo)
 app.firstLoad = () => {
-  if (!designOn()) return;
   if (firstRun() === null) setFirstRun(1);
   if (firstRun() === 'done') keepLanding(null); // none after the pass (another tab may have ended it)
   else app.friendLanding ??= keptLanding(); // a friend's link kept for step 5 (a reload finds it)
 };
 // a backup whose restore after "המשך" failed came back at a later load: like that restore, it ends the pass (step 1 would set over it)
 app.restoredRecord = () => {
-  if (designOn() && firstRun() !== 'done') {
+  if (firstRun() !== 'done') {
     setFirstRun('done');
     clearFirstDraft();
   }
@@ -246,11 +245,11 @@ app.restoredRecord = () => {
 export const needsProgram = () => !!app.state && !app.state.programSet && app.catalog.programs.length > 1;
 // the record's own gate: the terms, the track and the study year (improve mode's record asks no more than this)
 export const gatedRecord = () => !!app.state && (!termsOk() || !app.state.profile.year || needsProgram());
-// planning waits for the study year (credits goal and English depend on it), and in design A for the end of the first-run pass
+// planning waits for the study year (credits goal and English depend on it), and for the end of the first-run pass
 export const gated = () => gatedRecord() || (!!app.state && passOpen());
 // The first-run card covers the screen: the pass is open, or the terms are not accepted (improve mode's first visit, or a new TERMS_VERSION). A failed load
 // shows its own message on the board instead.
-export const firstRunOn = () => designOn() && !!app.state && !app.loadFailed && (!termsOk() || passOpen());
+export const firstRunOn = () => location.hash !== '#learn' && !!app.state && !app.loadFailed && (!termsOk() || passOpen());
 export const current = () => ui.last?.results[ui.cur] ?? null; // a search result, or a pair in year scope
 export const shown = () => semResult(current(), ui.sem); // what the grid, pills and popover render
 export const shownData = () => (isPair(current()) ? app.sem[ui.sem] : app.data);
@@ -355,17 +354,7 @@ export const listTitle = (l) => {
 };
 
 export const focusWeek = () => $('week').focus({ preventScroll: false });
-// Each step's page (index.html) and its h2, the focus target when the step is shown.
-export const PAGE = {
-  me: ['me', 'meTitle'],
-  courses: ['courses', 'coursesTitle'],
-  prefs: ['prefs', 'prefsTitle'],
-  plan: ['layout', 'weekTitle'],
-  edit: ['edit', 'editTitle']
-};
-// Design A (web/design.js sets the attribute): the frame of ui-shell.js. Asked here, in a leaf module, so any renderer can ask without importing the shell.
-export const designOn = () => globalThis.document?.documentElement?.dataset?.design === 'a';
-// Design A's alternatives column starts folded to a rail (a wide screen). The choice is kept: read once, then held in this variable, so folding works in a
+// The alternatives column starts folded to a rail (a wide screen). The choice is kept: read once, then held in this variable, so folding works in a
 // window whose storage throws; the write is best effort.
 const ALTS_KEY = 'afeka-sched-v1-alts';
 let altsIsOpen = false;
@@ -387,12 +376,12 @@ export function setAltsOpen(open) {
     /* not kept; the page still folds and opens */
   }
 }
-// the heading to focus: the first shown page's in classic; under A the shell says (ui.titleId: the open tool's, the edit page's or the board's)
-export const shownTitle = () => $(designOn() && ui.titleId ? ui.titleId : Object.values(PAGE).find(([p]) => !$(p).hidden)?.[1]);
+// the heading to focus: the shell says (ui.titleId: the open tool's, the edit page's or the board's; the board's before the first route)
+export const shownTitle = () => $(ui.titleId ?? 'weekTitle');
 
 // state shared by the modules (sem: the shown semester of a year result)
 export const ui = {
-  sheetExpanded: { panel: false, edit: false }, // design A phone sheets; a new tool opens at 60%
+  sheetExpanded: { panel: false, edit: false, learn: false }, // design A phone sheets; a new tool opens at 60%
   worker: null,
   capProbe: null, // { gen, cap, ms, res }: the search one credit above the cap, while it holds for these settings
   probeWorker: null,
@@ -426,6 +415,16 @@ export const ui = {
   whyOpen: new Set(), // A: the course cards' "למה?" that are open (ui-side.js), by course id and reason index
   titleId: null, // A: the id of the heading of what is shown (ui-shell.js applyShell)
   toolOpener: null, // A: the dock button that opened the tool, where the focus returns when it closes
-  nav: null // A: why the address changed: 'open' or 'close' when the shell did it, nothing for a Back or a link
+  nav: null, // A: why the address changed: 'open' or 'close' when the shell did it, nothing for a Back or a link
+  learnTool: 'exams', // A: active Learn dock tab ('exams' | 'learnSettings' | 'moodle')
+  learnSheet: true, // A: whether the Learn phone sheet is open
+  learnFoldOpen: new Set(), // A: open per-course readiness folds in Learn
+  learnDayExpanded: new Set(), // A: expanded day cells in Learn board
+  learnGuide: null, // the guided Learn flow's screen: null (the board) | 'intro' | 1 | 2 | 3
+  learnReady: false, // the board was just built by the guided flow: its head says so
+  learnScreen: 'home', // Learn's toolbox screen: 'home' | 'map' | 'course' | 'cost' | 'aguda' | 'cal' | 'free' | 'moodle' | 'plan' (the flow and the board)
+  learnCourse: null, // the course of the 'course' screen
+  learnFrom: null, // the screen the 'course' screen goes back to ('map' | 'cost')
+  learnBackTo: null // the tool card to focus when going back to the toolbox home
 }; // onShown: set by the progress map, called after every renderView (a switched alternative or a search result)
 // onResult: set by ui-plan.js, called when step 4 shows at least one alternative (the plans part of the tour)
