@@ -1199,29 +1199,35 @@ function openEditor(button) {
   }
   const returnKey = button.dataset.k, fallback = planFocusFallback(button);
   dialog.addEventListener('close', () => {
-    dialog.remove(); reassessment = null;
+    reassessment = null;
+    // Focus the item before removing the dialog: removing it while its button still holds focus lets the browser's focus fixup win
     const target = returnKey ? $('learn')?.querySelector(`[data-k="${CSS.escape(returnKey)}"]`) : null;
     if (target && !target.matches(':disabled') && target.getClientRects().length) target.focus({ preventScroll: true });
     else fallback();
+    dialog.remove();
   });
   dialog.querySelector('form').addEventListener('submit', e => {
     e.preventDefault();
+    let edit = null;
     if (action === 'item') {
       const cur = state.blocks.find(x => x.id === b.id);
       if (cur && !cur.done && !state.locks.some(l => l.date === cur.date)) {
-        apply({
+        edit = {
           type: 'move', id: cur.id,
           date: dialog.querySelector('[name="date"]').value,
           period: dialog.querySelector('select').value
-        });
+        };
       }
     } else if (reassessment.target !== null) {
-      apply({
+      edit = {
         type: 'retake', course: c.id, readiness: reassessment.readiness,
         remaining: reassessment.target - needBounds(c).done
-      });
+      };
     }
+    // Close before redrawing: the browser returns focus to the button that opened the dialog while it is still in the page
+    // (CI's Chrome 156 left focus nowhere once that button had been replaced), then the redraw's keepFocus carries it to the new one
     dialog.close();
+    if (edit) apply(edit);
   });
   $('learn').append(dialog);
   dialog.showModal();
