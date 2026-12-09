@@ -2,12 +2,13 @@
 // a direct entry with a saved record may trigger the background build search (ui-plan.js) without changing its source.
 import { app, esc, keepFocus } from './app.js';
 import { peekEdit } from './edit-state.js';
-import { selectLearnSource, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost, needFor, LEARN_KEY } from './learn-state.js';
+import { selectLearnSource, loadLearnFrom, saveLearnFrom, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost,
+  needFor, LEARN_KEY } from './learn-state.js';
 import { add } from './learn-engine.js';
 import { studyToIcs, examPeriodIcs, SEMESTER_DATES } from './ics.js';
 import { examWhen, panelTourBtn, hebYear } from './ui-text.js';
 import { icon, assignColors, groupIndex } from './ui-grid.js';
-import { $, seg, details, current, shown, shownData, planned, colors, ui, copy } from './ui-common.js';
+import { $, seg, details, current, shown, shownData, planned, colors, ui, copy, gated, onboarded } from './ui-common.js';
 import { sheetExpandHtml } from './phone-sheet.js';
 import { cleanAgudaExams, agudaToastText, AGUDA_DATA_PATH } from './aguda-exams.js';
 import * as tb from './ui-learn-toolbox.js';
@@ -431,11 +432,26 @@ function moodleBodyHtml() {
         </dl>`, true)}</div>`;
 }
 
+// Both pages have a schedule: the build page was used and has courses to plan, and a registered schedule can be read.
+// Then Learn asks which one it plans from, and remembers the answer (learn-state.js LEARN_FROM_KEY).
+const buildPossible = () => !!app.cls && !!app.data && !gated() && onboarded() && Object.keys(app.data.courses).some(planned);
+export const learnWantsBuild = () => loadLearnFrom() === 'build' && buildPossible();
+const sourceLine = () => source.kind === 'registered'
+  ? 'המבחנים מתוך: המערכת הרשומה.'
+  : 'המבחנים מתוך: המערכת שעל המסך בבניית מערכת.';
+function fromHtml() {
+  if (!source?.registeredOk || !buildPossible()) return '';
+  const cur = source.kind === 'registered' ? 'registered' : 'build';
+  const opt = (v, text) => `<option value="${v}"${cur === v ? ' selected' : ''}>${text}</option>`;
+  return `<label class="field pick learn-from">לפי המערכת מהדף<select data-learn-from data-k="learn-from">${
+    opt('registered', 'שיפור מערכת קיימת')}${opt('build', 'תכנון מערכת חדשה')}</select></label>`;
+}
+
 function examsHtml() {
   return `<section class="me-card learn-exams" id="learnExams" aria-labelledby="learnExamsTitle">
       <div class="learn-head"><div class="learn-head-row"><h3 id="learnExamsTitle" tabindex="-1">תקופת המבחנים</h3>${
         panelTourBtn('panel-learn', 'למידה')}</div></div>
-      ${ui.running ? '<p role="status">מחשבים את המערכת…</p>' : `<p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
+      ${fromHtml()}${ui.running ? '<p role="status">מחשבים את המערכת…</p>' : `<p>כדי לתכנן את תקופת המבחנים צריך קודם מערכת.</p>
       <div class="learn-exits">
         <a class="btn primary" href="#" data-act="mode" data-mode="build">מערכת חדשה</a>
         <a class="btn" href="#edit" data-act="mode" data-mode="edit">שיפור מערכת קיימת</a>
@@ -463,9 +479,6 @@ function learnExamsHtml(model, options, examCourses) {
     if (deferredCount) summaryParts.push(deferredCount === 1 ? '1 נדחה' : `${deferredCount} נדחו`);
     if (clashCount) summaryParts.push(clashCount === 1 ? 'התנגשות אחת' : `${clashCount} התנגשויות`);
   }
-  const sourceLine = source.kind === 'registered'
-    ? 'המבחנים מתוך: המערכת הרשומה.'
-    : 'המבחנים מתוך: המערכת שעל המסך בבניית מערכת.';
   const freeText = result.freeBlocks === 0
     ? 'אין שעות פנויות'
     : result.freeBlocks === 1
@@ -479,7 +492,7 @@ function learnExamsHtml(model, options, examCourses) {
         <h3 id="learnExamsTitle" tabindex="-1">מועדי בחינות</h3>${panelTourBtn('panel-learn', 'למידה')}
       </div>
       ${summaryParts.length ? `<p class="learn-meta${clashCount ? ' has-clash' : ''}">${summaryParts.join(' · ')}</p>` : ''}
-      <p class="hint learn-source">${sourceLine}</p>
+      ${fromHtml() || `<p class="hint learn-source">${sourceLine()}</p>`}
     </div>
     ${examCourses.length
       ? `<p class="hint learn-intro">הלוח הוא טיוטה שאפשר לערוך. כל יחידת לימוד בלוח היא כשעתיים ממוקדות, בלי ההפסקות.</p>
@@ -886,7 +899,7 @@ function toolboxCtx(examCourses) {
     source, examCourses, choices, costs, minPrep: minPrepDays(), aguda, undo, meetings, friends, reminders, filter: freeFilter,
     blocking: new Set([...costs].filter(([, v]) => v?.dependents?.length).map(([id]) => id)),
     nextKnown: [...costs.values()].some(v => v && v.dependents !== null),
-    unpublished: examsUnpublished(), markers: calMarkers(), from: ui.learnFrom ?? 'map',
+    unpublished: examsUnpublished(), markers: calMarkers(), from: ui.learnFrom ?? 'map', pick: fromHtml(),
     semLabel: part ? `${part.dataset.sem === 'קיץ' ? 'סמסטר קיץ' : `סמסטר ${part.dataset.sem}׳`} ${hebYear(part.dataset.year)}` : '',
     planLine: n && last ? `${n === 1 ? 'כשעתיים לימוד' : `כ-${n * 2} שעות לימוד`} עד ${shortDate(last)}` : ''
   };
@@ -1246,6 +1259,11 @@ function wire(root) {
       takeFocus(el); apply({ type: 'start', date: el.value });
     } else if (el.matches('[data-learn-saturday]')) {
       takeFocus(el); apply({ type: 'saturday', on: el.checked });
+    } else if (el.matches('[data-learn-from]') && ['build', 'registered'].includes(el.value)) {
+      takeFocus(el); saveLearnFrom(el.value);
+      // The build page's schedule may still need its search (ui-plan.js runs it, then draws Learn again).
+      if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-from'));
+      renderLearn();
     } else if (el.matches('[data-tb-rem]') && Object.hasOwn(reminders, el.dataset.tbRem)) {
       takeFocus(el); reminders[el.dataset.tbRem] = el.checked; draw();
     }
@@ -1365,7 +1383,7 @@ export function renderLearn() {
   readScreen();
   guidedKeys(); // before the first save below: a board saved by this visit must not count as one built before the guided flow
   const res = current() ? shown() : null, data = res ? shownData() : null, edit = peekEdit();
-  source = selectLearnSource(app, edit, data ? [{ data, dataset: app.state, res }] : []);
+  source = selectLearnSource(app, edit, data ? [{ data, dataset: app.state, res }] : [], learnWantsBuild() ? 'build' : null);
   // A missing search result is temporary; only an empty course list clears a loaded plan.
   const cleared = source.kind === 'none' && state && app.data && !(edit.registered && edit.original.length)
     && !Object.keys(app.data.courses).some(planned);

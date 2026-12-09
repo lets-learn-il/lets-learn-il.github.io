@@ -12,7 +12,7 @@ import {
 } from './ui-common.js';
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
-import { renderLearn, learnExport } from './ui-learn.js';
+import { renderLearn, learnExport, learnWantsBuild } from './ui-learn.js';
 import { selectLearnSource } from './learn-state.js';
 import { getMode, setMode } from './ui-mode.js';
 import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
@@ -37,7 +37,7 @@ shellInit();
 let learnSearchPending = false;
 // Direct #learn entry with a saved build record and no registered Edit schedule computes the schedule in the background.
 const canLearnSearch = () =>
-  !!app.cls && !gated() && !ui.last && selectLearnSource(app).kind !== 'registered';
+  !!app.cls && !gated() && !ui.last && (learnWantsBuild() || selectLearnSource(app).kind !== 'registered');
 
 // The route follows the hash (shell-routes.js viewOf): the stage and the one tool panel (ui-shell.js applyShell).
 function renderRoute() {
@@ -217,6 +217,12 @@ function maybePanelTour() {
   return tourOnce(part, shownTitle, () => panelStillOk() && currentTourPart(liveTourCtx()) === part);
 }
 addEventListener('a-panel-tour', () => maybePanelTour());
+// Learn's "which page" pick turned to the build page: its schedule needs the build search (ui-learn.js draws again when it ends).
+addEventListener('a-learn-from', () => {
+  if (viewOf(location.hash) !== 'learn' || !canLearnSearch()) return;
+  learnSearchPending = false;
+  scheduleRun();
+});
 
 // ---------- wiring (static shell from index.html) ----------
 document.addEventListener('keydown', onCourseQueryKey, true);

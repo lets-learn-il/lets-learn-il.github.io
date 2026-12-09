@@ -3378,6 +3378,10 @@ body.gated .tour-btn { display:none; }
 :root:root .learn-meta { margin:0; font-size:12px; font-weight:400; color:var(--text-2); }
 :root:root .learn-meta.has-clash { color:var(--danger); }
 :root:root .learn-source { margin:0; font-size:12px; }
+/* which page's schedule Learn plans from, when both pages have one (ui-learn.js fromHtml) */
+:root:root .learn-from { flex-wrap:wrap; margin:0; font-size:14px; color:var(--text-2); }
+:root:root .learn-from select { flex:1 1 12em; min-width:0; color:var(--text); }
+:root:root .learn-exams .learn-from { margin-top:var(--sp-2); }
 :root:root .learn-intro { margin:0 0 var(--sp-2); font-size:12px; }
 :root:root .learn-empty-status {
   margin:var(--sp-3) 0; padding:var(--sp-3) 0; border-top:1px solid var(--border);

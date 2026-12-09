@@ -122,7 +122,7 @@ async function move(page, id, date, period) {
   await dialog.waitFor({ state: 'detached' });
 }
 
-test('registered source wins and line names it', async t => {
+test('registered source wins and the picker or line names it', async t => {
   const { page, data, names } = await fixture(t);
   await page.evaluate(async () => {
     const { ui } = await import('/ui-common.js');
@@ -133,7 +133,8 @@ test('registered source wins and line names it', async t => {
     setEdit({ ...edit, baseline: [], swaps: {}, snap: { at: '', groups: {} }, slots: [{ name: 'אחרת', lessons: [] }] });
     (await import('/ui-learn.js')).renderLearn();
   });
-  assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
+  // Both pages have a schedule here, so the line is a picker (next test), on the registered one.
+  assert.equal(await page.locator('#learnExams select[data-learn-from]').inputValue(), 'registered');
   await course(page, names[0]).waitFor();
   const a = course(page, names[0]).getByLabel('מועד א', { exact: true });
   assert.equal(await a.isChecked(), true);
@@ -162,6 +163,46 @@ test('registered source wins and line names it', async t => {
   }, EDIT);
   await watch.waitForTimeout(400);
   assert.equal(await watch.locator('#notice [role="alert"]').count(), 0, 'peekEdit does not opt a build tab into edit-key watching');
+});
+
+test('with both pages, a picker chooses which schedule Learn plans from, and is remembered', async t => {
+  const { page, data, names } = await fixture(t);
+  // The registered schedule has only the first course; the build page plans both.
+  await page.evaluate(async data => {
+    const { setEdit, saveEdit, emptyEdit, loadSchedule, lessonsOf, datasetOf } = await import('/edit-state.js');
+    const edit = loadSchedule(emptyEdit(), lessonsOf(['273000302', '273000302/1'], data), datasetOf(data), true);
+    setEdit(edit); saveEdit(edit);
+  }, data);
+  await page.reload(); await ready(page);
+  const pick = page.locator('#learnExams select[data-learn-from]');
+  assert.equal(await pick.inputValue(), 'registered', 'no pick yet: the registered schedule');
+  assert.equal(await page.locator('#learnExams .learn-source').count(), 0, 'the picker replaces the source line');
+  await course(page, names[0]).waitFor();
+  assert.equal(await course(page, names[1]).count(), 0);
+  await pick.selectOption('build');
+  await course(page, names[1]).waitFor({ timeout: 30000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-learn-from')), 'build');
+  assert.equal(await page.locator('#learnExams select[data-learn-from]').inputValue(), 'build');
+  await page.reload(); await ready(page);
+  await course(page, names[1]).waitFor({ timeout: 30000 });
+  assert.equal(await page.locator('#learnExams select[data-learn-from]').inputValue(), 'build', 'the pick survives a reload');
+  await page.locator('#learnExams select[data-learn-from]').selectOption('registered');
+  await page.waitForFunction(() => document.querySelector('#learnExams select[data-learn-from]')?.value === 'registered');
+  assert.equal(await course(page, names[1]).count(), 0);
+  // The toolbox's home shows the same picker.
+  await page.evaluate(() => sessionStorage.setItem('afeka-sched-v1-learn-screen', 'home'));
+  await page.reload();
+  const home = page.locator('.ltb[data-screen="home"] select[data-learn-from]');
+  await home.waitFor({ timeout: 30000 });
+  assert.equal(await home.inputValue(), 'registered');
+  // One page only (no registered schedule): no picker.
+  await page.evaluate(async () => {
+    const { setEdit, saveEdit, emptyEdit } = await import('/edit-state.js');
+    setEdit(emptyEdit()); saveEdit(emptyEdit());
+  });
+  await page.reload();
+  await page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 });
+  assert.equal(await page.locator('select[data-learn-from]').count(), 0);
 });
 
 test('A B and defer update dates free days and same-day warning', async t => {
