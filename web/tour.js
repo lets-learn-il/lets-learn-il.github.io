@@ -347,7 +347,7 @@ export async function startTour(part, home, still) {
     markTour(part); // only once the tour is on screen: a failed start is asked again next time
     if (part === 'intro') markTour('news-fit'); // the intro's first stop already names "מה נכנס"
     if (part === 'intro' && stops.some((s) => s.board)) markTour('plans'); // the board was in it
-    if (part === 'news-fit') markTour('fit'); // told once where it is: the button keeps its "חדש" tag
+    if (part === 'news-fit') markTour('fit'); // told once where it is
     if (part === 'fit') markTour('news-fit');
     return true;
   } catch {

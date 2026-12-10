@@ -21,7 +21,6 @@
 | `afeka-sched-v1:<תוכנית>-<מחזור>` | מצב שמור של תוכנית אחרת, להחלפה חזרה (`stash` ב-[web/app.js](../web/app.js)) |
 | `afeka-sched-v1-theme` | בחירת ערכת צבעים ([web/theme.js](../web/theme.js)) |
 | `afeka-sched-v1-tour`, `-onboarded`, `-entry` | אילו חלקים בסיור כבר הוצגו, והאם הסטודנט עבר את המסך הראשון ([web/tour.js](../web/tour.js), [web/ui-common.js](../web/ui-common.js)) |
-| `afeka-sched-v1-fit-used` | האם כבר השתמשו ב"מה נכנס", כדי להוריד את התווית "חדש" מהכפתור ([web/ui-edit.js](../web/ui-edit.js)) |
 | `afeka-sched-v1-firstrun`, `-firstrun-draft`, `-firstrun-friend` | השלב שמבקר חדש הגיע אליו בכרטיס הכניסה הראשונה, הבחירות של שלב 1 לפני "המשך", וקישור של חבר שהגיע בביקור הראשון ומחכה לשלב 5 ([web/ui-common.js](../web/ui-common.js)). שני האחרונים נמחקים כשהכרטיס מסתיים |
 | `afeka-sched-v1-alts`, `-mapfocus`, `-regline` | העדפות תצוגה: אם עמודת החלופות פתוחה ([web/ui-common.js](../web/ui-common.js)), מצב המיקוד של המפה ([web/ui-map.js](../web/ui-map.js)), והאם נסגרה ההודעה "נרשמתם? טענו את המערכת" ([web/ui-view.js](../web/ui-view.js)) |
 | `afeka-sched-v1-terms` | גרסת תנאי השימוש שהסטודנט אישר (`TERMS_VERSION`) |

@@ -335,32 +335,26 @@ for (const size of Object.keys(SIZES)) {
     await opened(page);
     assert.deepEqual(await walk(page), TOUR_FIT.map((s) => s.text));
     assert.ok((await stored(page)).split(',').includes('fit'));
-    assert.match(await page.locator('#edit [data-ed="openFit"]').innerText(), /מה נכנס\s*חדש/, 'the button keeps its "חדש" tag until used');
+    assert.equal((await page.locator('#edit [data-ed="openFit"]').innerText()).trim(), 'מה נכנס', 'no "חדש" tag (owner 2026-12-10)');
     await page.reload();
     await page.locator('#edit .goals').waitFor({ timeout: 30000 });
     await nothingFor(page, 500);
   });
 
-  test(`${size}: "מה נכנס" on the changes screen opens the search on what fits, once used its "חדש" tag goes, and Escape returns to it`, async (t) => {
+  test(`${size}: "מה נכנס" on the changes screen opens the search on what fits, and closing the search returns to it`, async (t) => {
     const edit = registeredEdit(realSemA());
     const page = await visit(t, { ...DONE, ...TOUR_SEEN, [EDIT_KEY]: JSON.stringify(edit) }, '#edit/changes');
     const fit = page.locator('#edit [data-ed="openFit"]');
     await fit.waitFor({ state: 'visible', timeout: 30000 });
     assert.equal(await page.locator('#edit .goals > .chip').first().getAttribute('data-ed'), 'openFit', 'the first chip of the row');
-    assert.equal(await fit.locator('.chip-new').count(), 1);
     await fit.click();
     const toggle = page.locator('#edit [data-ed="csFit"]');
     await toggle.waitFor({ state: 'visible', timeout: 30000 });
     assert.equal(await toggle.getAttribute('aria-pressed'), 'true', 'the search opens on "מה נכנס"');
     assert.equal(await toggle.evaluate((b) => b === document.activeElement), true, 'focus on the pressed toggle');
-    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-fit-used')), '1');
     await page.locator('[data-ed="closeSearch"]').click();
     await fit.waitFor({ state: 'visible', timeout: 30000 });
     assert.equal(await fit.evaluate((b) => b === document.activeElement), true, 'back on the button that opened it');
-    assert.equal(await fit.locator('.chip-new').count(), 0, 'no "חדש" once used');
-    await page.reload();
-    await fit.waitFor({ state: 'visible', timeout: 30000 });
-    assert.equal(await fit.locator('.chip-new').count(), 0, 'nor after a reload');
   });
 
   test(`${size}: replay via panel "סיור" button returns focus to button and ☰ replay matches active panel`, async (t) => {
