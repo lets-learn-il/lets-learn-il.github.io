@@ -21,7 +21,7 @@ import { onCourseQueryInput, onCourseQueryKey } from './ui-course-filter.js';
 import { renderFirstRun } from './ui-first-run.js';
 import { renderPrefs } from './ui-drawer.js';
 import { addFriend, ACT, CHG, onHelpKey, onCourseFoldKey, liveTourCtx } from './ui-actions.js';
-import { tourCheck, tourOnce, tourSeen, introPending, shellPending, onTourEnd, currentTourPart, screenTourRan, resetScreenTour } from './tour.js';
+import { tourCheck, tourOnce, tourSeen, introPending, newsPending, onTourEnd, currentTourPart, screenTourRan, resetScreenTour } from './tour.js';
 import { shellInit, applyShell, openTool, closeTool, routeFocus, routeScroll, navReason, viewOf, boardClear, toggleEditSheet,
   toggleLearnSheet, expandPhoneSheet } from './ui-shell.js';
 
@@ -180,23 +180,26 @@ function renderAll(runSearch = true) {
   renderView();
   renderPrefs();
   if (runSearch) scheduleRun();
-  tourCheck(!gated(), shownTitle); // the intro of a first visit, once the gate is done
+  introCheck(); // the intro of a first visit, once the gate is done and the search has answered
   whatsNew();
 }
+// The intro waits for the gate and for the search to answer, so that its board stop shows the first alternative (one tour, not two in a row).
+const introCheck = () => tourCheck(!gated() && ui.answered && !ui.running, shownTitle);
 // renderView, and a route change that leaves results behind: the first alternative on screen. Not before the intro is done, and not behind a tool
-// that covers the board
-const plansOk = () => !(introPending() || shellPending() || !boardClear());
-ui.onResult = () => plansOk() && tourOnce('plans', shownTitle, plansOk);
-// "what's new", once, for someone who knew the old design: when the gate is done and nothing covers the board
-// (a loaded build route: not the edit page, which has no "out" tool to show, and not an error screen)
-const shellOk = () => shellPending() && !gated() && boardClear() && !app.loadFailed && !isEditHash(location.hash);
-const whatsNew = () => shellOk() && tourOnce('shell', shownTitle, shellOk);
+// that covers the board. renderView also asks when a search ends with none: that is when the intro waits for no board.
+const plansOk = () => !(introPending() || newsPending() || !boardClear());
+ui.onResult = () => (introPending() ? introCheck() : hasAlternatives() && plansOk() && tourOnce('plans', shownTitle, plansOk));
+// where "מה נכנס" is, once, for someone who saw the intro before it came: when the gate is done and nothing covers the board
+// (a loaded build route: not the edit page, which has its own bubble on the button, and not an error screen)
+const newsOk = () => newsPending() && !gated() && boardClear() && !app.loadFailed && !isEditHash(location.hash);
+const whatsNew = () => newsOk() && tourOnce('news-fit', shownTitle, newsOk);
 // any dialog closing may have been what a tour was waiting for (the retake note, a restore question, the menu)
 document.addEventListener('close', () => setTimeout(() => askToursAgain()), true);
 // the plans part was refused (a dialog, the intro running) and nothing else will ask again: do it when the obstacle goes
-const askToursAgain = () => whatsNew() || (hasAlternatives() && !$('layout').hidden && ui.onResult());
+const askToursAgain = () => whatsNew() || (!$('layout').hidden && ui.onResult());
 onTourEnd(askToursAgain);
-// Per-panel auto-tours (S5): only on explicit navigation, never during first-run/gate/overlays, never chained after intro/plans/shell.
+// The panel tours no longer start by themselves (owner 2026-12-10: fewer tours); their "סיור" buttons and ☰ still play them. What starts by itself on a
+// screen is one bubble, once: on the improve page's changes screen, the "מה נכנס" button. Never during first-run/gate/overlays, never chained after another.
 const panelStillOk = () => {
   const ctx = liveTourCtx();
   return (
@@ -205,16 +208,14 @@ const panelStillOk = () => {
     !ctx.gated &&
     !app.loadFailed &&
     !introPending() &&
-    !shellPending() &&
     !document.querySelector('dialog[open]') &&
     !$('pop')?.matches(':popover-open')
   );
 };
+const fitOk = () => panelStillOk() && currentTourPart(liveTourCtx()) === 'panel-edit-changes';
 function maybePanelTour() {
-  if (!panelStillOk()) return false;
-  const part = currentTourPart(liveTourCtx());
-  if (!part?.startsWith('panel-') || tourSeen(part)) return false;
-  return tourOnce(part, shownTitle, () => panelStillOk() && currentTourPart(liveTourCtx()) === part);
+  if (tourSeen('fit') || !fitOk()) return false;
+  return tourOnce('fit', shownTitle, fitOk);
 }
 addEventListener('a-panel-tour', () => maybePanelTour());
 // Learn's "which page" pick turned to the build page: its schedule needs the build search (ui-learn.js draws again when it ends).

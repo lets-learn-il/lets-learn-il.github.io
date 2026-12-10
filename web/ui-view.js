@@ -557,7 +557,7 @@ export function renderView() {
   setBusy();
   scrollToDay();
   ui.onShown?.();
-  if (nAlt && !$('layout').hidden) ui.onResult?.();
+  if ((nAlt || !ui.running) && !$('layout').hidden) ui.onResult?.(); // the intro also waits for a search that found none
 }
 
 // Phone: the day column starts at the earliest hour of any day, so a later-starting day opens on empty hours.

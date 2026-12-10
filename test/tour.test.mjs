@@ -14,7 +14,8 @@ const {
   TOUR_KEY,
   TOUR_INTRO_A,
   TOUR_PLANS_A,
-  TOUR_NEW_A,
+  TOUR_NEWS_FIT,
+  TOUR_FIT,
   TOUR_PANEL_ME,
   TOUR_PANEL_COURSES,
   TOUR_PANEL_WISHES,
@@ -78,17 +79,19 @@ const PANEL_TOURS = [
   ['panel-edit-mine', TOUR_PANEL_EDIT_MINE, 3],
   ['panel-edit-changes', TOUR_PANEL_EDIT_CHANGES, 4],
   ['panel-edit-search', TOUR_PANEL_EDIT_SEARCH, 3],
-  ['panel-learn', TOUR_PANEL_LEARN, 13]
+  ['panel-learn', TOUR_PANEL_LEARN, 10]
 ];
-const copy = [...TOUR_INTRO_A, ...TOUR_PLANS_A, ...TOUR_NEW_A, ...PANEL_TOURS.flatMap(([, stops]) => stops)].map((s) => s.text);
+const copy = [...TOUR_INTRO_A, ...TOUR_PLANS_A, ...TOUR_NEWS_FIT, ...TOUR_FIT, ...PANEL_TOURS.flatMap(([, stops]) => stops)].map((s) => s.text);
 
-test('ALL_TOUR_PARTS lists all 13 parts and legacy learn/edit exports are removed', () => {
+test('ALL_TOUR_PARTS lists all 14 parts and the legacy learn, edit and "what\'s new" exports are removed', () => {
   assert.equal(tourMod.TOUR_LEARN_A, undefined);
   assert.equal(tourMod.TOUR_EDIT_A, undefined);
+  assert.equal(tourMod.TOUR_NEW_A, undefined, 'design A\'s "what\'s new" gave way to "מה נכנס"');
   assert.deepEqual(ALL_TOUR_PARTS, [
     'intro',
-    'shell',
+    'news-fit',
     'plans',
+    'fit',
     'panel-me',
     'panel-courses',
     'panel-wishes',
@@ -110,10 +113,14 @@ test('ALL_TOUR_PARTS lists all 13 parts and legacy learn/edit exports are remove
 });
 
 test('every stop text is Hebrew, at most 140 characters, with no emoji or forbidden words', () => {
-  assert.equal(TOUR_INTRO_A.length, 8);
-  assert.equal(TOUR_PLANS_A.length, 3);
-  assert.equal(TOUR_NEW_A.length, 3, "design A's \"what's new\" is three stops");
-  assert.ok(TOUR_INTRO_A.some((s) => s.text.includes('מסומנים מראש')), 'the intro says earlier years start marked passed');
+  // owner 2026-12-10: fewer tours. The intro is four stops with the board in it; "מה נכנס" gets one stop where it is.
+  assert.equal(TOUR_INTRO_A.length, 4);
+  assert.equal(TOUR_INTRO_A.filter((s) => s.board).length, 1, 'one board stop in the intro');
+  assert.equal(TOUR_PLANS_A.length, 2);
+  assert.equal(TOUR_NEWS_FIT.length, 1);
+  assert.equal(TOUR_FIT.length, 1);
+  assert.match(TOUR_INTRO_A[0].text, /מה נכנס/, 'the intro names "מה נכנס"');
+  for (const s of [...TOUR_NEWS_FIT, ...TOUR_FIT]) assert.match(s.text, /^חדש: ״מה נכנס״/);
   for (const t of copy) {
     assert.ok(t.length <= 140, `too long (${t.length}): ${t}`);
     assert.match(t, /[֐-׿]/, `no Hebrew: ${t}`);

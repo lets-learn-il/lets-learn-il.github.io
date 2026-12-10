@@ -138,6 +138,32 @@ function searchCtx(st) {
     registered: st.registered, owned: st.owned, split: !!app.state.constraints.split, profile: app.state.profile
   };
 }
+// "מה נכנס" was used (its button, or the toggle in the search): the button's "חדש" tag goes. Kept in the browser; when storage throws, for this page load.
+const FIT_USED_KEY = 'afeka-sched-v1-fit-used';
+let fitUsedNow = false;
+const fitUsed = () => {
+  if (fitUsedNow) return true;
+  try {
+    return localStorage.getItem(FIT_USED_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+function markFitUsed() {
+  fitUsedNow = true;
+  try {
+    localStorage.setItem(FIT_USED_KEY, '1');
+  } catch {
+    /* this page load only */
+  }
+}
+// the course search opens in place of the changes screen (its own panel tour is asked when it shows)
+function openSearchView() {
+  V.s.open = true;
+  resetScreenTour();
+  renderEdit();
+  if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
+}
 // the line the count says when the chosen program's files are loading or one of the semesters asked for failed to load
 const searchFailed = () => (V.s.fit ? false : V.s.loading ? 'loading' : V.s.failedSems.has(V.s.sem || edit().dataset.sem));
 const searchQuery = () => ({
@@ -327,10 +353,15 @@ const chipSelect = (goal, value, sr, shown, options) =>
 const swapButton = (course, ids, text) =>
   `<button type="button" class="btn" data-ed="pickSwap" data-course="${esc(course)}" data-groups="${esc(ids.join(','))}">${text}</button>`;
 // Goal chips: two are drop-downs (the phone's own picker), one a toggle, then "+ קורס".
-// search (design A, phase 2 Task F): "חיפוש קורס" opens the course search in place of the "+ קורס" select
-export function goalsHtml(edit, addable, search = false) {
+// search (design A, phase 2 Task F): "חיפוש קורס" opens the course search in place of the "+ קורס" select.
+// With it, "מה נכנס" comes first (owner 2026-12-10: the row scrolls sideways on a phone): one press opens the search on what fits a gap,
+// with a "חדש" tag until used.
+export function goalsHtml(edit, addable, search = false, fitNew = false) {
   const g = edit.goal;
   return `<div class="goals" role="group" aria-label="מטרה">
+    ${search
+      ? `<button type="button" class="chip chip-fit" data-ed="openFit" data-k="csFitOpen">מה נכנס${fitNew ? '<span class="chip-new">חדש</span>' : ''}</button>`
+      : ''}
     ${chipSelect('dayOff', g.dayOff, "לפנות יום", "לפנות יום ▾", DAY_OPTS.map((d) => [d, `לפנות יום ${DAYS[d]}׳`]))}
     <button type="button" class="chip${g.fewerGaps ? ' on' : ''}" data-ed="fewerGaps" aria-pressed="${g.fewerGaps}">פחות חלונות</button>
     ${chipSelect('notAfter', g.notAfter, "לסיים עד", "לסיים עד ▾", END_OPTS.map((t) => [t, `לסיים עד ${t}`]))}
@@ -562,6 +593,8 @@ export function renderEdit() {
     app.editOtherCourse = null;
     openOthers(course);
   }
+  // the changes screen with its "מה נכנס" button, also on a load that lands there: its one-time bubble is asked for (ui-plan.js maybePanelTour)
+  if (step === 2 && !V.s.open && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
 }
 
 export function acknowledgedEdit() {
@@ -656,7 +689,7 @@ function stepTwoA(st) {
   const tool = V.s.open ? searchToolHtml(st) : `<div class="me-head"><h2 id="editTitle" tabindex="-1">שינויים</h2>${
     panelTourBtn('panel-edit-changes', 'שינויים')}
     <p class="me-step">לחצו על שיעור כדי לסמן שיכול לזוז.</p></div>
-    ${canceledRowsHtml(st, data, app.state)}${goalsHtml(st, addableCourses(data, statuses, st), true)}
+    ${canceledRowsHtml(st, data, app.state)}${goalsHtml(st, addableCourses(data, statuses, st), true, !fitUsed())}
     ${changesHtml(st, data)}${splitOptionHtml(!!app.state.constraints.split)}
     <div class="edit-search"><button type="button" class="btn${pr ? '' : ' primary'}" data-ed="search"${V.running ? ' aria-disabled="true"' : ''}>${
       V.running ? 'מחפש…' : V.result ? 'חפש שוב' : 'חפש הצעות'
@@ -1236,22 +1269,28 @@ const ACT_ED = {
     renderEdit();
     $('edSlotName')?.focus({ preventScroll: true });
   },
+  openFit() {
+    V.s.fit = true;
+    V.s.from = 'openFit';
+    markFitUsed();
+    openSearchView();
+    document.querySelector('#edit [data-ed="csFit"]')?.focus({ preventScroll: true }); // the pressed toggle says what is shown; the field is one Tab away
+  },
   openSearch() {
-    V.s.open = true;
-    resetScreenTour();
-    renderEdit();
+    V.s.from = 'openSearch';
+    openSearchView();
     $('csText')?.focus({ preventScroll: true });
-    if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   closeSearch() {
     V.s.open = false;
     resetScreenTour();
     renderEdit();
-    document.querySelector('[data-ed="openSearch"]')?.focus({ preventScroll: true });
+    document.querySelector(`[data-ed="${V.s.from === 'openFit' ? 'openFit' : 'openSearch'}"]`)?.focus({ preventScroll: true });
     if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   csFit(b) {
     V.s.fit = !V.s.fit;
+    if (V.s.fit) markFitUsed();
     b.classList.toggle('on', V.s.fit);
     b.setAttribute('aria-pressed', String(V.s.fit));
     syncSearchScope();

@@ -2181,6 +2181,9 @@ body.gated .tour-btn { display:none; }
 }
 .chip.on, .chip[aria-pressed="true"] { background:var(--primary-soft); border-color:var(--primary); color:var(--primary-hover); font-weight:600; }
 .chip:focus-within, .chip:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+/* "מה נכנס" on the changes screen: the first chip, in the primary's colour, with a "חדש" tag until it is used (owner 2026-12-10) */
+.chip-fit { border-color:var(--primary); color:var(--primary-hover); font-weight:600; }
+.chip-new { padding:1px 7px; border-radius:999px; background:var(--primary); color:var(--on-primary); font-size:.78em; font-weight:700; line-height:1.4; }
 .chip select:focus-visible { outline:none; }
 .tag-chip .icon { width:14px; height:14px; }
 .changes { display:grid; gap:6px; margin-bottom:10px; }

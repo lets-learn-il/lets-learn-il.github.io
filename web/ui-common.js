@@ -389,6 +389,7 @@ export const ui = {
   last: null,
   cur: 0,
   running: false,
+  answered: false, // a build search has ended at least once in this page load (the intro waits for it)
   runError: null,
   gen: 0,
   moreMul: 1,
@@ -427,4 +428,4 @@ export const ui = {
   learnFrom: null, // the screen the 'course' screen goes back to ('map' | 'cost')
   learnBackTo: null // the tool card to focus when going back to the toolbox home
 }; // onShown: set by the progress map, called after every renderView (a switched alternative or a search result)
-// onResult: set by ui-plan.js, called when step 4 shows at least one alternative (the plans part of the tour)
+// onResult: set by ui-plan.js, called when step 4 shows at least one alternative or a search ended (the intro and the plans part of the tour)
