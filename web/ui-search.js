@@ -71,6 +71,7 @@ function run() {
     ms = Math.min((year ? 3000 : 1500) * ui.moreMul, MAX_MS);
   const done = () => {
     ui.running = my !== ui.gen;
+    ui.answered = true; // a search has ended once: the intro may show the board (ui-plan.js introCheck)
     // the year search keeps only the top א׳ alternatives (solver-core.js A_TOP), so ending in time is not exhaustive
     if (byMore && !ui.running && ui.last)
       toast(

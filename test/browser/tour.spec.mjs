@@ -15,12 +15,14 @@ import {
   TOUR_PANEL_WISHES,
   TOUR_PANEL_OUT,
   TOUR_PANEL_COURSES,
+  TOUR_FIT,
+  TOUR_NEWS_FIT,
   TOUR_KEY
 } from '../../web/tour.js';
 import { EDIT_KEY, emptyEdit, loadSchedule, lessonsOf, datasetOf } from '../../web/edit-state.js';
 import { takeSnap } from '../../web/changes.js';
 
-const INTRO_SEEN = 'intro,shell'; // the intro also counts as "what's new" seen
+const INTRO_SEEN = 'intro,news-fit'; // the intro also counts as "what's new" seen
 // by keyboard: a ring on the popover's button is the keyboard's (a mouse press leaves no :focus-visible)
 const replayTour = async (page) => {
   await page.locator('.menu-btn').focus();
@@ -115,7 +117,7 @@ for (const size of Object.keys(SIZES)) {
     const page = await visit(t, DONE);
     await weekReady(page);
     await opened(page);
-    assert.equal(await stored(page), INTRO_SEEN, 'the intro is seen when it starts');
+    assert.equal(await stored(page), `${INTRO_SEEN},plans`, 'the intro is seen when it starts, and the board was in it');
     await page.locator('.driver-popover-close-btn').click();
     await closed(page);
     assert.match(await stored(page), /plans/);
@@ -195,7 +197,7 @@ for (const size of Object.keys(SIZES)) {
       await walk(page),
       PLANS.map((s) => s.text)
     );
-    assert.equal(await stored(page), 'intro,shell,plans');
+    assert.equal(await stored(page), 'intro,news-fit,plans');
     await page.reload();
     await weekReady(page);
     await nothingFor(page);
@@ -217,7 +219,7 @@ for (const size of Object.keys(SIZES)) {
     await empty.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(empty);
     await opened(empty);
-    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[4].text, TOUR_PANEL_LEARN[12].text]);
+    assert.deepEqual(await walk(empty), [TOUR_PANEL_LEARN[3].text]);
     assert.match(await stored(empty), /panel-learn/);
 
     const data = realSemA();
@@ -249,30 +251,23 @@ for (const size of Object.keys(SIZES)) {
     await replayTour(page);
     await opened(page);
     assert.deepEqual(await walk(page), [
+      TOUR_PANEL_LEARN[4].text,
       TOUR_PANEL_LEARN[5].text,
-      TOUR_PANEL_LEARN[6].text,
-      TOUR_PANEL_LEARN[9].text,
-      TOUR_PANEL_LEARN[10].text,
-      TOUR_PANEL_LEARN[11].text
+      TOUR_PANEL_LEARN[8].text,
+      TOUR_PANEL_LEARN[9].text
     ]);
     await page.locator('.dock [data-tool="moodle"]').click();
     await page.locator('#learnMoodle .learn-moodle-sum').waitFor({ timeout: 30000 });
     await replayTour(page);
     await opened(page);
-    assert.deepEqual(await walk(page), [
-      TOUR_PANEL_LEARN[6].text,
-      TOUR_PANEL_LEARN[9].text,
-      TOUR_PANEL_LEARN[10].text,
-      TOUR_PANEL_LEARN[11].text,
-      TOUR_PANEL_LEARN[12].text
-    ]);
+    assert.deepEqual(await walk(page), [TOUR_PANEL_LEARN[5].text, TOUR_PANEL_LEARN[8].text, TOUR_PANEL_LEARN[9].text]);
     // back to the toolbox: its tour walks the map card and the tool cards (a phone closes the tool sheet over the board first)
     if (size === 'phone') await page.locator('.learn-sheet-x').click();
     await page.locator('.ltb-backbar [data-tb="home"]').click();
     await page.locator('.ltb[data-screen="home"]').waitFor({ timeout: 30000 });
     await replayTour(page);
     await opened(page);
-    assert.deepEqual(await walk(page), TOUR_PANEL_LEARN.slice(0, 4).map((s) => s.text));
+    assert.deepEqual(await walk(page), TOUR_PANEL_LEARN.slice(0, 3).map((s) => s.text));
   });
 
   test(`${size}: panel-edit-* tours cover empty load, step 1, changes with notice and slots, and course search`, async (t) => {
@@ -323,54 +318,43 @@ for (const size of Object.keys(SIZES)) {
     assert.match(await stored(stepTwo), /panel-edit-search/);
   });
 
-  test(`${size}: auto-start on first entry to #prefs, #out, #learn, #edit/changes and persistence across reload`, async (t) => {
+  // owner 2026-12-10: fewer tours. A panel's tour starts only from its "סיור" button or ☰; what starts by itself is one bubble, once, on "מה נכנס".
+  test(`${size}: no panel tour starts by itself; the changes screen points once at "מה נכנס"`, async (t) => {
     const edit = registeredEdit(realSemA());
-    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,shell,plans', [EDIT_KEY]: JSON.stringify(edit) });
+    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,news-fit,plans', [EDIT_KEY]: JSON.stringify(edit) });
     await weekReady(page);
     await nothingFor(page, 400);
-
-    await page.evaluate(() => (location.hash = '#prefs'));
-    await opened(page);
-    assert.deepEqual(
-      await walk(page),
-      TOUR_PANEL_WISHES.map((s) => s.text)
-    );
-    assert.ok((await stored(page)).split(',').includes('panel-wishes'));
-    await page.reload();
-    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
-    await nothingFor(page, 500);
-
-    await page.evaluate(() => (location.hash = '#out'));
-    await opened(page);
-    assert.deepEqual(
-      await walk(page),
-      TOUR_PANEL_OUT.map((s) => s.text)
-    );
-    assert.ok((await stored(page)).split(',').includes('panel-out'));
-    await page.reload();
-    await page.locator('#outTitle').waitFor({ timeout: 30000 });
-    await nothingFor(page, 500);
-
-    await page.evaluate(() => (location.hash = '#learn'));
-    await opened(page);
-    const learnTexts = await walk(page);
-    assert.ok(learnTexts.length >= 1 && learnTexts.every((x) => TOUR_PANEL_LEARN.some((s) => s.text === x)));
-    assert.ok((await stored(page)).split(',').includes('panel-learn'));
-    await page.reload();
-    await page.locator('#learn .a-tour-btn').first().waitFor({ state: 'visible', timeout: 30000 });
-    await nothingFor(page, 500);
+    for (const [hash, ready] of [['#prefs', '#prefsTitle'], ['#out', '#outTitle'], ['#courses', '#coursesTitle'], ['#learn', '#learn .a-tour-btn'], ['#edit', '#edit .edit-reg']]) {
+      await page.evaluate((h) => (location.hash = h), hash);
+      await page.locator(ready).first().waitFor({ state: 'visible', timeout: 30000 });
+      await nothingFor(page, 600);
+    }
+    assert.equal(await stored(page), 'intro,news-fit,plans', 'no panel part was marked');
 
     await page.evaluate(() => (location.hash = '#edit/changes'));
     await opened(page);
-    assert.deepEqual(await walk(page), [
-      TOUR_PANEL_EDIT_CHANGES[0].text,
-      TOUR_PANEL_EDIT_CHANGES[1].text,
-      TOUR_PANEL_EDIT_CHANGES[3].text
-    ]);
-    assert.ok((await stored(page)).split(',').includes('panel-edit-changes'));
+    assert.deepEqual(await walk(page), TOUR_FIT.map((s) => s.text));
+    assert.ok((await stored(page)).split(',').includes('fit'));
+    assert.equal((await page.locator('#edit [data-ed="openFit"]').innerText()).trim(), 'מה נכנס', 'no "חדש" tag (owner 2026-12-10)');
     await page.reload();
     await page.locator('#edit .goals').waitFor({ timeout: 30000 });
     await nothingFor(page, 500);
+  });
+
+  test(`${size}: "מה נכנס" on the changes screen opens the search on what fits, and closing the search returns to it`, async (t) => {
+    const edit = registeredEdit(realSemA());
+    const page = await visit(t, { ...DONE, ...TOUR_SEEN, [EDIT_KEY]: JSON.stringify(edit) }, '#edit/changes');
+    const fit = page.locator('#edit [data-ed="openFit"]');
+    await fit.waitFor({ state: 'visible', timeout: 30000 });
+    assert.equal(await page.locator('#edit .goals > .chip').first().getAttribute('data-ed'), 'openFit', 'the first chip of the row');
+    await fit.click();
+    const toggle = page.locator('#edit [data-ed="csFit"]');
+    await toggle.waitFor({ state: 'visible', timeout: 30000 });
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true', 'the search opens on "מה נכנס"');
+    assert.equal(await toggle.evaluate((b) => b === document.activeElement), true, 'focus on the pressed toggle');
+    await page.locator('[data-ed="closeSearch"]').click();
+    await fit.waitFor({ state: 'visible', timeout: 30000 });
+    assert.equal(await fit.evaluate((b) => b === document.activeElement), true, 'back on the button that opened it');
   });
 
   test(`${size}: replay via panel "סיור" button returns focus to button and ☰ replay matches active panel`, async (t) => {
@@ -421,56 +405,44 @@ for (const size of Object.keys(SIZES)) {
     await closed(page);
   });
 
-  test(`${size}: S5 anti-fatigue: "דלג" marks panel seen across leave, re-enter, and reload`, async (t) => {
-    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,shell,plans' });
-    await weekReady(page);
-    await page.evaluate(() => (location.hash = '#prefs'));
+  test(`${size}: "דלג" on the "מה נכנס" bubble marks it seen across leave, re-enter, and reload`, async (t) => {
+    const edit = registeredEdit(realSemA());
+    const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,news-fit,plans', [EDIT_KEY]: JSON.stringify(edit) }, '#edit/changes');
     await opened(page);
-    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_PANEL_WISHES[0].text);
+    assert.equal(await page.locator('.driver-popover-description').innerText(), TOUR_FIT[0].text);
     await page.locator('.driver-popover-close-btn').click();
     await closed(page);
-    assert.ok((await stored(page)).split(',').includes('panel-wishes'));
-    await page.evaluate(() => (location.hash = ''));
-    await weekReady(page);
-    await page.evaluate(() => (location.hash = '#prefs'));
-    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
+    assert.ok((await stored(page)).split(',').includes('fit'));
+    await page.evaluate(() => (location.hash = '#edit'));
+    await page.locator('#edit .edit-reg').waitFor({ timeout: 30000 });
+    await page.evaluate(() => (location.hash = '#edit/changes'));
+    await page.locator('#edit .goals').waitFor({ timeout: 30000 });
     await nothingFor(page, 500);
     await page.reload();
-    await page.locator('#prefsTitle').waitFor({ timeout: 30000 });
+    await page.locator('#edit .goals').waitFor({ timeout: 30000 });
     await nothingFor(page, 500);
   });
 
-  test(`${size}: legacy returning user with "intro,plans,shell,learn,edit" sees panel-learn and panel-edit-* once, never re-sees intro/plans/shell`, async (t) => {
+  test(`${size}: a returning user with "intro,plans,shell,learn,edit" gets "מה נכנס" once on the board, and no panel tour`, async (t) => {
     const page = await visit(t, { ...DONE, [TOUR_KEY]: 'intro,plans,shell,learn,edit' });
+    await weekReady(page);
+    await opened(page);
+    assert.deepEqual(await walk(page), TOUR_NEWS_FIT.map((s) => s.text));
+    await page.reload();
     await weekReady(page);
     await nothingFor(page);
 
     await page.evaluate(() => (location.hash = '#learn'));
-    await opened(page);
-    const firstLearn = await page.locator('.driver-popover-description').innerText();
-    assert.ok(TOUR_PANEL_LEARN.some((s) => s.text === firstLearn), 'panel-learn auto-opens for legacy user');
-    await page.locator('.driver-popover-close-btn').click();
-    await closed(page);
-    assert.ok((await stored(page)).split(',').includes('panel-learn'));
-    await page.reload();
     await page.locator('#learn .a-tour-btn').first().waitFor({ state: 'visible', timeout: 30000 });
     await nothingFor(page);
-
     await page.evaluate(() => (location.hash = '#edit'));
     await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
-    await opened(page);
-    assert.deepEqual(
-      await walk(page),
-      TOUR_PANEL_EDIT_LOAD.map((s) => s.text)
-    );
-    assert.ok((await stored(page)).split(',').includes('panel-edit-load'));
-    await page.reload();
-    await page.locator('#edit .edit-card').waitFor({ timeout: 30000 });
     await nothingFor(page);
+    assert.equal((await stored(page)).split(',').some((p) => p.startsWith('panel-')), false);
   });
 }
 
-test('desktop: S5 anti-fatigue: never chains panel-courses after plans on arrival, starts on explicit #courses', async (t) => {
+test('desktop: after the plans part, opening a tool starts no tour; its "סיור" button does', async (t) => {
   const page = await visitIn(browser, t, 'desktop', { ...DONE, [TOUR_KEY]: INTRO_SEEN }, '', 'light', true);
   await weekReady(page);
   await opened(page);
@@ -478,13 +450,13 @@ test('desktop: S5 anti-fatigue: never chains panel-courses after plans on arriva
     await walk(page),
     PLANS.map((s) => s.text)
   );
-  await nothingFor(page, 700);
-  assert.equal((await stored(page)).split(',').includes('panel-courses'), false, 'panel-courses did not chain');
-
   await page.locator('.dock [data-tool="courses"]').click();
+  await page.locator('#coursesTitle').waitFor({ state: 'visible', timeout: 30000 });
+  await nothingFor(page, 700);
+  assert.equal((await stored(page)).split(',').includes('panel-courses'), false, 'panel-courses did not start');
+  await page.locator('#courses .a-tour-btn, [data-tour="panel-courses"]').first().click();
   await opened(page);
   const texts = await walk(page);
   assert.equal(texts[0], TOUR_PANEL_COURSES[0].text);
   assert.equal(texts[1], TOUR_PANEL_COURSES[1].text);
-  assert.ok((await stored(page)).split(',').includes('panel-courses'));
 });

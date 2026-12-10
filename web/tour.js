@@ -1,5 +1,6 @@
-// The first-visit and per-panel tours: Driver.js, hosted in vendor/driver/. `intro` walks the build frame once after the gate; `plans` explains the board
-// the first time an alternative is shown; `panel-*` walk each build tool, improve screen, and Learn once on entry or when replayed from "סיור" / ☰.
+// The tours: Driver.js, hosted in vendor/driver/. Few start by themselves (owner 2026-12-10): `intro` walks the build frame once after the gate, the
+// board included when an alternative is on screen (else `plans` shows the board at the first one); `news-fit` and `fit` point once at "מה נכנס".
+// `panel-*` walk each build tool, improve screen, and Learn only when asked, from the panel's "סיור" button or ☰.
 // Seen parts are kept in localStorage; when it throws, the in-memory set still keeps a part from showing twice in one page load.
 export const TOUR_KEY = 'afeka-sched-v1-tour';
 const seen = new Set();
@@ -21,38 +22,45 @@ export function markTour(part) {
 }
 
 // The stops: a selector (the first visible match is used) and the text, which Driver.js writes with innerHTML, so plain text only (tour.test.mjs).
-// The tabs, the tools in the dock, the menu. The board has its own part (`plans`); each panel/screen has its own `panel-*` part.
+// The only part that starts by itself on a first visit (owner 2026-12-10: fewer tours): the tabs, the tools, the board and the menu, four stops.
+// The board's stop (`board`) is shown only when an alternative is on screen; when it was, the plans part is not needed and is marked seen.
 export const TOUR_INTRO_A = [
-  { sel: '.a-top .modes', text: 'שלוש לשוניות: לבנות מערכת חדשה, לשפר מערכת קיימת ולמידה. בלמידה מתכננים את תקופת המבחנים.' },
-  { sel: '.dock', text: 'הכלים נמצאים כאן. כל כלי נפתח ליד הלוח, ואפשר לעבור ביניהם בכל רגע.' },
-  { sel: '.dock [data-tool="me"]', text: 'המצב שלי: מסלול, שנה ומה כבר עברת. אפשר לייבא את גליון הציונים.' },
-  { sel: '.dock [data-tool="me"]', text: 'משנה ב׳ ומעלה, קורסי החובה של שנים קודמות מסומנים מראש כ״עברתי״. מסמנים מה לא עברת.' },
-  { sel: '.dock [data-tool="courses"]', text: 'קורסים: מה ללמוד בסמסטר. קורסי חובה זמינים מסומנים מראש כ״חובה״, ואפשר לשנות ל״אולי״ או ל״לא״.' },
-  { sel: '.dock [data-tool="wishes"]', text: 'מה חשוב לי: יום פנוי, בלי חלונות, עם חברים, שעות התחלה וסיום.' },
   {
-    sel: '.dock [data-tool="out"]',
-    text: 'להוציא: רשימה להרשמה, סיכום ליועץ ושיתוף. שומרים וטוענים קובץ גיבוי במכשיר אחר; נתוני הלמידה אינם כלולים.'
+    sel: '.a-top .modes',
+    text: 'שלוש לשוניות: מערכת חדשה, שיפור מערכת קיימת ולמידה. בשיפור, ״מה נכנס״ מוצא קורסים שנכנסים לחור במערכת.'
+  },
+  {
+    sel: '.dock',
+    text: 'הכלים: המצב שלי, קורסים, מה חשוב לי, חברים ולהוציא. כל כלי נפתח ליד הלוח, ובכל אחד כפתור ״סיור״ משלו.'
+  },
+  {
+    sel: '#switcher',
+    board: true,
+    text: 'כל חלופה היא מערכת שלמה בלי התנגשויות. החיצים עוברים ביניהן, ולחיצה על שיעור מראה מרצה ומקומות פנויים.'
   },
   { sel: '.menu-btn', text: 'בתפריט: סיור, שאלות נפוצות, מפה, תנאי שימוש ומידע. זה כלי עזר לתכנון, ההרשמה עצמה באפקה-נט.' }
 ];
-// Once, for a visitor who saw the old tour (or the new intro already): what changed, in three stops. Part `shell`.
-export const TOUR_NEW_A = [
-  { sel: '.a-top .modes', text: 'חדש: שלוש לשוניות: מערכת חדשה, שיפור מערכת קיימת ולמידה. בלמידה מתכננים את תקופת המבחנים.' },
-  { sel: '.dock', text: 'חדש: הכלים כאן, וכל כלי נפתח ליד הלוח. קורסי חובה זמינים מסומנים מראש כ״חובה״, ואפשר לשנות ל״אולי״ או ל״לא״.' },
+// Once, for a visitor who saw the intro before "מה נכנס" came (PR 63): where it is, in one stop. Part `news-fit`; it replaces design A's "what's new".
+export const TOUR_NEWS_FIT = [
   {
-    sel: '.dock [data-tool="out"]',
-    text: 'חדש: ב״להוציא״ שומרים קובץ גיבוי וטוענים במכשיר אחר (בלי נתוני הלמידה), לצד רשימה להרשמה וסיכום ליועץ. הסיור המלא בתפריט.'
+    sel: '.a-top .modes [data-mode="edit"]',
+    text: 'חדש: ״מה נכנס״ מראה קורסים פתוחים מהתואר שנכנסים שלמים לחור במערכת שלכם. בשיפור מערכת קיימת, בשינויים.'
   }
 ];
+// Once, the first time the changes screen of the improve page shows: the "מה נכנס" button. Part `fit`; the panel tours no longer start by themselves.
+export const TOUR_FIT = [
+  {
+    sel: '#edit [data-ed="openFit"]',
+    text: 'חדש: ״מה נכנס״ מראה, בלחיצה אחת ובלי להקליד, קורסים פתוחים מהתואר שנכנסים שלמים לחור במערכת.'
+  }
+];
+// The board, for a visitor whose intro ran before any alternative was on screen (its board stop was skipped then).
 export const TOUR_PLANS_A = [
   { sel: '#switcher', text: 'כל חלופה היא מערכת שלמה בלי התנגשויות. החיצים עוברים ביניהן, ובטלפון גם החלקה על הלוח.' },
-  { sel: '#week .blk', text: 'לחיצה על קבוצה מראה מרצה, מקומות פנויים ומתי זה נבדק.' },
-  {
-    sel: '.dock [data-tool="out"]',
-    text: 'להוציא: רשימה להרשמה, סיכום ליועץ ושיתוף. שומרים קובץ גיבוי וטוענים אותו במכשיר אחר; נתוני הלמידה אינם כלולים.'
-  }
+  { sel: '#week .blk', text: 'לחיצה על קבוצה מראה מרצה, מקומות פנויים ומתי זה נבדק.' }
 ];
 // Per-panel tours: build tools (`panel-me`..`panel-out`), improve screens (`panel-edit-*`), and Learn (`panel-learn`). Missing targets are skipped.
+// They start only from the panel's "סיור" button or ☰ (owner 2026-12-10), never by themselves.
 export const TOUR_PANEL_ME = [
   {
     sel: '.profile',
@@ -162,10 +170,6 @@ export const TOUR_PANEL_LEARN = [
     text: 'מה קורה אם קורס לא עובר השנה: מה נחסם בסמסטר הבא, כמה נ״ז נדחות ומתי הקורס נפתח שוב.'
   },
   {
-    sel: '.ltb [data-k="tb-card-aguda"]',
-    text: 'כמה מבחנים מהשנים הקודמות יש בארכיון של אגודת הסטודנטים, לכל קורס שלכם.'
-  },
-  {
     sel: '.ltb [data-k="tb-card-plan"]',
     text: 'תוכנית לימוד יומית, למי שרוצה: מה ללמוד בכל יום עד המבחנים.'
   },
@@ -193,20 +197,13 @@ export const TOUR_PANEL_LEARN = [
     sel: '.learn-board [data-learn-guide="restart"]',
     text: '״לשנות תשובות״ מחזיר לשאלות: מועד לכל מבחן, כמה אתם שולטים בחומר וכמה זמן יש לכם.'
   },
-  { sel: '[data-act="learnExport"]', text: 'מייצאים ליומן נפרד. אחרי שינוי, מוחקים את הייבוא הקודם ומייבאים מחדש.' },
-  {
-    sel: '.dock [data-tool="moodle"]',
-    text: 'בלשוניות מכוונים שעות וימי לימוד, ופותחים הוראות להצגת מטלות Moodle ביומן.'
-  },
-  {
-    sel: '#learnMoodle .learn-moodle-sum',
-    text: 'כאן ההוראות להצגת מטלות Moodle ביומן. את הכתובת האישית מוסיפים ביומן שלכם.'
-  }
+  { sel: '[data-act="learnExport"]', text: 'מייצאים ליומן נפרד. אחרי שינוי, מוחקים את הייבוא הקודם ומייבאים מחדש.' }
 ];
 const PARTS = {
   intro: TOUR_INTRO_A,
-  shell: TOUR_NEW_A,
+  'news-fit': TOUR_NEWS_FIT,
   plans: TOUR_PLANS_A,
+  fit: TOUR_FIT,
   'panel-me': TOUR_PANEL_ME,
   'panel-courses': TOUR_PANEL_COURSES,
   'panel-wishes': TOUR_PANEL_WISHES,
@@ -280,9 +277,8 @@ export async function startTour(part, home, still) {
       end(); // a dialog opened, or the board was covered, while the module loaded: not over it, and asked again when it closes
       return false;
     }
-    const steps = (PARTS[part] ?? TOUR_INTRO_A)
-      .map((s) => ({ element: find(s.sel), popover: { description: s.text, align: 'center' } }))
-      .filter((s) => s.element);
+    const stops = (PARTS[part] ?? TOUR_INTRO_A).map((s) => ({ ...s, element: find(s.sel) })).filter((s) => s.element);
+    const steps = stops.map((s) => ({ element: s.element, popover: { description: s.text, align: 'center' } }));
     if (!steps.length) {
       end();
       return false;
@@ -349,7 +345,10 @@ export async function startTour(part, home, still) {
     tour.drive();
     ranOnScreen = true;
     markTour(part); // only once the tour is on screen: a failed start is asked again next time
-    if (part === 'intro') markTour('shell'); // the full intro already says what the short one would
+    if (part === 'intro') markTour('news-fit'); // the intro's first stop already names "מה נכנס"
+    if (part === 'intro' && stops.some((s) => s.board)) markTour('plans'); // the board was in it
+    if (part === 'news-fit') markTour('fit'); // told once where it is
+    if (part === 'fit') markTour('news-fit');
     return true;
   } catch {
     end();
@@ -359,8 +358,8 @@ export async function startTour(part, home, still) {
 export const tourOnce = (part, home, still) => (tourSeen(part) ? false : startTour(part, home, still));
 
 // The intro waits for the gate to be done (ui-plan.js renderAll asks), also for a returning visitor who saw neither part; the plans part waits for it.
-// Someone who saw the intro (the old one too) and not yet "what's new": the plans part waits for that too.
-export const shellPending = () => tourSeen('intro') && !tourSeen('shell');
+// Someone who saw the intro (an older one too) and not yet where "מה נכנס" is: the plans part waits for that too.
+export const newsPending = () => tourSeen('intro') && !tourSeen('news-fit');
 export const introPending = () => !tourSeen('intro');
 export async function tourCheck(ready, home) {
   if (!ready || tourSeen('intro')) return;

@@ -138,6 +138,13 @@ function searchCtx(st) {
     registered: st.registered, owned: st.owned, split: !!app.state.constraints.split, profile: app.state.profile
   };
 }
+// the course search opens in place of the changes screen (its own panel tour is asked when it shows)
+function openSearchView() {
+  V.s.open = true;
+  resetScreenTour();
+  renderEdit();
+  if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
+}
 // the line the count says when the chosen program's files are loading or one of the semesters asked for failed to load
 const searchFailed = () => (V.s.fit ? false : V.s.loading ? 'loading' : V.s.failedSems.has(V.s.sem || edit().dataset.sem));
 const searchQuery = () => ({
@@ -327,10 +334,14 @@ const chipSelect = (goal, value, sr, shown, options) =>
 const swapButton = (course, ids, text) =>
   `<button type="button" class="btn" data-ed="pickSwap" data-course="${esc(course)}" data-groups="${esc(ids.join(','))}">${text}</button>`;
 // Goal chips: two are drop-downs (the phone's own picker), one a toggle, then "+ קורס".
-// search (design A, phase 2 Task F): "חיפוש קורס" opens the course search in place of the "+ קורס" select
+// search (design A, phase 2 Task F): "חיפוש קורס" opens the course search in place of the "+ קורס" select.
+// With it, "מה נכנס" comes first (owner 2026-12-10: the row scrolls sideways on a phone): one press opens the search on what fits a gap.
 export function goalsHtml(edit, addable, search = false) {
   const g = edit.goal;
   return `<div class="goals" role="group" aria-label="מטרה">
+    ${search
+      ? `<button type="button" class="chip chip-fit" data-ed="openFit" data-k="csFitOpen">מה נכנס</button>`
+      : ''}
     ${chipSelect('dayOff', g.dayOff, "לפנות יום", "לפנות יום ▾", DAY_OPTS.map((d) => [d, `לפנות יום ${DAYS[d]}׳`]))}
     <button type="button" class="chip${g.fewerGaps ? ' on' : ''}" data-ed="fewerGaps" aria-pressed="${g.fewerGaps}">פחות חלונות</button>
     ${chipSelect('notAfter', g.notAfter, "לסיים עד", "לסיים עד ▾", END_OPTS.map((t) => [t, `לסיים עד ${t}`]))}
@@ -562,6 +573,8 @@ export function renderEdit() {
     app.editOtherCourse = null;
     openOthers(course);
   }
+  // the changes screen with its "מה נכנס" button, also on a load that lands there: its one-time bubble is asked for (ui-plan.js maybePanelTour)
+  if (step === 2 && !V.s.open && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
 }
 
 export function acknowledgedEdit() {
@@ -1236,18 +1249,22 @@ const ACT_ED = {
     renderEdit();
     $('edSlotName')?.focus({ preventScroll: true });
   },
+  openFit() {
+    V.s.fit = true;
+    V.s.from = 'openFit';
+    openSearchView();
+    document.querySelector('#edit [data-ed="csFit"]')?.focus({ preventScroll: true }); // the pressed toggle says what is shown; the field is one Tab away
+  },
   openSearch() {
-    V.s.open = true;
-    resetScreenTour();
-    renderEdit();
+    V.s.from = 'openSearch';
+    openSearchView();
     $('csText')?.focus({ preventScroll: true });
-    if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   closeSearch() {
     V.s.open = false;
     resetScreenTour();
     renderEdit();
-    document.querySelector('[data-ed="openSearch"]')?.focus({ preventScroll: true });
+    document.querySelector(`[data-ed="${V.s.from === 'openFit' ? 'openFit' : 'openSearch'}"]`)?.focus({ preventScroll: true });
     if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
   csFit(b) {

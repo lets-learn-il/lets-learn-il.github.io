@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { STUDENT, PASSED, DONE, SITE, passFirstRun, gradeSheetPdf, launch, visit as visitIn } from './helpers.mjs';
-import { TOUR_INTRO_A, TOUR_PLANS_A, TOUR_NEW_A } from '../../web/tour.js';
+import { TOUR_INTRO_A, TOUR_NEWS_FIT } from '../../web/tour.js';
 
 let browser;
 before(async () => {
@@ -346,7 +346,7 @@ test('the intro tour has no stop on a hidden element, at every width', async (t)
   }
 });
 
-test('the first visit ends the pass with the intro then plans tour, and no tour shows over the card', async (t) => {
+test('the first visit ends the pass with one tour, the intro with the board in it, and no tour shows over the card', async (t) => {
   const page = await visit(t, 'phone', null, '', true);
   await page.locator('#firstRun .gate').waitFor({ state: 'visible' });
   await page.waitForTimeout(800);
@@ -361,38 +361,35 @@ test('the first visit ends the pass with the intro then plans tour, and no tour 
     assert.equal(await popover(page).count(), 0, 'nor over any step');
   }
   await popover(page).waitFor({ timeout: 15000 });
-  assert.match((await page.locator('.driver-popover-description').textContent()) ?? '', /מצבים|לבנות|לשפר/, 'the intro of design A comes first');
-  while ((await page.locator('.driver-popover-next-btn').textContent()) !== 'סיום') await page.locator('.driver-popover-next-btn').click();
-  await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
-  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell', 'the plans part waits for the intro to finish');
-  await page.locator('.driver-popover-next-btn').click();
-  // Finishing the intro offers the plans part once results exist, including on a first visit.
-  await page.waitForFunction((text) => document.querySelector('.driver-popover-description')?.textContent === text, TOUR_PLANS_A[0].text, { timeout: 15000 });
-  assert.equal(await popover(page).count(), 1, 'one tour at a time');
-  assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_PLANS_A.length}`);
-  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell,plans', 'the plans part follows the intro');
+  assert.equal(await page.locator('.driver-popover-description').textContent(), TOUR_INTRO_A[0].text, 'the intro comes first');
+  // the intro waited for the search: the board's stop is in it (owner 2026-12-10: one tour, not the intro and then the plans part)
+  assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_INTRO_A.length}`);
+  assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,news-fit,plans', 'the board was in it');
   while ((await page.locator('.driver-popover-next-btn').textContent()) !== 'סיום') await page.locator('.driver-popover-next-btn').click();
   await page.locator('.driver-popover-next-btn').click();
   await popover(page).waitFor({ state: 'detached' });
+  await page.waitForTimeout(1500);
+  assert.equal(await popover(page).count(), 0, 'no second tour after it');
 });
 
 for (const size of ['phone', 'desktop']) {
-  test(`${size}: a returning visitor who saw neither tour gets the intro first; the plans part follows it, never at the same time`, async (t) => {
+  test(`${size}: a returning visitor who saw no tour gets the intro, with the board, and nothing after it`, async (t) => {
     const page = await visit(t, size, DONE, '', true);
     await popover(page).waitFor({ timeout: 30000 });
-    assert.match((await page.locator('.driver-popover-description').textContent()) ?? '', /מצבים|לבנות|לשפר/, 'the intro, not the plans part');
-    await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // the results are there while the intro runs
+    assert.equal(await page.locator('.driver-popover-description').textContent(), TOUR_INTRO_A[0].text, 'the intro, not the plans part');
+    assert.equal(await page.locator('#week .blk').count() > 0, true, 'the results were there when the intro started');
     assert.equal(await popover(page).count(), 1, 'one tour at a time');
     while ((await page.locator('.driver-popover-next-btn').textContent()) !== 'סיום') await page.locator('.driver-popover-next-btn').click();
     await page.locator('.driver-popover-next-btn').click();
-    await page.waitForFunction(() => /חלופה|קבוצה|רשימה|סיכום/.test(document.querySelector('.driver-popover-description')?.textContent ?? ''), null, { timeout: 15000 });
-    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,shell,plans', 'then the plans part, once the intro is done');
-    assert.equal((await page.locator('.driver-popover-progress-text').textContent()), `1 מתוך ${TOUR_PLANS_A.length}`);
+    await popover(page).waitFor({ state: 'detached' });
+    await page.waitForTimeout(1500);
+    assert.equal(await popover(page).count(), 0, 'no plans part after the intro');
+    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,news-fit,plans');
   });
 }
 
 test('the plans part waits behind an open tool and behind the ☰ menu, and starts when the board is clear', async (t) => {
-  const seen = await visit(t, 'phone', { ...DONE, 'afeka-sched-v1-tour': 'intro,shell' }, '#courses', true);
+  const seen = await visit(t, 'phone', { ...DONE, 'afeka-sched-v1-tour': 'intro,news-fit' }, '#courses', true);
   await seen.locator('#panel #courses').waitFor({ state: 'visible' });
   await seen.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   await settled(seen);
@@ -403,9 +400,9 @@ test('the plans part waits behind an open tool and behind the ☰ menu, and star
   assert.match((await seen.locator('.driver-popover-description').textContent()) ?? '', /חלופה|קבוצה|סיכום|רשימה/, 'the plans tour starts once the board is clear');
 
   // results that arrive while the menu is open: the tour waits for it to close and then starts by itself
-  const menu = await visit(t, 'phone', { ...DONE, 'afeka-sched-v1-tour': 'intro,shell' }, '', true);
+  const menu = await visit(t, 'phone', { ...DONE, 'afeka-sched-v1-tour': 'intro,news-fit' }, '', true);
   await menu.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 }); // let the first load finish: a reload would abort its fetches
-  await menu.evaluate(() => localStorage.setItem('afeka-sched-v1-tour', 'intro,shell')); // the first load already showed the plans part: ask again
+  await menu.evaluate(() => localStorage.setItem('afeka-sched-v1-tour', 'intro,news-fit')); // the first load already showed the plans part: ask again
   // the semester files are held until the menu is open (a fixed delay raced a slow run: the tour started first and covered ☰)
   let release;
   const held = new Promise((ok) => (release = ok));
@@ -518,22 +515,18 @@ test('a sentence that pointed at a numbered step names the tool, not a number', 
   assert.equal(await link.textContent(), 'ב״חברים״');
 });
 
-// ---- Q7: "what's new", once, for someone who knew the old design ----
+// ---- "what's new", once, for someone who saw the intro before "מה נכנס" came (owner 2026-12-10: it replaced design A's three stops) ----
 for (const size of ['phone', 'desktop'])
-  test(`${size}: a visitor who finished the old tour gets the three-stop "what's new" once, not the old intro`, async (t) => {
-    const page = await visit(t, size, { ...DONE, 'afeka-sched-v1-tour': 'intro,plans' }, '', true);
+  test(`${size}: a visitor who finished an older tour gets one stop on "מה נכנס" once, not the intro`, async (t) => {
+    const page = await visit(t, size, { ...DONE, 'afeka-sched-v1-tour': 'intro,plans,shell' }, '', true);
     await popover(page).waitFor({ timeout: 30000 });
-    assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_NEW_A.length}`);
-    assert.equal(TOUR_NEW_A.length, 3);
-    const texts = [];
-    for (let i = 0; i < 3; i++) {
-      texts.push(await page.locator('.driver-popover-description').textContent());
-      assert.equal(await page.evaluate(() => !!document.querySelector('.driver-active-element')?.checkVisibility()), true, `stop ${i + 1} is on a visible element`);
-      await page.locator('.driver-popover-next-btn').click();
-    }
-    assert.deepEqual(texts, TOUR_NEW_A.map((x) => x.text), 'the three stops, in order');
+    assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_NEWS_FIT.length}`);
+    assert.equal(await page.locator('.driver-popover-description').textContent(), TOUR_NEWS_FIT[0].text);
+    assert.equal(await page.evaluate(() => document.querySelector('.driver-active-element')?.dataset.mode), 'edit', 'on the improve tab');
+    assert.equal(await page.evaluate(() => !!document.querySelector('.driver-active-element')?.checkVisibility()), true, 'a visible element');
+    await page.locator('.driver-popover-next-btn').click();
     await popover(page).waitFor({ state: 'detached' });
-    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,plans,shell');
+    assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,plans,shell,news-fit,fit');
     await page.reload();
     await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
     await settled(page);
@@ -551,14 +544,14 @@ test('"what\'s new" waits behind an open tool on a phone, and is skipped by "ד�
   await popover(page).waitFor({ timeout: 10000 });
   await page.locator('.driver-popover-close-btn').click();
   await popover(page).waitFor({ state: 'detached' });
-  assert.match(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), /shell/);
+  assert.match(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), /news-fit/);
 });
 
-test('a new visitor does not get "what\'s new" after the intro: the intro covers it', async (t) => {
-  const page = await visit(t, 'phone', DONE, '', true); // nothing seen: the intro, then the plans part, never the short tour
+test('a new visitor does not get "what\'s new" after the intro: the intro names "מה נכנס"', async (t) => {
+  const page = await visit(t, 'phone', DONE, '', true); // nothing seen: the intro, never the short tour
   await popover(page).waitFor({ timeout: 30000 });
   assert.equal(await page.locator('.driver-popover-progress-text').textContent(), `1 מתוך ${TOUR_INTRO_A.length}`);
-  assert.match(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), /shell/);
+  assert.match(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), /news-fit/);
 });
 
 // ---- Q6: the map from "המצב שלי" as well as from ☰ ----
@@ -637,7 +630,7 @@ test('"what\'s new" is not used up by the edit page: it waits for the build boar
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-tour')), 'intro,plans', 'still to be shown');
   await page.locator('.a-top .modes a[data-mode="build"]').click();
   await popover(page).waitFor({ timeout: 15000 });
-  assert.equal(await page.locator('.driver-popover-progress-text').textContent(), '1 מתוך 3', 'all three stops are on the build board');
+  assert.equal(await page.locator('.driver-popover-description').textContent(), TOUR_NEWS_FIT[0].text, 'on the build board');
 });
 
 test('the map opened from "המצב שלי" returns focus to the button even when the record was drawn again meanwhile', async (t) => {
@@ -1552,8 +1545,8 @@ test('a kept friend link is read back only as readHash would accept it, and is d
 });
 
 for (const size of ['phone', 'desktop'])
-  test(`${size}: no panel tour fires during any step of #firstRun even with intro/plans/shell seen`, async (t) => {
-    const page = await visit(t, size, { 'afeka-sched-v1-tour': 'intro,plans,shell' }, '', true);
+  test(`${size}: no tour fires during any step of #firstRun even with intro/plans/news-fit seen`, async (t) => {
+    const page = await visit(t, size, { 'afeka-sched-v1-tour': 'intro,plans,news-fit' }, '', true);
     await page.locator('#firstRun .gate').waitFor({ state: 'visible', timeout: 30000 });
     await page.waitForTimeout(400);
     assert.equal(await popover(page).count(), 0, 'step 1: no tour during #firstRun');
