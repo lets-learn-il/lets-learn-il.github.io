@@ -657,7 +657,7 @@ test('the course search: "חיפוש קורס" opens it in the tool in place of 
   await openSearch(page);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'csText');
   assert.equal(await page.locator('.edit-tool .goals [data-ed-goal]').count(), 0, 'the goals are not under it');
-  assert.equal(flat(await page.locator('#csCount').innerText()), 'מקלידים קוד, שם או מרצה, או בוחרים יום ושעה.');
+  assert.equal(flat(await page.locator('#csCount').innerText()), 'מקלידים קוד, שם או מרצה, בוחרים יום ושעה, או לוחצים על "מה נכנס".');
   assert.equal(await page.locator('.cs-course').count(), 0, 'no list before a question');
   assert.equal(await page.locator('#csCount').getAttribute('aria-live'), 'polite');
   assert.equal(flat(await page.locator('.edit-tool [data-ed="closeSearch"]').innerText()), 'חזרה');

@@ -4121,3 +4121,25 @@ body.gated .tour-btn { display:none; }
 :root:root #panel .a-crs-main > .a-crs-cr { grid-column:2; }
 :root:root #panel .a-crs-main > details { grid-column:3; justify-self:start; }
 :root:root #panel .a-crs-main > details[open] { grid-column:1 / -1; }
+
+/* V2.2 fit search: grouped headings, option group numbers, companion/exam hints, kind chip width and disabled scope. */
+:root:root .cs-chips .chip { min-height:44px; min-width:44px; max-width:100%; }
+:root:root .cs-chips select[data-ed-s="kind"] { max-width:min(11em, 100%); }
+:root:root .cs-chips .chip:has(select:disabled) {
+  background:var(--surface-2); border-color:var(--border); color:var(--text-3); cursor:not-allowed;
+}
+:root:root .cs-chips .chip select:disabled { color:var(--text-3); cursor:not-allowed; opacity:1; }
+:root:root .cs-count, :root:root .cs-meta { overflow-wrap:anywhere; }
+:root:root .cs-group + .cs-group { margin-top:var(--sp-4); padding-top:var(--sp-3); border-top:1px solid var(--border); }
+:root:root .cs-group-h {
+  margin:0 0 var(--sp-1); font-size:var(--fs-sm); font-weight:700; color:var(--text-2); overflow-wrap:anywhere;
+}
+:root:root .cs-course :is(h3, h4) { margin:0 0 2px; font-size:var(--fs); font-weight:600; overflow-wrap:anywhere; }
+:root:root .cs-exam { margin:0 0 var(--sp-2); color:var(--warning); overflow-wrap:anywhere; }
+:root:root .cs-grp {
+  max-width:100%; font-size:var(--fs-sm); font-weight:600; color:var(--text); overflow-wrap:anywhere;
+}
+:root:root .cs-when, :root:root .cs-who { max-width:100%; overflow-wrap:anywhere; }
+:root:root .cs-opt .tag { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+:root:root .cs-opt .btn { min-width:44px; }
+:root:root .cs-needs { flex:1 0 100%; margin:0; overflow-wrap:anywhere; }
