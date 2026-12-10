@@ -135,20 +135,23 @@ function searchCtx(st) {
     // the week the board shows (a proposal, the original, or the schedule with its pending changes): the tags must agree with what is on screen
     data: app.sem, foreign: V.s.foreign, sem, week: pr ? pr.lessons : zero ? st.baseline : effectiveLessons(st, data), inSchedule,
     statuses: classify(data, app.state).statuses,
-    registered: st.registered, owned: st.owned, split: !!app.state.constraints.split
+    registered: st.registered, owned: st.owned, split: !!app.state.constraints.split, profile: app.state.profile
   };
 }
 // the line the count says when the chosen program's files are loading or one of the semesters asked for failed to load
-const searchFailed = () => (V.s.loading ? 'loading' : V.s.failedSems.has(V.s.sem || edit().dataset.sem));
-const searchQuery = () => ({ text: V.s.text, day: Number(V.s.day) || null, hour: V.s.hour || null, sem: V.s.sem || undefined, program: V.s.program });
-const searchAsked = () => !!(V.s.text.trim() || V.s.day || V.s.hour);
+const searchFailed = () => (V.s.fit ? false : V.s.loading ? 'loading' : V.s.failedSems.has(V.s.sem || edit().dataset.sem));
+const searchQuery = () => ({
+  text: V.s.text, day: Number(V.s.day) || null, hour: V.s.hour || null, sem: V.s.sem || undefined, program: V.s.program,
+  fit: V.s.fit, noExtraDay: V.s.noExtraDay, kind: V.s.kind
+});
+const searchAsked = () => !!(V.s.text.trim() || V.s.day || V.s.hour || V.s.fit || V.s.noExtraDay || V.s.kind);
 const programsOf = (st) => {
   const own = st.dataset.program, all = app.catalog?.programs ?? [];
   return [...all.filter((p) => p.id === own), ...all.filter((p) => p.id !== own)].map((p) => ({ id: p.id, name: p.name }));
 };
 function searchToolHtml(st) {
   const r = searchCourses(searchCtx(st), searchQuery());
-  return searchViewHtml(V.s, programsOf(st), r, searchAsked(), searchFailed());
+  return searchViewHtml({ ...V.s, currentSem: st.dataset.sem }, programsOf(st), r, searchAsked(), searchFailed());
 }
 // typing and the chips redraw the results alone: the field keeps its focus and its caret
 function updateResults() {
@@ -157,12 +160,27 @@ function updateResults() {
   const r = searchCourses(searchCtx(edit()), searchQuery());
   // a result button that survives the redraw keeps focus
   const keep = document.activeElement?.closest?.('#csResults') ? document.activeElement.dataset.k : null;
-  $('csCount').textContent = countLine(r, searchAsked(), searchFailed());
+  $('csCount').textContent = countLine(r, searchAsked(), searchFailed(), V.s);
   box.innerHTML = csResultsHtml(r, searchAsked());
   if (keep) box.querySelector(`[data-k="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
 }
+function syncSearchScope() {
+  const fit = V.s.fit, sem = inEdit('select[data-ed-s="sem"]'), prog = inEdit('select[data-ed-s="program"]');
+  if (sem) {
+    sem.disabled = fit;
+    sem.value = fit ? (edit().dataset?.sem ?? '') : (V.s.sem || '');
+    sem.closest('.chip')?.classList.toggle('on', !fit && !!V.s.sem);
+  }
+  if (prog) {
+    const pv = !fit && V.s.program && V.s.program !== 'mine' ? String(V.s.program) : '';
+    prog.disabled = fit;
+    prog.value = pv;
+    prog.closest('.chip')?.classList.toggle('on', !!pv);
+  }
+}
 // Another program's courses: its files are fetched on demand; the last choice wins over an earlier answer (V.s.fetch)
 async function chooseProgram(id) {
+  if (V.s.fit) return;
   const st = edit(), mine = String(id) === String(st.dataset.program) || !id;
   const my = ++V.s.fetch;
   V.s.program = mine ? 'mine' : Number(id);
@@ -424,7 +442,8 @@ let fresh = false; // a schedule was read in this visit: its review shows even w
 // s: the course search (open, the query, the chips, another program's files); fx: what animates next; how: the empty card's download instructions are
 // open; more: the proposal's "עוד" is open
 const SEARCH = {
-  open: false, text: '', day: '', hour: '', sem: '', program: 'mine', foreign: null, loading: false, failedSems: new Set(), fetch: 0, cache: new Map()
+  open: false, text: '', day: '', hour: '', sem: '', program: 'mine', fit: false, noExtraDay: false, kind: '',
+  foreign: null, loading: false, failedSems: new Set(), fetch: 0, cache: new Map()
 };
 const V = {
   cmp: null,
@@ -497,7 +516,10 @@ export function renderEdit() {
   const dk = [st.dataset?.year, st.dataset?.program, st.dataset?.startYear, st.dataset?.sem].join();
   if (V.s.dk !== dk) {
     // another dataset (the schedule was loaded again for another program or semester): the search starts over, the loaded files stay in the cache
-    Object.assign(V.s, { open: false, program: 'mine', sem: '', foreign: null, loading: false, failedSems: new Set(), dk });
+    Object.assign(V.s, {
+      open: false, text: '', day: '', hour: '', program: 'mine', sem: '', fit: false, noExtraDay: false, kind: '',
+      foreign: null, loading: false, failedSems: new Set(), dk
+    });
     V.s.fetch++;
   }
   if (step !== V.step) V.fx = 'step';
@@ -1228,6 +1250,19 @@ const ACT_ED = {
     document.querySelector('[data-ed="openSearch"]')?.focus({ preventScroll: true });
     if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
   },
+  csFit(b) {
+    V.s.fit = !V.s.fit;
+    b.classList.toggle('on', V.s.fit);
+    b.setAttribute('aria-pressed', String(V.s.fit));
+    syncSearchScope();
+    updateResults();
+  },
+  csNoExtraDay(b) {
+    V.s.noExtraDay = !V.s.noExtraDay;
+    b.classList.toggle('on', V.s.noExtraDay);
+    b.setAttribute('aria-pressed', String(V.s.noExtraDay));
+    updateResults();
+  },
   csAdd: addCourseFixed,
   csSwap(b) {
     const st = edit();
@@ -1351,9 +1386,16 @@ function wire() {
   document.addEventListener('change', (e) => {
     const key = e.target.dataset?.edS;
     if (key && key !== 'text') {
-      if (key === 'program') chooseProgram(e.target.value);
-      else {
+      if ((key === 'program' || key === 'sem') && (V.s.fit || e.target.disabled)) {
+        syncSearchScope();
+        return;
+      }
+      if (key === 'program') {
+        chooseProgram(e.target.value);
+        e.target.closest('.chip')?.classList.toggle('on', V.s.program !== 'mine');
+      } else {
         V.s[key] = e.target.value;
+        e.target.closest('.chip')?.classList.toggle('on', !!e.target.value);
         updateResults();
       }
       return;
