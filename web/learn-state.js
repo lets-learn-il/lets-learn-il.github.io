@@ -44,10 +44,24 @@ function projectCourses(parts, imported = []) {
   return [...out.values()];
 }
 
-export function selectLearnSource(app, edit = peekEdit(), buildParts = []) {
+// Which page's schedule Learn reads when both could: the user's pick (LEARN_FROM_KEY). With no pick the registered one wins.
+export const LEARN_FROM_KEY = 'afeka-sched-v1-learn-from';
+export function loadLearnFrom() {
+  let v = null;
+  try { v = localStorage.getItem(LEARN_FROM_KEY); } catch { /* unavailable */ }
+  return v === 'build' || v === 'registered' ? v : null;
+}
+export function saveLearnFrom(from) {
+  try { localStorage.setItem(LEARN_FROM_KEY, from); } catch { /* this visit only */ }
+}
+
+// from 'build': the build page's schedule even when a registered one exists (none until its search has a result).
+// registeredOk says whether the registered schedule could be read, so the page can offer the choice.
+export function selectLearnSource(app, edit = peekEdit(), buildParts = [], from = null) {
   const data = comparisonData(edit, app);
   let kind = 'build', parts = [], imported = [];
-  if (edit.registered && edit.original.length && data && sameDataset(edit, data, app.state)) {
+  const registeredOk = !!(edit.registered && edit.original.length && data && sameDataset(edit, data, app.state));
+  if (registeredOk && from !== 'build') {
     kind = 'registered';
     // A vanished known course is gone. A free-text imported lesson still belongs in the disclosure.
     imported = edit.original.filter(l => !l.group || l.group.startsWith('fixed:'));
@@ -64,7 +78,7 @@ export function selectLearnSource(app, edit = peekEdit(), buildParts = []) {
   // Group changes and proposals do not create a different progress namespace.
   const keys = parts.map(({ dataset: d }) => JSON.stringify([d.year, d.sem, d.program, d.startYear]));
   const key = [...new Set(keys)].sort().join('|');
-  return { kind, key, parts, courses: projectCourses(parts, imported) };
+  return { kind, key, parts, courses: projectCourses(parts, imported), registeredOk };
 }
 
 export const needFor = (credits, readiness) => credits === null ? null

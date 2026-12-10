@@ -89,7 +89,7 @@ export function homeHtml(t) {
       : `${wins.length === 1 ? 'חלון אחד' : `${wins.length} חלונות`} של שעה ומעלה בשבוע`;
   const planLine = t.planLine || 'מה ללמוד בכל יום עד המבחנים. לא חובה.';
   return wrap('home', `${head('ארגז הכלים לתקופת המבחנים', esc(`${t.semLabel} · ${t.examCourses.length === 1 ? 'קורס אחד' : `${t.examCourses.length} קורסים`} עם מבחן במערכת שלך`), false)}
-    ${heroHtml(t)}
+    ${t.pick ?? ''}${heroHtml(t)}
     <ul class="ltb-cards">
       ${card('cost', 'scale', 'מועד ב׳ או דחייה: מה המחיר', costLine,
     blockingFirst ? '<span class="ltb-tag" data-tone="bad">חוסם את ההמשך</span>' : '')}

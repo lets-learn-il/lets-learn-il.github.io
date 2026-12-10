@@ -48,6 +48,37 @@ test('registered original wins over build and unsaved proposals', () => {
   assert.deepEqual(selectLearnSource(app, emptyEdit(), [changed]).courses.map(c => c.id), [other]);
 });
 
+test('a pick of the build page reads its schedule even with a registered one', () => {
+  const { app, part } = fixture(2), [c, other] = ids;
+  const registered = loadSchedule(emptyEdit(), lessonsOf([part.res.groups[0]], app.data), part.dataset, true);
+  const build = structuredClone(part);
+  build.res = { courses: [other], groups: [part.res.groups[1]] };
+  const reg = selectLearnSource(app, registered, [build]);
+  assert.equal(reg.kind, 'registered');
+  assert.equal(reg.registeredOk, true);
+  assert.deepEqual(reg.courses.map(x => x.id), [c]);
+  const picked = selectLearnSource(app, registered, [build], 'build');
+  assert.equal(picked.kind, 'build');
+  assert.equal(picked.registeredOk, true, 'the registered one can still be picked back');
+  assert.deepEqual(picked.courses.map(x => x.id), [other]);
+  assert.equal(picked.key, reg.key, 'one progress namespace for the dataset');
+  // The build search has no result yet: nothing, not the registered schedule under the build page's name.
+  assert.equal(selectLearnSource(app, registered, [], 'build').kind, 'none');
+  assert.equal(selectLearnSource(app, emptyEdit(), [build], 'registered').kind, 'build');
+  assert.equal(selectLearnSource(app, emptyEdit(), [build]).registeredOk, false);
+});
+
+test('the page pick is stored and read back, junk is no pick', t => {
+  const store = new Map();
+  storage(t, { value: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) } });
+  assert.equal(learn.loadLearnFrom(), null);
+  learn.saveLearnFrom('build');
+  assert.equal(store.get(learn.LEARN_FROM_KEY), 'build');
+  assert.equal(learn.loadLearnFrom(), 'build');
+  store.set(learn.LEARN_FROM_KEY, 'edit');
+  assert.equal(learn.loadLearnFrom(), null);
+});
+
 test('annual registered source uses its semester data', () => {
   const { app, part } = fixture(), c = app.data.courses[ids[0]], tutorial = c.groups.find(g => !g.primary);
   assert.ok(tutorial);

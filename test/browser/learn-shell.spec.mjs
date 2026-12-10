@@ -169,7 +169,8 @@ test('direct reload wins over remembered edit and runs no search or onboarding',
   await learnBoard(page);
   await page.waitForTimeout(700);
   assert.equal(await page.evaluate(() => window.__learnSearches), 0);
-  assert.ok((await page.locator('#learnExams').innerText()).includes('המבחנים מתוך: המערכת הרשומה.'));
+  // The build page was used too, so the source is a picker, on the registered schedule until the other page is picked.
+  assert.equal(await page.locator('#learnExams select[data-learn-from]').inputValue(), 'registered');
   assert.equal(new URL(page.url()).hash, '#learn');
   assert.equal(await page.locator('#firstRun').isVisible(), false);
 });
