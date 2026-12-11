@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-09T13:05:17.488Z",
+ "fetchedAt": "2026-12-11T03:10:41.395Z",
  "year": 2027,
  "startYear": 2027,
  "program": 20,
@@ -8185,7 +8185,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "מר גלמן ולדימיר",
-     "full": false,
+     "full": true,
      "semester": "א",
      "linked": [],
      "meetings": [
