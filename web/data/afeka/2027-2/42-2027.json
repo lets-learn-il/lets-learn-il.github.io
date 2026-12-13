@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-09T13:05:17.488Z",
+ "fetchedAt": "2026-12-13T13:04:28.182Z",
  "year": 2027,
  "startYear": 2027,
  "program": 42,
@@ -6917,29 +6917,10 @@
   },
   "80966": {
    "name": "מי שולט במי",
-   "credits": 2,
-   "offered": true,
+   "credits": 0,
+   "offered": false,
    "prereqs": [],
-   "groups": [
-    {
-     "id": "278096601",
-     "type": "סופי-הרצאה",
-     "primary": true,
-     "lecturer": "ד\"ר בן דוד ליאת",
-     "full": false,
-     "semester": "ב",
-     "linked": [],
-     "meetings": [
-      {
-       "day": 5,
-       "start": "10:00",
-       "end": "11:50",
-       "room": "מפ\"ט תמר"
-      }
-     ],
-     "exams": []
-    }
-   ]
+   "groups": []
   },
   "80967": {
    "name": "ממציאים ומדענים ששינו את העולם",
@@ -6996,9 +6977,28 @@
   "80971": {
    "name": "סמינר ניהול מוצר בעולמות הבינה המלאכותית",
    "credits": 2,
-   "offered": false,
+   "offered": true,
    "prereqs": [],
-   "groups": []
+   "groups": [
+    {
+     "id": "278097102",
+     "type": "סופי-הרצאה",
+     "primary": true,
+     "lecturer": "ד\"ר עבד אלחלים הישאם",
+     "full": false,
+     "semester": "ב",
+     "linked": [],
+     "meetings": [
+      {
+       "day": 5,
+       "start": "10:00",
+       "end": "11:50",
+       "room": "מפ\"ט תמר"
+      }
+     ],
+     "exams": []
+    }
+   ]
   },
   "80972": {
    "name": "מודלי עולם מול LLMs - קו השבר הבא של AI",

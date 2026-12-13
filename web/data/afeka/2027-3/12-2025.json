@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T04:05:25.952Z",
+ "fetchedAt": "2026-12-13T13:04:28.182Z",
  "year": 2027,
  "startYear": 2025,
  "program": 12,
@@ -3931,7 +3931,7 @@
   },
   "80966": {
    "name": "מי שולט במי",
-   "credits": 2,
+   "credits": 0,
    "offered": false,
    "prereqs": [],
    "groups": []
