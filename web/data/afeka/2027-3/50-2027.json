@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-14T03:11:33.535Z",
+ "fetchedAt": "2026-12-14T13:04:51.374Z",
  "year": 2027,
  "startYear": 2027,
  "program": 50,
@@ -750,7 +750,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "מר קרני ירדן",
-     "full": true,
+     "full": false,
      "semester": "קיץ",
      "linked": [
       "271001617/1"
@@ -789,7 +789,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "מר קרני ירדן",
-     "full": true,
+     "full": false,
      "semester": "קיץ",
      "linked": [],
      "meetings": [
