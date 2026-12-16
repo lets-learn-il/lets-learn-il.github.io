@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T03:11:15.136Z",
+ "fetchedAt": "2026-12-16T13:04:59.746Z",
  "year": 2027,
  "startYear": 2025,
  "program": 40,
@@ -4775,7 +4775,7 @@
      "id": "274021801",
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
-     "lecturer": "גב' פרנקל (בן חנוך) רחל",
+     "lecturer": "",
      "full": false,
      "semester": "ב",
      "linked": [
@@ -4808,7 +4808,7 @@
      "id": "274021801/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "גב' פרנקל (בן חנוך) רחל",
+     "lecturer": "",
      "full": false,
      "semester": "ב",
      "linked": [],
