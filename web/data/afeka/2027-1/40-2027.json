@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T13:04:59.746Z",
+ "fetchedAt": "2026-12-17T16:09:56.340Z",
  "year": 2027,
  "startYear": 2027,
  "program": 40,
@@ -300,7 +300,8 @@
     "40260",
     "40265",
     "40266",
-    "40267"
+    "40267",
+    "40272"
    ]
   },
   {
@@ -7717,7 +7718,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "פרופ' סטאנצ'סקו יוני",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [
       "279090101/1"
@@ -8510,7 +8511,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' קנדליס אלינה",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [],
      "meetings": [
