@@ -7,9 +7,18 @@
   object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF"><!-- theme.js follows the light or dark choice; the app's status bar takes it -->
 <script src="theme.js"></script><!-- the light or dark choice made on the main page -->
 <title>תנאי שימוש, פרטיות ונגישות · מערכת שעות אפקה</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<!-- added to the home screen it opens as an app: its own icon and name, full screen with no address bar (manifest.webmanifest; the icons are
+  made by scripts/app-icons.mjs). An iPhone takes the icon and the name from the two tags below, older ones also the capable tag. -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="המערכת שלי">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>

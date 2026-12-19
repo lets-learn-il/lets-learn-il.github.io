@@ -41,6 +41,7 @@ import {
 } from './ui-text.js';
 import { approvedOn } from './settings.js';
 import { menuPanel } from './ui-mode.js';
+import { installPanel } from './install.js';
 import {
   WEIGHTS,
   SCALE,
@@ -452,9 +453,9 @@ function faqPanel() {
   return ['שאלות נפוצות', `<ul class="plain faq">${rows.map(([q, a], i) => `<li>${details(`faq-${i + 1}`, esc(q), a, 1)}</li>`).join('')}</ul>`];
 }
 
-const PANELS = { reg: regPanel, advisor: advisorPanel, menu: menuPanel, info: infoPanel, faq: faqPanel };
+const PANELS = { reg: regPanel, advisor: advisorPanel, menu: menuPanel, info: infoPanel, faq: faqPanel, install: installPanel };
 // A: the ☰ rows that open a page of their own inside the menu's sheet, with "חזרה לתפריט" back to the row
-const MENU_PAGES = { info: 'menu-info', faq: 'menu-faq' };
+const MENU_PAGES = { info: 'menu-info', faq: 'menu-faq', install: 'menu-install' };
 // the ☰ menu and its pages are a modal side sheet; nothing else opens as a drawer
 const sideSheet = (name) => name === 'menu' || name in MENU_PAGES;
 export function renderDrawer() {

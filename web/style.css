@@ -2587,6 +2587,25 @@ body.gated .tour-btn { display:none; }
 :root:root .a-menu-chevron { margin-inline-start:auto; display:flex; }
 :root:root .a-menu-erase { margin-block-start:24px; }
 :root:root .a-menu-item.danger { color:var(--danger); border:0; }
+/* ☰ > הוספה למסך הבית (install.js): the app's icon and name, then the browser's install button or the steps of its menu */
+:root:root .install-app + .install-app { margin-block-start:var(--sp-4); }
+:root:root .install-card { display:flex; align-items:center; gap:12px; padding:12px; border:1px solid var(--border); border-radius:12px;
+  background:var(--surface-2); }
+:root:root .install-card img { flex:none; width:56px; height:56px; }
+:root:root .install-card strong { display:block; font-size:16px; }
+:root:root .install-card .hint { margin:2px 0 0; }
+:root:root .install-go { width:100%; min-height:var(--tap); }
+:root:root .install-steps { display:grid; gap:12px; margin:8px 0 0; padding:0; list-style:none; counter-reset:install; }
+:root:root .install-steps > li { position:relative; min-height:28px; padding-inline-start:40px; line-height:1.6; counter-increment:install; }
+:root:root .install-steps > li::before {
+  content:counter(install); position:absolute; inset-inline-start:0; top:0; display:grid; place-items:center; width:28px; height:28px;
+  border-radius:50%; background:var(--primary-soft); color:var(--primary); font-weight:700; font-size:14px;
+}
+:root:root .install-steps .icon { width:18px; height:18px; vertical-align:-4px; }
+:root:root .install-ic { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; vertical-align:middle;
+  border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--primary); }
+:root:root .install-en { color:var(--text-2); font-size:14px; white-space:nowrap; }
+:root:root .install-done { display:flex; align-items:center; gap:8px; margin:0; color:var(--success); font-weight:600; }
 :root:root .info-back { flex:none; min-width:44px; min-height:44px; }
 :root:root #drawer .dr-head:has(.info-back) { justify-content:flex-start; gap:8px; }
 :root:root #drawer .dr-head:has(.info-back) [data-act="closeDrawer"] { margin-inline-start:auto; }

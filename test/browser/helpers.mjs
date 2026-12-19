@@ -7,8 +7,16 @@ import { ALL_TOUR_PARTS } from '../../web/tour.js';
 export const SITE = process.env.SITE_URL;
 // BROWSER=chromium or firefox; WebKit, the engine of iPhone Safari, when not set.
 // CHROMIUM_PATH: a local run where Playwright's own Chromium build is not the installed one (CI uses the default).
-export const launch = () =>
-  playwright[process.env.BROWSER || 'webkit'].launch(process.env.BROWSER === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : undefined);
+// Every context blocks the service worker (web/sw.js) unless it asks for one ({ serviceWorkers: 'allow' }, app-install.spec.mjs): a page it
+// controls fetches through it, where page.route does not see the request, and a test would read a copy kept by the one before.
+export const launch = async () => {
+  const browser = await playwright[process.env.BROWSER || 'webkit'].launch(
+    process.env.BROWSER === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : undefined
+  );
+  const newContext = browser.newContext.bind(browser);
+  browser.newContext = (options = {}) => newContext({ serviceWorkers: 'block', ...options });
+  return browser;
+};
 export const SIZES = { phone: { width: 375, height: 812 }, desktop: { width: 1280, height: 800 } };
 export const PASSED = [
   '10016',
@@ -80,7 +88,8 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
     locale: 'he-IL',
     acceptDownloads: true,
     reducedMotion: 'reduce',
-    colorScheme: scheme
+    colorScheme: scheme,
+    serviceWorkers: 'block' // also for a browser not from launch() (out-a.spec.mjs's Chromium)
   });
   const page = await context.newPage();
   const outside = [],

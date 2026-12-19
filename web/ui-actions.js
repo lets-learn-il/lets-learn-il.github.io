@@ -60,6 +60,7 @@ import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-fir
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
+import { promptInstall } from './install.js';
 import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
 
@@ -354,6 +355,7 @@ export const ACT = {
     $(el.dataset.to)?.focus();
   },
   menu: (el) => openPanel('menu', el), // the ☰ button
+  installApp: () => promptInstall(), // ☰ > הוספה למסך הבית: the browser's own install dialog (install.js)
   mode: (el) => setMode(el.dataset.mode), // the build / improve tabs of the top bar: the link itself navigates
   closeDrawer: () => $('drawer').close(),
   prev: () => go(-1),
