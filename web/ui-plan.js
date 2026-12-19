@@ -19,7 +19,8 @@ import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlte
 import { renderMe } from './ui-me.js';
 import { onCourseQueryInput, onCourseQueryKey } from './ui-course-filter.js';
 import { renderFirstRun } from './ui-first-run.js';
-import { renderPrefs } from './ui-drawer.js';
+import { renderPrefs, renderDrawer } from './ui-drawer.js';
+import { registerWorker, onInstallChange } from './install.js';
 import { addFriend, ACT, CHG, onHelpKey, onCourseFoldKey, liveTourCtx } from './ui-actions.js';
 import { tourCheck, tourOnce, tourSeen, introPending, newsPending, onTourEnd, currentTourPart, screenTourRan, resetScreenTour } from './tour.js';
 import { shellInit, applyShell, openTool, closeTool, routeFocus, routeScroll, navReason, viewOf, boardClear, toggleEditSheet,
@@ -235,6 +236,18 @@ app.onSaveChange = () => {
   renderNotice();
 };
 document.querySelectorAll('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)));
+// The home-screen app (install.js): offline copies, and an open "הוספה למסך הבית" page follows the browser (the button shows when it can
+// install, the page says done after). The install button is gone after its tap, so the focus goes to the page's heading.
+registerWorker();
+onInstallChange(() => {
+  if (ui.panel !== 'install' || !$('drawer').open) return;
+  const inside = $('drawer').contains(document.activeElement);
+  renderDrawer();
+  if (inside && !$('drawer').contains(document.activeElement)) {
+    $('drawerTitle').tabIndex = -1;
+    $('drawerTitle').focus({ preventScroll: true });
+  }
+});
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (el && !el.disabled && ACT[el.dataset.act]) ACT[el.dataset.act](el, e);

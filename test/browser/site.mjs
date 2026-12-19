@@ -15,7 +15,8 @@ const TYPES = {
   '.webp': 'image/webp',
   '.png': 'image/png',
   '.mjs': 'text/javascript',
-  '.wasm': 'application/wasm'
+  '.wasm': 'application/wasm',
+  '.webmanifest': 'application/manifest+json'
 };
 
 const NAME = /^[A-Za-z0-9_-]([A-Za-z0-9_.-]*[A-Za-z0-9_-])?$/; // a file or folder name of web/ (checked: all of them match)

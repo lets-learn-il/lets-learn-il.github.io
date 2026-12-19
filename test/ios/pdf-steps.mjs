@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { gradeSheetPdf, TOUR_SEEN, STUDENT } from '../browser/helpers.mjs';
 
 export async function pdfSteps({ d, step, fresh, board, student, dir }) {
@@ -81,10 +82,10 @@ export async function pdfSteps({ d, step, fresh, board, student, dir }) {
         const EL = 'element-6066-11e4-a52e-4f735466cecf';
         const sheet = 'visible == 1 AND (name CONTAINS "ActivityListView" OR label IN {"Copy", "Save to Files", "העתק", "העתקה", "שמור בקבצים", "שמירה בקבצים"})';
         const find = (value) => s('POST', '/elements', { using: '-ios predicate string', value });
-        const waitSheet = async (visible) => {
-          for (const end = Date.now() + 15000; ; ) {
+        const waitSheet = async (visible, ms = 15000) => {
+          for (const end = Date.now() + ms; ; ) {
             if (!!(await find(sheet)).length === visible) return;
-            if (Date.now() >= end) throw new Error(`share sheet did not ${visible ? 'appear' : 'close'} within 15s`);
+            if (Date.now() >= end) throw new Error(`share sheet did not ${visible ? 'appear' : 'close'} within ${ms / 1000}s`);
             await new Promise((r) => setTimeout(r, 300));
           }
         };
@@ -96,18 +97,33 @@ export async function pdfSteps({ d, step, fresh, board, student, dir }) {
         } catch (e) {
           rec.note = e.message;
         } finally {
+          // what was tapped and what stayed, in the step's line, when the sheet does not close (the run's log has no native tree)
+          const describe = async (el) => {
+            const at = (n) => s('GET', `/element/${el[EL]}/attribute/${n}`).catch(() => '?');
+            return `${await at('type')} name="${await at('name')}" label="${await at('label')}"`;
+          };
+          const tapped = [];
           try {
-            if ((await find(sheet)).length) {
+            // One tap may not close it: on iOS 26.2 (with the web app manifest) the sheet stayed after a tap on "סגירה" on one of two phones,
+            // the close of another bubble (Safari's tips use the same label) or a tap during the sheet's animation. Tap, look again, up to three.
+            for (let i = 0; i < 3 && (await find(sheet)).length; i++) {
               const close = await find('visible == 1 AND type == "XCUIElementTypeButton" AND (label IN {"Cancel", "Close", "ביטול", "סגור", "סגירה"} OR name == "xmark.circle.fill")');
-              if (close.length) await s('POST', `/element/${close[0][EL]}/click`, {});
-              else {
+              if (close.length) {
+                tapped.push(`${close.length} found, the first: ${await describe(close[0])}`);
+                await s('POST', `/element/${close[0][EL]}/click`, {});
+              } else {
                 const { width } = await s('GET', '/window/rect');
+                tapped.push('above the sheet');
                 await d.mobile('tap', { x: Math.round(width / 2), y: 80 }); // above the sheet, when iOS offers no close button
               }
-              await waitSheet(false);
+              await waitSheet(false, 6000).catch(() => {});
             }
+            await waitSheet(false);
           } catch (e) {
-            cleanup(e);
+            const left = await find(sheet).catch(() => []);
+            const still = await Promise.all(left.slice(0, 3).map(describe)).catch(() => []);
+            await s('GET', '/source').then((x) => writeFile(path.join(dir, 'p3b-share-sheet-stuck.xml'), x)).catch(() => {});
+            cleanup(new Error(`${e.message} (tapped: ${tapped.join(', then ') || 'nothing'}; still there: ${still.join(' | ') || 'none'})`));
           }
         }
       }); // native restores the saved web context even when the lookup or dismissal failed

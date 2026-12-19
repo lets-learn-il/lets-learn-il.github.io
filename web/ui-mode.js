@@ -1,5 +1,6 @@
 // The remembered mode (build or edit) and the side menu (☰).
 import { icon } from './ui-grid.js';
+import { isStandalone } from './install.js';
 
 export const MODE_KEY = 'afeka-sched-v1-mode'; // 'build' | 'edit'
 let chosen = null; // blocked storage: the choice still holds for this visit
@@ -19,7 +20,8 @@ export const setMode = (mode) => {
   }
 };
 // The side menu's panel (ui-drawer.js PANELS): [title, body]. The tabs of the top bar are the mode switch, so the menu holds what has no place on
-// the board: the tour, the questions people ask, the map, the information (terms, privacy, how fresh the data is) and erasing everything.
+// the board: the tour, the questions people ask, the map, adding the site to the home screen (not shown when opened from there), the information
+// (terms, privacy, how fresh the data is) and erasing everything.
 export const menuPanel = () => [
   'תפריט',
   `<nav aria-label="תפריט"><ul class="a-menu">
@@ -29,6 +31,8 @@ export const menuPanel = () => [
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
     <li><button type="button" class="btn a-menu-item" data-act="openMap" data-k="menu-map" aria-haspopup="dialog">${icon('map')}<span>מפת התקדמות</span>
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
+    ${isStandalone() ? '' : `<li><button type="button" class="btn a-menu-item" data-act="panel" data-panel="install" data-k="menu-install">${icon('square-plus')}<span>הוספה למסך הבית</span>
+      <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>`}
     <li><button type="button" class="btn a-menu-item" data-act="panel" data-panel="info" data-k="menu-info">${icon('file')}<span>מידע ותנאים</span>
       <span class="a-menu-chevron" aria-hidden="true">${icon('chevron-left')}</span></button></li>
     <li class="a-menu-erase"><button type="button" class="btn a-menu-item danger" data-act="eraseAll" data-k="menu-erase">
