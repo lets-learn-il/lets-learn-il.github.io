@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { gradeSheetPdf, TOUR_SEEN, STUDENT } from '../browser/helpers.mjs';
 
 export async function pdfSteps({ d, step, fresh, board, student, dir }) {
@@ -96,18 +97,30 @@ export async function pdfSteps({ d, step, fresh, board, student, dir }) {
         } catch (e) {
           rec.note = e.message;
         } finally {
+          // what was tapped and what stayed, in the step's line, when the sheet does not close (the run's log has no native tree)
+          const describe = async (el) => {
+            const at = (n) => s('GET', `/element/${el[EL]}/attribute/${n}`).catch(() => '?');
+            return `${await at('type')} name="${await at('name')}" label="${await at('label')}"`;
+          };
+          let tapped = 'nothing';
           try {
             if ((await find(sheet)).length) {
               const close = await find('visible == 1 AND type == "XCUIElementTypeButton" AND (label IN {"Cancel", "Close", "ביטול", "סגור", "סגירה"} OR name == "xmark.circle.fill")');
-              if (close.length) await s('POST', `/element/${close[0][EL]}/click`, {});
-              else {
+              if (close.length) {
+                tapped = `${close.length} found, the first: ${await describe(close[0])}`;
+                await s('POST', `/element/${close[0][EL]}/click`, {});
+              } else {
                 const { width } = await s('GET', '/window/rect');
+                tapped = 'above the sheet';
                 await d.mobile('tap', { x: Math.round(width / 2), y: 80 }); // above the sheet, when iOS offers no close button
               }
               await waitSheet(false);
             }
           } catch (e) {
-            cleanup(e);
+            const left = await find(sheet).catch(() => []);
+            const still = await Promise.all(left.slice(0, 3).map(describe)).catch(() => []);
+            await s('GET', '/source').then((x) => writeFile(path.join(dir, 'p3b-share-sheet-stuck.xml'), x)).catch(() => {});
+            cleanup(new Error(`${e.message} (tapped: ${tapped}; still there: ${still.join(' | ') || 'none'})`));
           }
         }
       }); // native restores the saved web context even when the lookup or dismissal failed
