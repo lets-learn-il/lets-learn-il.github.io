@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-17T16:09:56.340Z",
+ "fetchedAt": "2026-12-20T13:04:41.254Z",
  "year": 2027,
  "startYear": 2024,
  "program": 50,
@@ -4844,7 +4844,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "ד\"ר גבל מיקה",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "279090215/1",
@@ -5507,7 +5507,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' קנדליס אלינה",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
@@ -6900,7 +6900,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "ד\"ר וקסמן עזרא",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "279091117/1"
@@ -7221,7 +7221,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' יעקובוב רבקה",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
