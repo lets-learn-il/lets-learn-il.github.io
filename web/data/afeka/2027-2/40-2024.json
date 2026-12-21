@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-20T13:04:41.254Z",
+ "fetchedAt": "2026-12-21T13:06:06.058Z",
  "year": 2027,
  "startYear": 2024,
  "program": 40,
@@ -3342,7 +3342,7 @@
        "day": 1,
        "start": "19:00",
        "end": "20:50",
-       "room": "103 מעב' דואלי פיקוס"
+       "room": "102 פיקוס"
       }
      ],
      "exams": [
@@ -3373,7 +3373,7 @@
        "day": 1,
        "start": "21:00",
        "end": "21:50",
-       "room": "103 מעב' דואלי פיקוס"
+       "room": "102 פיקוס"
       }
      ],
      "exams": []
@@ -4557,7 +4557,7 @@
      "id": "274021801",
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
-     "lecturer": "",
+     "lecturer": "מר גנות ערן",
      "full": false,
      "semester": "ב",
      "linked": [
@@ -4590,7 +4590,7 @@
      "id": "274021801/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "",
+     "lecturer": "מר גנות ערן",
      "full": false,
      "semester": "ב",
      "linked": [],
@@ -9388,7 +9388,7 @@
        "day": 1,
        "start": "17:00",
        "end": "17:50",
-       "room": "103 מעב' דואלי פיקוס"
+       "room": "251 פיקוס"
       }
      ],
      "exams": []
@@ -10471,7 +10471,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "ד\"ר רויטברג ולדיסלב",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
