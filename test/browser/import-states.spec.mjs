@@ -64,6 +64,7 @@ test('nothing done: closing does not ask', async (t) => {
 for (const size of ['phone', 'desktop'])
   test(`${size}: the file button is a Hebrew button that opens the chooser from the keyboard, and names the file`, async (t) => {
     const page = await editor(t, size);
+    page.on('filechooser', () => {}); // catching the chooser is on from here: turned on together with the key press it can come too late
     assert.equal(await page.locator('#feFile').isVisible(), false, "the browser's own control is not shown");
     const button = page.getByRole('button', { name: 'בחירת קובץ' });
     const box = await button.boundingBox();
