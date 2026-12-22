@@ -50,10 +50,14 @@ export async function promptInstall() {
   changed();
 }
 
-// Network first, a copy kept for offline (sw.js). Not where it cannot run (an http page other than localhost, an old browser).
+// Network first, a copy kept for offline (sw.js), which waits for "loaded" to keep a new release's files.
+// Not where it cannot run (an http page other than localhost, an old browser).
 export function registerWorker() {
   if (!hasWindow || !('serviceWorker' in navigator) || !isSecureContext) return;
-  const go = () => navigator.serviceWorker.register('sw.js').catch(() => {}); // offline copies are a bonus; the site works without them
+  const go = () => {
+    navigator.serviceWorker.controller?.postMessage('loaded');
+    navigator.serviceWorker.register('sw.js').catch(() => {}); // offline copies are a bonus; the site works without them
+  };
   if (document.readyState === 'complete') go();
   else addEventListener('load', go, { once: true }); // after the page's own files, so the first visit is not slowed
 }

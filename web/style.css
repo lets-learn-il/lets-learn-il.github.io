@@ -347,6 +347,17 @@ summary:active { background:var(--primary-soft); }
 
 /* layout: the plans (step 4) are one column, the grid; the course list is its own page (#courses) */
 .layout { padding:10px 14px 20px; }
+.boot-err {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px 12px;
+  padding:12px 14px;
+  background:var(--surface);
+  color:var(--text);
+  border-block-end:1px solid var(--border);
+}
+.boot-err p { margin:0; flex:1 1 240px; }
 .notice-top { --gut:14px; }
 .notice-top:not(:empty) {
   max-width:1200px;
@@ -1205,6 +1216,9 @@ details[open] > summary::after { transform:rotate(-135deg); }
   z-index:30;
 }
 .toast.show { opacity:1; }
+.toast.show.has-undo { pointer-events:auto; display:flex; flex-wrap:wrap; align-items:center; gap:4px 14px; padding-block:4px; }
+.toast .btn { min-height:44px; background:none; border-color:currentColor; color:inherit; }
+.toast .btn:hover { background:none; text-decoration:underline; }
 
 /* ---- responsive layer: sticky chrome, breakpoints, type scale, touch targets ----
    one column at every width (steps 1-4) · 1080 labelled top-bar actions · 760 whole week (below: one day + day selector)

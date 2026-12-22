@@ -239,6 +239,7 @@ app.onSaveChange = () => {
 document.querySelectorAll('[data-icon]').forEach((el) => el.insertAdjacentHTML('afterbegin', icon(el.dataset.icon)));
 // The home-screen app (install.js): offline copies, and an open "הוספה למסך הבית" page follows the browser (the button shows when it can
 // install, the page says done after). The install button is gone after its tap, so the focus goes to the page's heading.
+document.documentElement.dataset.started = 'true'; // every module is here: boot.js has nothing to say
 registerWorker();
 onInstallChange(() => {
   if (ui.panel !== 'install' || !$('drawer').open) return;

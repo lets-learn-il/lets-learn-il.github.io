@@ -90,7 +90,7 @@ function run() {
         if (my !== ui.gen || location.hash !== '#learn') return;
         renderLearn();
         ui.onShown?.();
-      });
+      }).catch(() => toast('לא הצלחנו לפתוח את הלמידה. טענו את הדף מחדש.')); // the file itself is loaded with the page: boot.js says when it is not
     }
     // a search that ends in the middle of a press must not replace what is being pressed
     whenReleased('view', () => {
