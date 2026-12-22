@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { esc } from '../web/app.js';
 
 test('esc neutralises HTML from untrusted friend links', () => {
@@ -321,10 +322,19 @@ test('index.html has a description and og/twitter tags with an absolute og:image
   assert.ok(existsSync('web/og.png'));
 });
 
-test('both pages carry a CSP: self by default, no plugins or base override, no source from outside the site', () => {
+test('both pages carry a CSP: self by default, no plugins or base override, nothing from outside but the usage count', () => {
+  const script = 'https://gc.zgo.at/count.v5.js';
   for (const page of ['web/index.html', 'web/legal.html']) {
-    const csp =
-      readFileSync(page, 'utf8').match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
+    const html = readFileSync(page, 'utf8'),
+      csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
+    // the one outside script: a fixed version the browser checks, sending to the count address the CSP names
+    const outside = [...html.matchAll(/<script[^>]*\ssrc="(?:https?:)?\/\/[^>]*>/g)].map((m) => m[0]),
+      count = outside[0]?.match(/data-goatcounter="([^"]+)"/)?.[1];
+    assert.equal(outside.length, 1, page);
+    assert.match(count, /^https:\/\/[a-z0-9-]+\.goatcounter\.com\/count$/, `${page}: the site's own GoatCounter address`);
+    assert.ok(outside[0].includes(`src="${script}"`) && /\scrossorigin="anonymous"/.test(outside[0]), page);
+    const hash = createHash('sha384').update(readFileSync('test/fixtures/goatcounter/count.v5.js')).digest('base64');
+    assert.ok(outside[0].includes(`integrity="sha384-${hash}"`), `${page}: the file the browser specs run is the one the page asks for`);
     const dir = Object.fromEntries(
       csp
         .split(';')
@@ -338,10 +348,10 @@ test('both pages carry a CSP: self by default, no plugins or base override, no s
     assert.ok(dir['script-src'], page);
     for (const d of ['script-src', 'worker-src', 'connect-src'])
       assert.ok(
-        (dir[d] ?? []).every((s) => ["'self'", "'wasm-unsafe-eval'", 'blob:'].includes(s)),
+        (dir[d] ?? []).every((s) => ["'self'", "'wasm-unsafe-eval'", 'blob:', { 'script-src': script, 'connect-src': count }[d]].includes(s)),
         `${page} ${d}: ${dir[d]}`
       );
-    assert.doesNotMatch(csp, /https?:|jsdelivr/, `${page} allows no outside host`);
+    assert.deepEqual(csp.match(/https?:[^\s;]+/g), [script, count], `${page} allows no other outside address`);
   }
   const legal = readFileSync('web/legal.html', 'utf8').match(
     /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/
@@ -435,7 +445,7 @@ test('both pages declare an icon, so the browser does not fetch a missing /favic
   assert.match(readFileSync('web/icon.svg', 'utf8'), /^<svg /);
 });
 
-test('pdf.js, panzoom and tesseract.js load from web/vendor with their licenses; the site loads nothing from a CDN (S1)', () => {
+test('pdf.js, panzoom and tesseract.js load from web/vendor with their licenses; the site loads nothing else from outside (S1)', () => {
   // Links to other sites in text are fine; a URL to a script, style, data file or a CDN is a library loaded from outside.
   const loaded = readdirSync('web')
     .filter((f) => /\.(js|html)$/.test(f))
@@ -445,7 +455,8 @@ test('pdf.js, panzoom and tesseract.js load from web/vendor with their licenses;
         .filter((u) => /\.(m?js|css|wasm|gz|json|traineddata)(\?|$)|cdn|jsdelivr|unpkg|googleapis|gstatic/i.test(u))
         .map((u) => `${f}: ${u}`)
     );
-  assert.deepEqual(loaded, []);
+  // each page names the usage count's script twice, in its CSP and in its tag ("both pages carry a CSP")
+  assert.deepEqual([...new Set(loaded.map((u) => u.replace(/;$/, '')))].sort(), ['index.html', 'legal.html'].map((f) => `${f}: https://gc.zgo.at/count.v5.js`));
   for (const f of [
     'pdfjs/pdf.min.mjs',
     'pdfjs/pdf.worker.min.mjs',
@@ -930,7 +941,7 @@ test('normalize: constraints.split is off by default, kept when true, false for 
 
 test('legal.html: dated for this change; the English line says the exemption is computed from the Amirnet or psychometric score; the list says it goes by the data shown', () => {
   const html = readFileSync('web/legal.html', 'utf8');
-  assert.match(html, /עדכון אחרון: 8\.12\.2026/);
+  assert.match(html, /עדכון אחרון: 23\.12\.2026/);
   assert.match(html, /רמת האנגלית[^<]*הכלי מחשב פטור רק לפי ציון האנגלית \(אמירנט או פסיכומטרי\) שהזנתם/);
   assert.match(html, /<h3>מה הכלי בודק<\/h3>\s*<ul>\s*<li>הכול לפי הנתונים שמוצגים בכלי, שנמשכו מהידיעון/);
 });

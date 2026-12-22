@@ -57,8 +57,8 @@
 
 - הכול נשמר ב-localStorage בדפדפן בלבד. אין שרת ואין חשבון.
 - קישורי חבר וגיבוי הם קלט לא מהימן: אימות מבנה, מגבלות גודל (4KB, 64KB, ו-256KB אחרי פריסה), בנייה מחדש שדה אחרי שדה ו-`normalize()` לפני הכניסה למצב. כל טקסט מוצג דרך `esc()`.
-- הספריות pdf.js (ייבוא PDF וייבוא ציונים), panzoom (מפת ההתקדמות) וה-popover polyfill הן עותקים מקומיים ב-`web/vendor/`. גם tesseract.js 7.0.0 (הסקריפט, ה-worker, ה-core ונתוני השפה עברית ואנגלית) מוגשת מ-`web/vendor/tesseract/` ונטענת רק כשבוחרים תמונה בעורך החבר; מקור וגיבוב של כל קובץ ב-`web/vendor/tesseract/SOURCES.txt`. Driver.js 1.9.0 (הסיור באתר) מוגשת מ-`web/vendor/driver/` ונטענת רק כשהסיור נפתח; גם לה `SOURCES.txt`. האתר לא פונה לשום כתובת מחוץ לעצמו. קובץ שנבחר נקרא בדפדפן ולא נשלח.
-- **מדיניות אבטחה (CSP)** בשני הדפים: הכול מהאתר עצמו, בלי plugins ובלי שינוי של `base`. אף מקור חיצוני לא מותר, לא ב-`index.html` ולא ב-`legal.html`; `index.html` מוסיף רק `'wasm-unsafe-eval'` ו-`blob:` בשביל ה-OCR. בדיקה ב-`test/app.test.mjs` אוכפת את זה.
+- הספריות pdf.js (ייבוא PDF וייבוא ציונים), panzoom (מפת ההתקדמות) וה-popover polyfill הן עותקים מקומיים ב-`web/vendor/`. גם tesseract.js 7.0.0 (הסקריפט, ה-worker, ה-core ונתוני השפה עברית ואנגלית) מוגשת מ-`web/vendor/tesseract/` ונטענת רק כשבוחרים תמונה בעורך החבר; מקור וגיבוב של כל קובץ ב-`web/vendor/tesseract/SOURCES.txt`. Driver.js 1.9.0 (הסיור באתר) מוגשת מ-`web/vendor/driver/` ונטענת רק כשהסיור נפתח; גם לה `SOURCES.txt`. מחוץ לאתר יש פנייה אחת, ספירת השימוש ([SECURITY](SECURITY.md)). קובץ שנבחר נקרא בדפדפן ולא נשלח.
+- **מדיניות אבטחה (CSP)** בשני הדפים: הכול מהאתר עצמו, בלי plugins ובלי שינוי של `base`. מקור חיצוני אחד מותר בשניהם: הסקריפט של GoatCounter והכתובת שהוא שולח אליה, לספירת השימוש ([web/usage.js](../web/usage.js)); `index.html` מוסיף רק `'wasm-unsafe-eval'` ו-`blob:` בשביל ה-OCR. בדיקה ב-`test/app.test.mjs` אוכפת את זה.
 - הפונט מתארח מקומית ואין בקשות ל-Google Fonts.
 - פירוט מלא, כולל גרסאות ורישיונות: [SECURITY](SECURITY.md).
 

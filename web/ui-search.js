@@ -6,6 +6,7 @@ import { altLabelText } from './ui-text.js';
 import { showWeights } from './solver-core.js';
 import { routeA } from './shell-routes.js';
 import { whenReleased } from './press.js';
+import { countBuild } from './usage.js';
 
 // ---------- search ----------
 export const MAX_MS = 12000; // "חפש עוד" doubles the time limit up to this
@@ -73,6 +74,7 @@ function run() {
   const done = () => {
     ui.running = my !== ui.gen;
     ui.answered = true; // a search has ended once: the intro may show the board (ui-plan.js introCheck)
+    if (!ui.running && hasAlternatives()) countBuild();
     // the year search keeps only the top א׳ alternatives (solver-core.js A_TOP), so ending in time is not exhaustive
     if (byMore && !ui.running && ui.last)
       toast(

@@ -9,12 +9,19 @@ export const SITE = process.env.SITE_URL;
 // CHROMIUM_PATH: a local run where Playwright's own Chromium build is not the installed one (CI uses the default).
 // Every context blocks the service worker (web/sw.js) unless it asks for one ({ serviceWorkers: 'allow' }, app-install.spec.mjs): a page it
 // controls fetches through it, where page.route does not see the request, and a test would read a copy kept by the one before.
+export const COUNT_SCRIPT = 'https://gc.zgo.at/count.v5.js';
 export const launch = async () => {
   const browser = await playwright[process.env.BROWSER || 'webkit'].launch(
     process.env.BROWSER === 'chromium' && process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : undefined
   );
   const newContext = browser.newContext.bind(browser);
-  browser.newContext = (options = {}) => newContext({ serviceWorkers: 'block', ...options });
+  // The usage count's script (index.html) is refused, as an ad blocker does: no test needs the network. usage.spec.mjs serves its own copy.
+  // Not in a context with a service worker: a route turns the browser's cache off, which those specs are about.
+  browser.newContext = async (options = {}) => {
+    const context = await newContext({ serviceWorkers: 'block', ...options });
+    if (options.serviceWorkers !== 'allow') await context.route(COUNT_SCRIPT, (r) => r.abort());
+    return context;
+  };
   return browser;
 };
 export const SIZES = { phone: { width: 375, height: 812 }, desktop: { width: 1280, height: 800 } };
@@ -95,6 +102,7 @@ export async function visit(browser, t, size, seed = null, hash = '', scheme = '
   const outside = [],
     errors = [];
   page.on('request', (r) => {
+    if (r.url() === COUNT_SCRIPT) return;
     if (!/^(data|blob):/.test(r.url()) && new URL(r.url()).origin !== new URL(SITE).origin) outside.push(r.url());
   });
   page.on('pageerror', (e) => errors.push(e.message));

@@ -61,6 +61,7 @@ import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
 import { whenReleased } from './press.js';
+import { countUse } from './usage.js';
 import { promptInstall } from './install.js';
 import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
@@ -108,6 +109,7 @@ async function copyShare() {
   const url = await myLink();
   if (!url) return toast('אין עדיין מערכת לשתף');
   copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
+  countUse('share-schedule');
 }
 // Phones: the system share sheet (WhatsApp is in it); elsewhere wa.me in a new tab (or copy if blocked). A closed sheet (AbortError) says nothing.
 async function shareOut() {
@@ -118,13 +120,16 @@ async function shareOut() {
     try {
       await navigator.share({ title: 'המערכת שלי', text, url });
     } catch (e) {
-      if (e?.name !== 'AbortError') copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
+      if (e?.name === 'AbortError') return;
+      copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
     }
+    countUse('share-schedule');
     return;
   }
   const win = open(waUrl(text, url), '_blank');
   if (win) win.opener = null;
   else copy(url, 'הקישור הועתק. אפשר לשלוח לחברים.');
+  countUse('share-schedule');
 }
 
 // Split just went off: pins that only worked with it are removed, and the visitor is told (a course with no schedule would say nothing).
@@ -443,6 +448,7 @@ export const ACT = {
     a.href = URL.createObjectURL(new Blob([toIcs(parts)], { type: 'text/calendar;charset=utf-8' }));
     a.download = `afeka-${app.data.year}.ics`;
     a.click();
+    countUse('export-calendar');
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     toast('הקובץ ירד. פותחים אותו כדי להוסיף את השיעורים ליומן.');
   },

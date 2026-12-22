@@ -2,10 +2,12 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- CSP: everything from this site, nothing from outside (tesseract.js is in vendor/tesseract/, friend-scan.js points at it).
+<!-- CSP: everything from this site, except the usage count: GoatCounter's script and the one address it sends to (the tag is at the end of the
+  page). Nothing else from outside (tesseract.js is in vendor/tesseract/, friend-scan.js points at it).
   The OCR worker starts from a blob and the core compiles wasm. Inline style attributes are drawn by the UI. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';
-  script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:;
+  script-src 'self' 'wasm-unsafe-eval' https://gc.zgo.at/count.v5.js; worker-src 'self' blob:;
+  connect-src 'self' https://letslearn.goatcounter.com/count; img-src 'self' data: blob:;
   style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -101,5 +103,9 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="vendor/popover/popover.min.js" defer></script><!-- before the modules: the lesson popover on Safari 16 -->
 <script type="module" src="ui-plan.js"></script>
+<!-- the usage count (usage.js has its events). It never sends the part of the address after the #, where shared links keep their data.
+  integrity: the browser runs only this exact file. After ui-plan.js, so an error in it is not taken for the site's own (boot.js) -->
+<script defer src="https://gc.zgo.at/count.v5.js" data-goatcounter="https://letslearn.goatcounter.com/count" crossorigin="anonymous"
+  integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
 </body>
 </html>
