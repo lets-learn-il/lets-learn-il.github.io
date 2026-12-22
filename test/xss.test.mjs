@@ -1047,16 +1047,15 @@ test('a split alternative says so: the note on top of the week, the course names
   assert.ok(!els.altLabel.textContent.includes('מופרדת') && !els.week.innerHTML.includes('הפרדת הרצאה ותרגול'));
 });
 
-test('the registration list shows an exam as a date and an hour', () => {
-  const real = ui.last.results,
-    r = real[0],
-    course = resCourses(r)[0],
-    published = app.data.examsPublished,
-    exam = { course, kind: 'בחינה', moed: 1, date: '2027-02-15', time: '09:00' };
-  ui.last = {
-    ...ui.last,
-    results: [r.a ? { ...r, a: { ...r.a, exams: [exam] }, b: r.b && { ...r.b, exams: [] } } : { ...r, exams: [exam] }, ...real.slice(1)]
-  };
+test('the registration list shows an exam as a date and an hour, and a midterm quiz without its made-up hour (issue 69)', () => {
+  const r = ui.last.results[0], res = r.a ?? r, data = r.a ? app.sem['א'] : app.data,
+    group = data.courses[res.courses[0]].groups.find((g) => res.groups.includes(g.id)),
+    was = group.exams,
+    published = app.data.examsPublished;
+  group.exams = [
+    { kind: 'בחינה', moed: 1, date: '2027-02-15', time: '09:00' },
+    { kind: 'בוחן אמצע', moed: 1, date: '2026-12-10', time: '07:59' }
+  ];
   app.data.examsPublished = true;
   try {
     const n = writes.length;
@@ -1066,8 +1065,9 @@ test('the registration list shows an exam as a date and an hour', () => {
     });
     const html = writes.slice(n).filter((w) => w.scope === 'reg-exam').map((w) => w.html).join('');
     assert.ok(html.includes('<bdi dir="ltr">15.02.2027 09:00</bdi>'));
+    assert.match(html, /בוחן אמצע · מועד 1 ·\s*<bdi dir="ltr">10\.12\.2026<\/bdi>/);
   } finally {
-    ui.last = { ...ui.last, results: real };
+    group.exams = was;
     app.data.examsPublished = published;
   }
 });

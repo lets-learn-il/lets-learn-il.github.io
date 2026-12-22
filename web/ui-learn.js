@@ -1091,7 +1091,9 @@ function toolboxAction(el) {
 function examsExport() {
   const model = buildStudyModel(source, state, today()), t = toolboxCtx(examCoursesOf(model));
   const items = tb.calItems(t), dataset = source.parts[0]?.dataset;
-  const exams = items.filter(i => i.kind === 'exam');
+  // the semester is part of the event's id: the same course a year later is another exam
+  const partOf = id => source.parts.find(p => p.res.courses.includes(id))?.dataset ?? dataset;
+  const exams = items.filter(i => i.kind === 'exam').map(i => ({ ...i, year: partOf(i.id).year, sem: partOf(i.id).sem }));
   if (!exams.length) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([examPeriodIcs({ exams, markers: items.filter(i => i.kind !== 'exam'), reminders })],

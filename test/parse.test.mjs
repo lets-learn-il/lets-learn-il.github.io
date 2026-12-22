@@ -146,6 +146,10 @@ test('parseExams reads exam rows with moeds', () => {
   assert.deepEqual(shimon.moeds[0], { moed: 1, date: '2026-07-30', time: '09:00' });
   const mid = rows.find((r) => r.kind === 'בוחן אמצע');
   assert.ok(mid.moeds.length >= 1);
+  // 07:59 is the yedion's own filler for a missing hour (issue 69)
+  const times = rows.flatMap((r) => r.moeds.map((m) => m.time));
+  assert.ok(times.includes(null));
+  assert.ok(!times.includes('07:59'));
 });
 
 test('parseCourseExams reads the moeds of a course page', () => {
@@ -160,9 +164,9 @@ test('parseCourseExams: no label, or a label with no moed, is no exam', () => {
   assert.deepEqual(parseCourseExams('<div><strong> תאריך בחינה : </strong><br></div>'), []);
 });
 test('parseCourseExams: a quiz row is its own kind, and a moed may have no time', () => {
-  const r = parseCourseExams('<div><strong> תאריך בחינה : </strong><br> מועד 1 : בוחן אמצע 10/12/2026 09:00<br> מועד 1 : בחינה 27/01/2027<br> מועד 2 : בחינה 17/02/2027 00:00</div>');
+  const r = parseCourseExams('<div><strong> תאריך בחינה : </strong><br> מועד 1 : בוחן אמצע 10/12/2026 09:00<br> מועד 1 : בחינה 27/01/2027<br> מועד 2 : בחינה 17/02/2027 00:00<br> מועד 2 : בוחן אמצע 11/12/2026 07:59</div>');
   assert.deepEqual(r, [
-    { kind: 'בוחן אמצע', moeds: [{ moed: 1, date: '2026-12-10', time: '09:00' }] },
+    { kind: 'בוחן אמצע', moeds: [{ moed: 1, date: '2026-12-10', time: '09:00' }, { moed: 2, date: '2026-12-11', time: null }] },
     { kind: 'בחינה', moeds: [{ moed: 1, date: '2027-01-27', time: null }, { moed: 2, date: '2027-02-17', time: null }] }
   ]);
 });

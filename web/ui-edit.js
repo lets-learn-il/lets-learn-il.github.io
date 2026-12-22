@@ -5,6 +5,7 @@ import { $, needsProgram, copy, toast, ui } from './ui-common.js';
 import { DAYS, groupIndex, typeLabel, icon, nameHtml, hourRange, renderWeek, assignColors, placePop } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
 import { whenReleased } from './press.js';
+import { tidyExams } from './exams.js';
 import { classify } from './rules.js';
 import { kinds, overlaps, displayData, summaryLine, changeText, splitOnlySwaps, FIXED } from './edit-search.js';
 import { reqContext, reqMet } from './rules.js';
@@ -209,7 +210,7 @@ async function chooseProgram(id) {
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
     if (!d?.courses || typeof d.courses !== 'object') throw new Error('a data file with no courses');
-    V.s.cache.set(key, d);
+    V.s.cache.set(key, tidyExams(d));
     return d;
   };
   const sems = ['א', 'ב', 'קיץ'], answers = await Promise.allSettled(sems.map(get));

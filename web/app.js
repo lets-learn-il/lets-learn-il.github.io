@@ -11,6 +11,7 @@ import {
   summerOnly
 } from './rules.js';
 import { whenReleased } from './press.js';
+import { tidyExams } from './exams.js';
 import { readHash } from './share.js';
 import { askConfirm } from './ui-dialog.js';
 import { esc, freshAt } from './ui-text.js';
@@ -620,7 +621,7 @@ async function fetchSemesters(s) {
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
     if (!isObj(d?.courses)) throw new Error('a data file with no courses'); // or the page would stay on its loading skeleton
-    return d;
+    return tidyExams(d);
   };
   const [a, b, c] = await Promise.allSettled([get('א'), get('ב'), get('קיץ')]);
   if (a.status === 'rejected') throw a.reason;

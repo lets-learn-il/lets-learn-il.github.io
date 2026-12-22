@@ -4,6 +4,7 @@ import { peekEdit, sameDataset, datasetOf } from './edit-state.js';
 import { groupIndex } from './ui-grid.js';
 import { classify, reqContext, reqMet } from './rules.js';
 import { SEMESTER_DATES } from './ics.js';
+import { examTime } from './exams.js';
 import { add, eligible, planStudy } from './learn-engine.js';
 
 const PERIODS = ['morning', 'afternoon', 'evening'];
@@ -34,7 +35,7 @@ function projectCourses(parts, imported = []) {
           const moed = sitting(e.moed);
           if (!moed || !validDate(e.date)) continue;
           // Lecture/tutorial copies name the same sitting only once.
-          exams[moed] ??= { kind: 'בחינה', moed, date: e.date, time: e.time || null };
+          exams[moed] ??= { kind: 'בחינה', moed, date: e.date, time: examTime(e.time) };
         }
       }
       out.set(id, { id, name: c?.name ?? imp.name, credits: creditsOf(c), semester: part.dataset.sem,

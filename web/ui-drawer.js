@@ -40,6 +40,7 @@ import {
   panelTourBtn
 } from './ui-text.js';
 import { approvedOn } from './settings.js';
+import { planExams } from './exams.js';
 import { menuPanel } from './ui-mode.js';
 import { installPanel } from './install.js';
 import {
@@ -279,9 +280,10 @@ function regPanel() {
   const sharedAt = sharedFreshAt(parts.flatMap((p) => p.res.courses.flatMap((cid) =>
     p.data.courses[cid].groups.filter((g) => p.res.groups.includes(g.id)).map((g) => groupFreshParts(g, seatsAt(cid, p.data))))));
   const exams = parts
-    .flatMap((p) => p.res.exams)
-    .filter((e) => e.kind === 'בחינה')
+    .flatMap((p) => planExams(p.res, p.data)) // what the calendar file holds, midterm quizzes included
     .sort((a, b) => a.date.localeCompare(b.date));
+  const examRow = (e) => `<li>${esc(data.courses[e.course].name)} · ${e.kind === 'בחינה' ? '' : `${esc(e.kind)} · `}מועד ${esc(e.moed)} ·
+          <bdi dir="ltr">${esc(examWhen(e))}</bdi></li>`;
   return [
     'רשימה להרשמה',
     `<p class="hint">חלופה ${ui.cur + 1} מתוך ${ui.last.results.length}. ההרשמה עצמה נעשית באפקה-נט.</p>${
@@ -299,7 +301,7 @@ function regPanel() {
       .join('')}
     <section class="dr-sec"><h3>בחינות</h3>${
       data.examsPublished
-        ? `<ul class="plain">${exams.map((e) => `<li>${esc(data.courses[e.course].name)} · מועד ${esc(e.moed)} · <bdi dir="ltr">${esc(examWhen(e))}</bdi></li>`).join('')}</ul>
+        ? `<ul class="plain">${exams.map(examRow).join('')}</ul>
         ${exams.length ? examsNoteHtml(app.settings.examsNote) : ''}`
         : `<p class="hint">לוח הבחינות של ${hebYear(data.year)} טרם פורסם.</p>`
     }</section>`,
