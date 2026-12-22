@@ -11,7 +11,7 @@ before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 async function site(t) {
-  const st = { release: 1, hang: () => false, fail: () => false, asked: [] };
+  const st = { release: 1, worker: '', hang: () => false, fail: () => false, asked: [] };
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, SITE).pathname;
     st.asked.push(path);
@@ -19,6 +19,7 @@ async function site(t) {
     if (st.fail(path)) return void res.destroy();
     const real = await fetch(new URL(path, SITE)), tag = `"${st.release}-${path.length}"`;
     let body = Buffer.from(await real.arrayBuffer());
+    if (path === '/sw.js') body = Buffer.concat([Buffer.from(st.worker), body]);
     if (st.release === 2 && path === '/press.js') body = Buffer.concat([body, Buffer.from('\nexport const RELEASE = 2;\n')]);
     if (st.broken && path === '/press.js') body = Buffer.from('');
     if (st.release === 2 && path === '/app.js') body = Buffer.concat([Buffer.from("import { RELEASE } from './press.js';\nglobalThis.__release = RELEASE;\n"), body]);
@@ -95,6 +96,54 @@ test('a network that hangs in the middle of a new release does not leave a mixed
   await page.goto(st.url);
   await ready(page);
   await kept(page, 2);
+});
+
+// path -> the release its kept copy is from, for the site's own files (the data is kept at once, whatever the release)
+const keptFiles = (page) =>
+  page.evaluate(async () => {
+    const cache = await caches.open('afeka-sched-sw-1'), out = {};
+    for (const req of await cache.keys()) out[new URL(req.url).pathname] = Number((await cache.match(req)).headers.get('etag')?.slice(1, 2));
+    return Object.fromEntries(Object.entries(out).filter(([p]) => !p.startsWith('/data/')));
+  });
+
+test('a file asked for just before the page says it started is kept with the others', async (t) => {
+  const { st, page } = await site(t);
+  // the worker looks this file's copy up slowly, so the page has said "loaded" before the file is asked of the network
+  st.worker = `const look = caches.match.bind(caches);
+    caches.match = async (r, ...o) => { if (String(r.url ?? r).endsWith('/settings.json')) await new Promise((d) => setTimeout(d, 1500)); return look(r, ...o); };\n`;
+  await visitTwice(page, st);
+  await page.waitForTimeout(1500);
+  assert.equal((await keptFiles(page))['/settings.json'], 1);
+  st.hang = () => true;
+  await page.goto(st.url, { waitUntil: 'commit' });
+  await ready(page, 20000);
+});
+
+test('a deploy while the page is open: a file read later does not join the kept release', async (t) => {
+  const { st, page } = await site(t);
+  await visitTwice(page, st);
+  st.release = 2;
+  await page.evaluate(() => fetch('press.js').then((r) => r.text()));
+  await page.waitForTimeout(500);
+  const files = await keptFiles(page);
+  assert.deepEqual(Object.keys(files).filter((p) => files[p] !== 1), []);
+});
+
+test('leaving while a new release is being kept: what is kept is one whole release', async (t) => {
+  const { st, page } = await site(t);
+  st.worker = `const put = Cache.prototype.put; // slow storage
+    Cache.prototype.put = async function (...a) { await new Promise((d) => setTimeout(d, 25)); return put.apply(this, a); };\n`;
+  await visitTwice(page, st);
+  await page.waitForTimeout(4000);
+  st.release = 2;
+  await page.reload();
+  await ready(page);
+  st.hang = () => true;
+  await page.goto(st.url, { waitUntil: 'commit' });
+  await ready(page, 20000);
+  await page.waitForTimeout(4000);
+  const files = await keptFiles(page);
+  assert.equal(new Set(Object.values(files)).size, 1, JSON.stringify(files));
 });
 
 test('a file of the page that does not load: a message with a button that loads everything again', async (t) => {

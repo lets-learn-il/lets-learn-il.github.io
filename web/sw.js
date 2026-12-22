@@ -4,13 +4,16 @@
 // each answer is kept. The kept copy is served when the network fails, or has not answered within WAIT (issue 89): the request goes on and updates the copy.
 // One page load is one release (issue 90). A load whose page came from the kept copies takes all its files from there. The files of a new release wait in
 // a cache of their own and replace the kept ones together, once the page says it started: a load cut short in the middle leaves the last whole release.
+// A file of a newer release that is read outside a load (by an open page, or by a worker) is served and not kept: a load of that release brings it.
 // Nothing is fetched ahead: what is kept is what this device already opened. ui-plan.js registers it; the browser specs block it except
 // test/browser/app-install.spec.mjs and deploys.spec.mjs.
 const CACHE = 'afeka-sched-sw-1'; // a new name drops the old copies (activate)
+const KEPT = { cacheName: CACHE }; // for caches.match: never a file that still waits in a load's stage
 const STAGE = 'afeka-sched-sw-load-'; // + the client's id: a new release's files, until its page has started
 const WAIT = 4000; // ms for the network's first answer when a copy is kept
 const REST = 30000; // after a wait ran out, the network is not waited for again for this long (a page asks for its files in several rounds)
 const loads = new Map(); // client id -> { kept, moved, broken, jobs }: page loads that have not said "loaded" yet
+const settling = new Set(); // client ids whose stage is being moved into the kept copies
 let slowUntil = 0;
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -51,12 +54,14 @@ async function answer(e) {
   }
   const load = loads.get(id);
   // a page address (any hash, any ?query) falls back to the kept main page
-  const copy = (await caches.match(req)) ?? (page ? await caches.match(HOME) : undefined);
-  const asked = ask(req, copy?.clone(), load, id);
+  const kept = (async () => (await caches.match(req, KEPT)) ?? (page ? caches.match(HOME, KEPT) : undefined))();
+  const asked = kept.then((copy) => ask(req, copy?.clone(), load, id));
+  // counted before anything is waited for: settle() must not finish without a file that was already asked for
   load?.jobs.push(asked.then((a) => a.stored, () => (load.broken = true)));
   e.waitUntil(asked.then((a) => a.stored, () => {}));
   const net = asked.then((a) => a.res);
   net.catch(() => {}); // when the copy was served, a failure is nobody's news
+  const copy = await kept;
   if (!copy) return net;
 
   // an old file cannot join a page of a newer release: such a load gets the network's answer or none (boot.js then offers to load again)
@@ -91,6 +96,7 @@ async function ask(req, copy, load, id) {
   if (copy && tagOf(res) && tagOf(res) === tagOf(copy)) return { res, stored: null }; // the same file: nothing to write
   const staged = load && !isData(req.url);
   if (staged && copy) load.moved = true;
+  if (!load && copy && req.mode !== 'navigate' && !isData(req.url)) return { res, stored: null }; // one file of a newer release
   const mine = res.clone();
   const stored = caches
     .open(staged ? STAGE + id : CACHE)
@@ -105,6 +111,11 @@ async function settle(id) {
   const load = loads.get(id);
   if (!load) return;
   loads.delete(id);
+  settling.add(id);
+  await move(id, load);
+  settling.delete(id);
+}
+async function move(id, load) {
   for (let n = -1; n !== load.jobs.length;) {
     n = load.jobs.length;
     await Promise.all(load.jobs);
@@ -130,6 +141,8 @@ async function settle(id) {
 }
 // what a load that was cut short left behind
 async function dropStages() {
-  for (const key of await caches.keys())
-    if (key.startsWith(STAGE) && !(await self.clients.get(key.slice(STAGE.length))) && !loads.has(key.slice(STAGE.length))) await caches.delete(key);
+  for (const key of await caches.keys()) {
+    const id = key.slice(STAGE.length);
+    if (key.startsWith(STAGE) && !(await self.clients.get(id)) && !loads.has(id) && !settling.has(id)) await caches.delete(key);
+  }
 }
