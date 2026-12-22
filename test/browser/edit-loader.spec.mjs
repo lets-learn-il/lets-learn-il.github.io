@@ -69,11 +69,11 @@ for (const [name, size] of Object.entries(SIZES))
       await page.locator('#friendEd[open]').waitFor();
       assert.equal(await page.locator('#feRoot').getAttribute('data-tab'), 'pick', 'the editor starts at its file step');
       await page.locator('#feImpStatus').filter({ hasText: 'זה לא קובץ מערכת שעות מאפקה-נט' }).waitFor({ timeout: 30000 }); // today's error, at the file control
-      assert.equal(await page.locator('#feFile').isDisabled(), false, 'and the field is usable again');
+      assert.equal(await page.locator('#feFileBtn').isDisabled(), false, 'and the button is usable again');
     });
 
 for (const [name, size] of Object.entries(SIZES)) {
-  test(`${name}: the manual button opens the editor without a chooser, on its heading as before`, async (t) => {
+  test(`${name}: the manual button opens the editor without a chooser, with the course search open and focused (issue 72)`, async (t) => {
     const page = await visit(t, size);
     await ready(page, '[data-ed="loadHand"]');
     await spy(page);
@@ -83,7 +83,8 @@ for (const [name, size] of Object.entries(SIZES)) {
     await page.waitForTimeout(1000);
     assert.equal(seen.length, 0, 'no chooser');
     assert.deepEqual((await page.evaluate(() => window.__clicks)).filter((c) => c.id === 'feFile'), [], 'and no call for one');
-    assert.equal(await page.evaluate(() => document.activeElement?.id), 'feTitle');
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'feCourse');
+    assert.equal(await page.locator('#feCourse').isVisible(), true);
   });
 }
 
@@ -103,7 +104,7 @@ test('a phone with a schedule already read: the file button then opens the edito
   await chooser.setFiles(JUNK);
   await page.locator('#friendEd[open]').waitFor();
   assert.equal(await page.locator('#feRoot').getAttribute('data-tab'), 'pick');
-  assert.equal(await page.locator('#feFile').isVisible(), true);
+  assert.equal(await page.locator('#feFileBtn').isVisible(), true);
 });
 
 test('a student with no year yet is told so by the load button and gets neither a chooser nor an editor', async (t) => {

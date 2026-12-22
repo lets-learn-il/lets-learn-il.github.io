@@ -1,6 +1,7 @@
 // State <-> URL hash. Friend links carry only name + group ids (privacy); backups carry everything.
 import { cleanProfile } from './rules.js';
 import { PERSISTED, SHAPE } from './state-schema.js';
+import { MAX_GROUPS } from './settings.js';
 const toB64url = (bytes) => {
   let b64 = '';
   for (let i = 0; i < bytes.length; i += 0x8000) {
@@ -75,6 +76,7 @@ export async function readHash(hash, opts) {
   return result;
 }
 
+const tooMany = (where, n) => `${where} יש ${n} קבוצות, ואפשר עד ${MAX_GROUPS} לחבר`;
 async function readHashValue(hash, { year, semester, file = false }) {
   const m = hash.match(/^#([fb])=(.+)$/);
   if (!m) return null;
@@ -113,9 +115,10 @@ async function readHashValue(hash, { year, semester, file = false }) {
 
   // Per-type validation and rebuild
   if (type === 'f') {
-    // Friend: must have name (string, ≤60 chars) and groups (array of strings, ≤40 entries, each ≤20 chars)
+    // Friend: must have name (string, ≤60 chars) and groups (array of strings, ≤MAX_GROUPS entries, each ≤20 chars)
     if (typeof payload.name !== 'string' || payload.name.length > 60) return { error: 'הקישור פגום' };
-    if (!Array.isArray(payload.groups) || payload.groups.length > 40) return { error: 'הקישור פגום' };
+    if (!Array.isArray(payload.groups)) return { error: 'הקישור פגום' };
+    if (payload.groups.length > MAX_GROUPS) return { error: tooMany('בקישור', payload.groups.length) };
     for (const g of payload.groups) {
       if (typeof g !== 'string' || g.length > 20) return { error: 'הקישור פגום' };
     }
@@ -147,6 +150,8 @@ async function readHashValue(hash, { year, semester, file = false }) {
     if (payload.constraints && (typeof payload.constraints !== 'object' || Array.isArray(payload.constraints)))
       return { error: 'הקישור פגום' };
     if (payload.friends && !Array.isArray(payload.friends)) return { error: 'הקישור פגום' };
+    const over = payload.friends?.find((f) => f?.groups?.length > MAX_GROUPS); // said, not cut quietly when it is read (app.js normalize)
+    if (over) return { error: tooMany('לאחד החברים', over.groups.length) };
     if (payload.pins && !Array.isArray(payload.pins)) return { error: 'הקישור פגום' };
 
     // Rebuild backup object: only the saved fields (state-schema.js), each of its shape; normalize() checks the values

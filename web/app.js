@@ -16,7 +16,7 @@ import { readHash } from './share.js';
 import { askConfirm } from './ui-dialog.js';
 import { esc, freshAt } from './ui-text.js';
 import { pinsWithoutSplit } from './solver-core.js';
-import { cleanSettings, SETTINGS_DEFAULT } from './settings.js';
+import { cleanSettings, SETTINGS_DEFAULT, MAX_GROUPS } from './settings.js';
 import { EDIT_KEY, editMoved, restoreEdit } from './edit-state.js';
 
 export { esc };
@@ -180,13 +180,13 @@ export function normalize(raw, catalog = FALLBACK_CATALOG) {
       .slice(0, 20)
       .map((f) => ({
         name: f.name,
-        groups: strs(f.groups, 40, 20),
+        groups: strs(f.groups, MAX_GROUPS, 20),
         weight: num(f.weight) ? clamp(f.weight, 0, 3) : 1,
         active: typeof f.active === 'boolean' ? f.active : true,
         ...(f.manual === true ? { manual: true } : {})
       }));
   }
-  out.pins = strs(raw.pins, 40, 20) ?? out.pins;
+  out.pins = strs(raw.pins, MAX_GROUPS, 20) ?? out.pins;
   out.profile = cleanProfile(raw.profile);
   const draft = strs(raw.specDraft, 2, 20);
   // shape only (reconcileSpecs checks it against the data); a complete choice lives in profile.specs

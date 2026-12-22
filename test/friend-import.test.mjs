@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { MAX_GROUPS } from '../web/settings.js';
 import { groupsFromText, placeGroup, findCourse, clashIds } from '../web/friend-import.js';
 const data = {
   courses: { c1: { groups: [{ id: '270600101' }, { id: '270600102' }] }, c2: { groups: [{ id: '270611201' }] } }
@@ -33,14 +34,14 @@ test('groupsFromText classifies whole /N tokens (a tutorial id is not its base i
     unknown: ['271001601/2']
   });
 });
-test('placeGroup: unknown gid leaves the draft unchanged, a 41st group is refused (not dropped silently)', () => {
+test('placeGroup: unknown gid leaves the draft unchanged, a group past the limit is refused (not dropped silently)', () => {
   const draft = ['L1'];
   const same = placeGroup(draft, 'nope', d2);
   assert.deepEqual(same, ['L1']);
   assert.notEqual(same, draft);
-  const many = { courses: { c: { groups: Array.from({ length: 41 }, (_, i) => ({ id: `g${i}`, type: `t${i}` })) } } };
-  const full = Array.from({ length: 40 }, (_, i) => `g${i}`);
-  assert.deepEqual(placeGroup(full, 'g40', many), full);
+  const many = { courses: { c: { groups: Array.from({ length: MAX_GROUPS + 1 }, (_, i) => ({ id: `g${i}`, type: `t${i}` })) } } };
+  const full = Array.from({ length: MAX_GROUPS }, (_, i) => `g${i}`);
+  assert.deepEqual(placeGroup(full, `g${MAX_GROUPS}`, many), full);
 });
 
 const hd = {

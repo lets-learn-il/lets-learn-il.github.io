@@ -235,7 +235,7 @@ test('a scanned friend PDF: the ticked slide goes through OCR, its group is foun
 
 test('a scan that fails says so, the worker ends, and the controls work again', async (t) => {
   const page = await scannedPdf(t, `async () => { throw new Error('ocr failed'); }`);
-  await feStatus(page).filter({ hasText: NO_TEXT }).waitFor({ timeout: 30000 });
+  await feStatus(page).filter({ hasText: /לא הצלחנו לקרוא את הקובץ/ }).waitFor({ timeout: 30000 });
   await controlsBack(page);
   assert.equal(await page.evaluate(() => globalThis.__ocrDone()), 1);
 });

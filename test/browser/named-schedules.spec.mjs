@@ -148,3 +148,17 @@ test('compare extends board range without changing the share image input', async
   assert.equal(await page.locator('#editDays [data-day="6"]').count(), 1);
   assert.deepEqual(await input(), before);
 });
+
+test('a typed name survives a goal and a search, and is cleared once saved (issue 71)', async (t) => {
+  const page = await visit(t);
+  const name = page.locator('#edSlotName');
+  await name.fill('ניסיון');
+  await page.locator('[data-ed="fewerGaps"]').click();
+  assert.equal(await name.inputValue(), 'ניסיון');
+  await page.locator('[data-ed="search"]').click();
+  await page.locator('#editNotes, .prop-nav').first().waitFor({ timeout: 30000 });
+  assert.equal(await name.inputValue(), 'ניסיון');
+  await act(page, 'Save').click();
+  await page.locator('.ed-slots li b').waitFor();
+  assert.equal(await name.inputValue(), '');
+});

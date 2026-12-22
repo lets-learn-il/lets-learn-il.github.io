@@ -22,11 +22,14 @@ export async function loadPdfjs() {
       reader.releaseLock();
     }
   };
-  const pdfjs = await import(`${PDFJS}pdf.min.mjs`);
+  const pdfjs = await loading(import(`${PDFJS}pdf.min.mjs`));
   pdfjs.GlobalWorkerOptions.workerSrc = `${PDFJS}pdf.worker.min.mjs`;
   return pdfjs;
 }
 const fail = (msg) => Object.assign(new Error(msg), { user: true });
+// A reader (pdf.js, the OCR, the Excel reader) that did not load: the network's fault, not the file's, so it has its own words (issue 95).
+const NOT_LOADED = 'לא הצלחנו לטעון את הכלי שקורא את הקובץ. בדקו את החיבור לאינטרנט ונסו שוב.';
+export const loading = (promise) => promise.catch(() => { throw fail(NOT_LOADED); });
 // One pdf.js call, bounded. A browser that lacks what pdf.js needs leaves a call unanswered for ever, with no error to catch. Not a whole import:
 // 80 thumbnails or OCR can rightly take minutes.
 export function pdfStep(promise) {
@@ -41,6 +44,8 @@ export async function withPdf(file, fn) {
   const task = (await loadPdfjs()).getDocument({ data: await file.arrayBuffer() });
   try {
     return await fn(await pdfStep(task.promise));
+  } catch (e) {
+    throw /fake worker/.test(e?.message) ? fail(NOT_LOADED) : e; // pdf.js's second file, its worker, did not load
   } finally {
     task.destroy().catch(() => {}); // not awaited: a stalled worker must not hold back the message
   }

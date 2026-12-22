@@ -1753,6 +1753,8 @@ body:has(#friendEd[open]) { overflow:hidden; }
   gap:12px;
 } /* minmax: the picker never grows past 320px (U-17) */
 .fe-tabs, #fePickSem, .fe-actions [data-fe="cancel"] .icon { display:none; } /* phone only (below) */
+.fe-file { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.fe-file > span { min-width:0; overflow-wrap:anywhere; }
 .fe-sec {
   display:grid;
   grid-template-columns:minmax(0, 1fr);

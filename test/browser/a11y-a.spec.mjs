@@ -348,9 +348,13 @@ for (const [w, size] of Object.entries(WIDTHS)) for (const scheme of ['light', '
     await page.locator(mode === 'friend' ? '#openFriendEditor' : '[data-ed="loadHand"]').click();
     await page.locator('#friendEd[open]').waitFor();
     const fold = page.locator('#feMore'), summary = fold.locator('summary');
+    if (mode === 'edit') { // "by hand" opens the fold on the course search (issue 72)
+      assert.equal(await fold.evaluate((e) => e.open), true);
+      await summary.click();
+    }
     assert.equal(await fold.evaluate((e) => e.open), false);
     assert.equal(await summary.textContent(), 'דרכים נוספות');
-    assert.equal(await page.locator('#feFile').isVisible(), true);
+    assert.equal(await page.locator('#feFileBtn').isVisible(), true);
     assert.equal(await page.locator('#feCourse').isVisible(), false);
     assert.equal(await page.locator('#feText').isVisible(), false);
     assert.deepEqual((await page.locator('.fe-actions button').allTextContents()).map((s) => s.trim()), ['שמור', 'ביטול']);

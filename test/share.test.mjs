@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { MAX_GROUPS } from '../web/settings.js';
 import { encode, decode, friendPayload, friendLink, backupLink, readHash } from '../web/share.js';
 import { backupFileText, parseBackupFile, FILE_MAX, FILE_DECODED_MAX, BACKUP_MAX } from '../web/share.js';
 import { randomBytes } from 'node:crypto';
@@ -341,4 +342,13 @@ test('backup keeps programSet on its own (default program, no study year: nothin
   assert.equal(s.programSet, true);
   const b = await backupLink('https://x.test/', s);
   assert.equal(normalize((await readHash(b.slice(b.indexOf('#')), at)).payload).programSet, true);
+});
+
+test('more groups than a friend can have is said as such, in a link and in a backup, and a full real plan passes (issue 97)', async () => {
+  const groups = (n) => Array.from({ length: n }, (_, i) => String(270600101 + i));
+  const friend = (n) => encode({ v: 1, year: state.year, semester: state.semester, name: 'דנה', groups: groups(n) }).then((s) => readHash(`#f=${s}`, state));
+  assert.equal((await friend(60)).payload.groups.length, 60);
+  assert.equal((await friend(MAX_GROUPS + 1)).error, `בקישור יש ${MAX_GROUPS + 1} קבוצות, ואפשר עד ${MAX_GROUPS} לחבר`);
+  const backup = await backupLink('', { ...state, friends: [{ name: 'דנה', groups: groups(MAX_GROUPS + 1) }] });
+  assert.match((await readHash(backup, state)).error, /ואפשר עד 100 לחבר/);
 });

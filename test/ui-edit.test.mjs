@@ -279,7 +279,29 @@ test('searchNotesHtml: "אם X יזוז" only when enabling is not empty, the ti
   const en = parse(searchNotesHtml({ proposals: [], enabling: ['A'], timedOut: false, diagnosis: [] }, e, d));
   assert.ok(en.text.includes('אם אלף יזוז, יש פתרון'));
   assert.equal(en.querySelector('[data-ed="letMove"]').getAttribute('data-course'), 'A');
-  assert.ok(parse(searchNotesHtml({ proposals: [], enabling: [], timedOut: true, diagnosis: [] }, e, d)).text.includes('לא הספקנו לבדוק הכל'));
+  assert.equal(en.querySelector('[data-ed="letMove"]').text, 'לאפשר הזזה');
+});
+
+test('searchNotesHtml: found nothing, ran out of time and failed are three different answers (issue 91)', () => {
+  const d = small(), e = { ...st([L('A', 'A1', 1, '08:00', '09:50', 'אלף')]), goal: { dayOff: 4 } };
+  const say = (r) => parse(searchNotesHtml({ proposals: [], enabling: [], timedOut: false, diagnosis: [], ...r }, e, d));
+  const none = say({}), late = say({ timedOut: true }), failed = say({ failed: true });
+  assert.equal(new Set([none.text, late.text, failed.text]).size, 3);
+  assert.ok(late.text.includes('לא הספקנו לבדוק הכל') && !late.text.includes('לא נמצאה הצעה'));
+  assert.ok(failed.text.includes('החיפוש נכשל') && !failed.text.includes('לא נמצאה הצעה'));
+  assert.equal(none.querySelector('[data-ed="search"]'), null);
+  for (const r of [late, failed]) assert.equal(r.querySelector('[data-ed="search"]').text, 'לנסות שוב');
+});
+
+test('searchNotesHtml: nothing found always says why and what to change (issue 74)', () => {
+  const d = small(), base = { ...st([L('A', 'A1', 1, '08:00', '09:50', 'אלף')]), movable: [], added: [], swaps: {}, goal: {} };
+  const say = (more, r = {}) => parse(searchNotesHtml({ proposals: [], enabling: [], timedOut: false, diagnosis: [], ...r }, { ...base, ...more }, d)).text;
+  assert.match(say({ goal: { dayOff: 4 } }), /לפנות יום ד׳.*סמנו כמה קורסים שיכולים לזוז, או ותרו על המטרה/);
+  assert.match(say({ goal: { dayOff: 4 }, movable: ['A'] }), /סמנו עוד קורסים שיכולים לזוז, או ותרו על המטרה/);
+  assert.match(say({ added: ['B'] }), /אין מקום לקורס שהוספתם.*סמנו/);
+  assert.match(say({ movable: ['A'] }), /אין קבוצות אחרות.*סמנו עוד/);
+  assert.match(say({ added: ['B'], swaps: { B: ['x'] } }), /הקבוצה הזו\. בחרו לקורס קבוצה אחרת/);
+  assert.match(say({ movable: ['A'] }, { enabling: ['A'] }), /בלי להזיז עוד קורס.*אם אלף יזוז/);
 });
 
 test('no action of the proposal screens says החל or הרשמה', () => {
@@ -324,6 +346,10 @@ test('swapListHtml: a swap that only a split option allows is offered with the s
   assert.equal(buttons[0].querySelector('.tag.warn'), null);
   assert.ok(buttons[1].querySelector('.tag.warn').text.includes(SPLIT_TAG), 'inside the button, so it is in its name');
   assert.equal(swapListHtml([], 'A', data).includes('אין קבוצות אחרות'), true);
+  for (const r of [{ failed: true }, { timedOut: true }]) {
+    const other = swapListHtml([], 'A', data, r);
+    assert.ok(!other.includes('אין קבוצות אחרות') && other.includes('data-ed="others" data-course="A">לנסות שוב'), JSON.stringify(r));
+  }
 });
 
 test('proposalHtml: co-lecturers are read with one comma, from one group or from several (the data holds ",," between them)', () => {

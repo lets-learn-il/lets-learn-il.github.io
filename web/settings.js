@@ -1,5 +1,7 @@
 // The holder-edited file web/settings.json (see the adoption design, items 6, 8, 10, 11). Rebuilt field by field, like normalize() in app.js:
 // whatever is missing or the wrong type falls back to the default, so a broken file never breaks the site.
+// Groups in one friend's timetable, and pinned groups: a full-year plan holds about 30, so a real one never gets here (issue 97).
+export const MAX_GROUPS = 100;
 export const TURN_ID_MAX = 40; // the longest turn id profile.turn (rules.js cleanProfile) keeps
 const EMAIL = /^[^\s@<>",%?&#]+@[^\s@<>",%?&#]+$/; // one plain recipient: no mailto query or recipient separators
 // a placeholder left in settings.json (RFC 2606 reserved names) would send reports nowhere: no link instead

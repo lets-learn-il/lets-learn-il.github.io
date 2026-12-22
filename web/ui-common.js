@@ -3,6 +3,7 @@ import { app, esc, candidateMode, summerOn, savedExists, isEditHash } from './ap
 import { icon, groupIndex, summary, isPair, semResult, nameHtml } from './ui-grid.js';
 import { showText } from './ui-dialog.js';
 import { specCodes, reqContext, reqMet } from './rules.js';
+import { MAX_GROUPS } from './settings.js';
 import { helpHtml, courseMoreHtml, heb } from './ui-text.js';
 
 // Keep help open while a search or a field change redraws a tool. The renderer calls this only in design A.
@@ -215,7 +216,7 @@ export function keptLanding() {
     if (
       p && typeof p === 'object' && p.v === 1 && p.year === app.state?.year && p.semester === app.state?.semester &&
       typeof p.name === 'string' && p.name.length <= 60 &&
-      Array.isArray(p.groups) && p.groups.length <= 40 && p.groups.every((g) => typeof g === 'string' && g.length <= 20)
+      Array.isArray(p.groups) && p.groups.length <= MAX_GROUPS && p.groups.every((g) => typeof g === 'string' && g.length <= 20)
     ) {
       keptText = JSON.stringify(p);
       return { v: 1, year: p.year, semester: p.semester, program: one(p.program), startYear: one(p.startYear), name: p.name, groups: p.groups };

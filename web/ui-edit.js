@@ -395,7 +395,7 @@ function cardHtml(edit, p, data, course, tag) {
   const full = !edit.registered && now.some((l) => l.group && groupOf(data, course, l.group)?.full);
   return `<li class="pcard"><h4>${nameHtml(name)}${tag ? ` <span class="tag">${tag}</span>` : ''}${split ? ` <span class="tag warn">${esc(SPLIT_TAG)}</span>` : ''}</h4>
     ${old.length ? `<p class="was"><s>${whenOf(old)} · <span class="nw">קבוצה ${numsOf(old)}</span></s></p>` : ''}
-    ${now.length ? `<p class="now">${whenOf(now)} · <span class="nw">קבוצה ${numsOf(now)}</span>${full ? ' <span class="tag bad">מלאה</span>' : ''}</p>` : ''}
+    ${now.length ? `<p class="now">${whenOf(now)} · <span class="nw">קבוצה ${numsOf(now)}</span></p>` : ''}
     ${was !== is && is ? `<p class="hint">מרצה: ${was ? `<s>${esc(was)}</s> ` : ''}${esc(is)}</p>` : ''}
     ${full ? `<p class="tag bad">${icon('alert')} הקבוצה מלאה</p>` : ''}</li>`;
 }
@@ -431,20 +431,37 @@ export function navHtml(i, n) {
     <button type="button" class="btn icon-btn" data-ed="propNext" aria-label="ההצעה הבאה" aria-keyshortcuts="ArrowLeft">${icon('chevron-left')}</button></div>`;
 }
 
-// What a search that found nothing, or not everything, says: the solver's own lines (text only), the one course whose moving
-// would make a solution, and the timeout.
+// Why nothing was found when the solver has no line of its own, and what to change (issue 74): by what was asked.
+function nothingFound(edit, result) {
+  const goal = goalText(edit.goal);
+  if (result.enabling.length) return 'לא נמצאה הצעה בלי להזיז עוד קורס.';
+  if (goal && !edit.movable.length)
+    return `לא נמצאה הצעה: הזזה של קורס אחד לא מספיקה ל"${goal}". סמנו כמה קורסים שיכולים לזוז, או ותרו על המטרה.`;
+  if (goal) return `לא נמצאה הצעה ל"${goal}" כשרק הקורסים שסימנתם זזים. סמנו עוד קורסים שיכולים לזוז, או ותרו על המטרה.`;
+  if (edit.added.length) return 'לא נמצאה הצעה: אין מקום לקורס שהוספתם. סמנו קורסים שיכולים לזוז כדי לפנות לו מקום.';
+  return 'לא נמצאה הצעה: לקורסים שסימנתם אין קבוצות אחרות שמתאימות לשאר המערכת. סמנו עוד קורסים שיכולים לזוז.';
+}
+const againButton = (act, attrs = '') => `<button type="button" class="btn" data-ed="${act}"${attrs}>לנסות שוב</button>`;
+const FAILED = 'החיפוש נכשל בגלל תקלה, ולכן לא ידוע אם יש אפשרות מתאימה.', LATE = 'לא הספקנו לבדוק הכל, ולכן ייתכן שיש אפשרות שלא מצאנו.';
+
+// What a search that found nothing, or not everything, says. Three states that are not one another (issue 91): it failed, it ran out of time, or there is
+// nothing: then the solver's own lines (text only) or our reason, and the one course whose moving would make a solution.
 export function searchNotesHtml(result, edit, data) {
-  const out = [];
+  if (result.failed) return `<p>${FAILED}</p><p>${againButton('search')}</p>`;
+  const out = [], reason = !result.timedOut && !edit.added.some((c) => edit.swaps[c]?.length); // else the lines below say it
   if (!result.proposals.length) {
-    out.push(result.diagnosis.length ? `<ul class="plain">${result.diagnosis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '<p>לא נמצאה הצעה.</p>');
+    if (result.diagnosis.length) out.push(`<ul class="plain">${result.diagnosis.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`);
+    else if (reason) out.push(`<p>${esc(nothingFound(edit, result))}</p>`);
     for (const c of result.enabling)
-      out.push(`<p>אם ${esc(nameIn(edit, data, c))} יזוז, יש פתרון. <button type="button" class="btn" data-ed="letMove" data-course="${esc(c)}">תן לה לזוז</button></p>`);
+      out.push(`<p>אם ${esc(nameIn(edit, data, c))} יזוז, יש פתרון. <button type="button" class="btn" data-ed="letMove" data-course="${esc(c)}">לאפשר הזזה</button></p>`);
   }
   // a course added from the search with its group fixed that no schedule holds: the group clashes with what stays, or with another fixed one,
   // unless the same question without the goal has an answer (search() asked): then the goal is what blocks it, and it is named
-  if (!result.proposals.length && edit.added.some((c) => edit.swaps[c]?.length))
-    out.push(result.goalBlocks ? `<p>היעד "${esc(result.goalBlocks)}" לא מתאפשר עם הקבוצה הזו. בלי היעד יש הצעה.</p>` : '<p>לא נמצאה מערכת עם הקבוצה הזו.</p>');
-  if (result.timedOut) out.push('<p class="hint">לא הספקנו לבדוק הכל</p>');
+  if (!result.proposals.length && !result.timedOut && edit.added.some((c) => edit.swaps[c]?.length))
+    out.push(result.goalBlocks
+      ? `<p>היעד "${esc(result.goalBlocks)}" לא מתאפשר עם הקבוצה הזו. בלי היעד יש הצעה.</p>`
+      : '<p>לא נמצאה מערכת עם הקבוצה הזו. בחרו לקורס קבוצה אחרת, או סמנו קורסים שיכולים לזוז.</p>');
+  if (result.timedOut) out.push(result.proposals.length ? '<p class="hint">לא הספקנו לבדוק הכל</p>' : `<p>${LATE}</p><p>${againButton('search')}</p>`);
   return out.join('');
 }
 
@@ -459,7 +476,7 @@ const SEARCH = {
   foreign: null, loading: false, failedSems: new Set(), fetch: 0, cache: new Map()
 };
 const V = {
-  cmp: null,
+  cmp: null, slotName: '', // the name typed for the current schedule, not saved yet
   s: SEARCH, more: false, how: false, day: null, i: 0, fx: null, step: 1, running: false, result: null, stamp: null, seq: 0, edits: 0, worker: null,
   link: null, linkWant: null, sharing: false // the share image: its friend link made ahead ({ key, url }), and a share under way
 };
@@ -543,7 +560,7 @@ export function renderEdit() {
       same: same || fresh, lessons: loadedNow(st)?.lessons
     });
   // nothing loaded yet: the centred card alone (no stage, no week, no footer bar)
-  const field = document.activeElement?.id === 'csText' ? document.activeElement : null; // the search field's caret survives the redraw
+  const field = ['csText', 'edSlotName'].includes(document.activeElement?.id) ? document.activeElement : null; // a text field's caret survives the redraw
   const keep = field ? [field.selectionStart, field.selectionEnd] : null;
   const how = document.querySelector('#edit .edit-how'); // read now: its toggle event may still be queued when this replaces it
   if (how) V.how = how.open;
@@ -564,9 +581,9 @@ export function renderEdit() {
       <div class="edit-board${parts.board.includes('id="editWeek"') ? ' has-week' : ''}"${covered ? ' inert' : ''}>${parts.board}</div></div>`
     : `<div class="edit-step${fx}">${emptyCardHtml(V.how)}</div>`;
   if (gx) document.querySelector('#edit .goals')?.scrollTo({ left: gx });
-  if (keep && $('csText')) {
-    $('csText').focus({ preventScroll: true });
-    $('csText').setSelectionRange(keep[0], keep[1]);
+  if (keep && $(field.id)) {
+    $(field.id).focus({ preventScroll: true });
+    $(field.id).setSelectionRange(keep[0], keep[1]);
   }
   if (dropped && step === 2) say(STALE);
   if ($('editIdentity') && (!app.state.profile.year || needsProgram())) $('editIdentity').innerHTML = identityPick(app.state.profile.year, true);
@@ -695,7 +712,7 @@ function slotsHtml(st) {
   }).join('');
   return `<section class="ed-slots" aria-labelledby="edSlotsTitle"><h3 id="edSlotsTitle">מערכות שמורות</h3>
     <label for="edSlotName">שם למערכת הנוכחית</label><div class="row">
-    <input id="edSlotName" maxlength="${NAME_MAX}"${disabled}><button type="button" class="btn" data-ed="slotSave"${disabled}>שמירה</button></div>
+    <input id="edSlotName" maxlength="${NAME_MAX}" value="${esc(V.slotName)}"${disabled}><button type="button" class="btn" data-ed="slotSave"${disabled}>שמירה</button></div>
     <p class="err-text" id="edSlotMsg" role="alert"></p>${full ? '<p class="hint">אפשר לשמור עד 5 מערכות. מחקו אחת כדי לשמור חדשה.</p>' : ''}
     ${rows ? `<ul class="plain">${rows}</ul>` : '<p class="hint">אפשר לשמור כאן כמה אפשרויות ולעבור ביניהן</p>'}</section>`;
 }
@@ -800,6 +817,7 @@ const payload = (st, data) => ({ edit: { ...st, draft: null }, data, record: app
 // the goals that are on, in the chips' words
 export const goalText = (g) => [g.dayOff && `לפנות יום ${DAYS[g.dayOff]}׳`, g.fewerGaps && 'פחות חלונות', g.notAfter && `לסיים עד ${g.notAfter}`].filter(Boolean).join(', ');
 
+const FAILURE = { proposals: [], enabling: [], timedOut: false, diagnosis: [], failed: true };
 async function search() {
   if (V.running) return;
   const st = edit(), data = dataOf(st.dataset.sem), lessons = effectiveLessons(st, data);
@@ -821,20 +839,21 @@ async function search() {
     found = await runWorker({ kind: st.movable.length || !goal ? 'search' : 'tries', ...payload(st, data) });
   } catch (e) {
     if (e.message === 'cancelled') return void (V.running = false);
-    found = { proposals: [], enabling: [], timedOut: true, diagnosis: [] };
+    found = FAILURE;
   }
   // nothing found with a group fixed under a goal. With nothing marked to move the first question tried no course at all, so it is asked again as a search;
   // and when that finds nothing either, is it the group or the goal? The same search without the goal says (searchNotesHtml words it)
   if (goal && !found.proposals.length && !found.timedOut && st.added.some((c) => st.swaps[c]?.length)) {
     try {
       const withGoal = await runWorker({ kind: 'search', ...payload(st, data) });
-      if (withGoal.proposals.length) found = withGoal;
-      else if (!withGoal.timedOut) {
+      if (withGoal.proposals.length || withGoal.timedOut) found = withGoal;
+      else {
         const free = await runWorker({ kind: 'search', ...payload({ ...st, goal: {} }, data) });
         if (free.proposals.length) found = { ...found, goalBlocks: goalText(g) };
       }
     } catch (e) {
       if (e.message === 'cancelled') return void (V.running = false);
+      found = FAILURE; // the first question tried no course, so its "nothing" is not an answer
     }
   }
   V.result = found;
@@ -943,10 +962,13 @@ export function swapOptions(proposals, course, now) {
     .map((p) => ({ ids: [...new Set(p.lessons.filter((l) => l.course === course && l.group).map((l) => l.group))], split: !!p.split?.includes(course) }))
     .filter(({ ids }) => ids.length && !seen.has(key(ids)) && seen.add(key(ids)));
 }
-export function swapListHtml(options, course, data) {
+export function swapListHtml(options, course, data, { failed = false, timedOut = false } = {}) {
+  const again = againButton('others', ` data-course="${esc(course)}"`);
+  if (failed) return `<p class="hint">${FAILED}</p>${again}`;
+  if (timedOut && !options.length) return `<p class="hint">${LATE}</p>${again}`;
   const line = ({ ids, split }) => ids.map((id) => groupLine(id, data)).join(' + ') + (split ? ` <span class="tag warn">${esc(SPLIT_TAG)}</span>` : '');
   return options.length
-    ? `<ul class="pop-alts">${options.map((o) => `<li>${swapButton(course, o.ids, line(o))}</li>`).join('')}</ul>`
+    ? `<ul class="pop-alts">${options.map((o) => `<li>${swapButton(course, o.ids, line(o))}</li>`).join('')}</ul>${timedOut ? '<p class="hint">לא הספקנו לבדוק הכל</p>' : ''}`
     : '<p class="hint">אין קבוצות אחרות שמתאימות לשאר המערכת.</p>';
 }
 
@@ -961,11 +983,11 @@ async function others(course) {
     r = await runWorker({ kind: 'search', ...payload({ ...st, movable: [course], swaps }, data) });
   } catch (e) {
     if (e.message === 'cancelled') return;
-    r = { proposals: [] };
+    r = FAILURE;
   }
   if (!out.isConnected) return;
   const now = [...new Set(effectiveLessons(st, data).filter((l) => l.course === course).map((l) => l.group))].sort().join();
-  out.innerHTML = swapListHtml(swapOptions(r.proposals, course, now), course, data);
+  out.innerHTML = swapListHtml(swapOptions(r.proposals, course, now), course, data, r);
   (out.querySelector('button') ?? out).focus?.({ preventScroll: true });
 }
 
@@ -1053,7 +1075,7 @@ function openEditor({ openFriendEditor }, file, pick, handed = null) {
   openFriendEditor({
     // a semester whose data did not load this time (summer) is not offered back
     mode: 'edit', groups: groupsOfDraft(d), rows: fixedRows(d), sem: dataOf(d?.sem) ? d.sem : null, returnFocusId: 'editTitle',
-    focusFile: file, pickFile: pick, file: handed,
+    focusFile: file, pickFile: pick, file: handed, byHand: !file,
     onSave({ rows, sem }) {
       // a choice made earlier stays with its row when the rows are read again
       const key = (r) => [r.code, r.type, r.text, JSON.stringify(r.meets)].join('|');
@@ -1074,7 +1096,7 @@ function next() {
   const st = edit(), d = st.draft;
   if (!d?.rows.length) {
     if (st.baseline.length && sameNow(st)) location.hash = '#edit/changes';
-    else say('טענו מערכת: קובץ מהמתכנן, או בחירה ידנית.');
+    else say('טענו מערכת: קובץ מערכת, או בחירה ידנית.');
     return;
   }
   // A committed draft describes the saved schedule, even when the college has moved or canceled its groups.
@@ -1228,6 +1250,7 @@ const ACT_ED = {
     if (edit().slots.some((s) => s.name === name) && !await askConfirm(`להחליף את «${name}» במערכת הנוכחית?`)) return;
     const st = edit(), { data, pr, zero } = stepTwoBase(st);
     commit(saveSlot(st, name, weekParts(st, data, pr, zero).lessons));
+    V.slotName = '';
     renderEdit();
     $('edSlotName')?.focus({ preventScroll: true });
   },
@@ -1399,6 +1422,7 @@ function wire() {
     if (b && !b.disabled) ACT_ED[b.dataset.ed]?.(b, e);
   });
   document.addEventListener('input', (e) => {
+    if (e.target.id === 'edSlotName') V.slotName = e.target.value; // kept until saved, across redraws (issue 71)
     if (e.target.id !== 'csText') return;
     V.s.text = e.target.value;
     updateResults();
