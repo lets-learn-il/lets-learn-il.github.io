@@ -175,9 +175,9 @@ test('50-min and 110-min blocks with friends and pin have zero child overlap acr
           for (let j = i + 1; j < visible.length; j++) {
             const a = visible[i].rect;
             const b = visible[j].rect;
-            const area = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-              Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-            if (area > 0) overlaps.push([visible[i].sel, visible[j].sel, area]);
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            // Firefox reports two boxes that touch as 0.00002px apart or into each other (32-bit rounding). A layout unit is 1/60px or 1/64px, so any real overlap is past 0.01
+            if (w > 0.01 && h > 0.01) overlaps.push([visible[i].sel, visible[j].sel, w * h]);
           }
         }
         const outside = visible
