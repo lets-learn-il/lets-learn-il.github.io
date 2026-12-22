@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-21T13:06:06.058Z",
+ "fetchedAt": "2026-12-22T13:05:23.892Z",
  "year": 2027,
  "startYear": 2027,
  "program": 22,
@@ -5331,7 +5331,7 @@
      "id": "272036705",
      "type": "סופי-מעבדה",
      "primary": true,
-     "lecturer": "מר חצקלביץ רון חיים",
+     "lecturer": "מר לבנת מיקי",
      "full": true,
      "semester": "ב",
      "linked": [],
@@ -5359,6 +5359,24 @@
        "start": "17:00",
        "end": "19:50",
        "room": "354 מעב' אלקט'/תקשורת"
+      }
+     ],
+     "exams": []
+    },
+    {
+     "id": "272036707",
+     "type": "סופי-מעבדה",
+     "primary": true,
+     "lecturer": "מר חצקלביץ רון חיים",
+     "full": false,
+     "semester": "ב",
+     "linked": [],
+     "meetings": [
+      {
+       "day": 2,
+       "start": "09:00",
+       "end": "11:50",
+       "room": "355 מעב' אותות/משובצות"
       }
      ],
      "exams": []
