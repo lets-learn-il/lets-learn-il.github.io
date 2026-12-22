@@ -326,6 +326,10 @@ export function renderView() {
     ...state.constraints.blocks
   ]); // both semesters, so the hours don't jump between tabs; busy blocks always show
   if (ui.mobileDay > range.days) ui.mobileDay = 1;
+  if (!ui.dayPicked) { // a phone shows one day: not an empty one while another has a lesson (issue 75)
+    const days = resGroups(res ?? { groups: [] }).flatMap((g) => groupIndex(data).get(g)?.g.meetings ?? []).map((m) => m.day).filter((d) => d <= range.days);
+    ui.mobileDay = days.length ? Math.min(...days) : 1;
+  }
   // Board header: scope and semester controls first, then the notices that hold for the whole plan (shown once, whichever tab is open).
   const note = (ic, t) => `<p class="notice${ic === 'alert' ? ' warn' : ''}">${icon(ic)}<span>${esc(t)}</span></p>`; // a warning line takes the warning colour
   // the scope lives only in "מה חשוב לי"

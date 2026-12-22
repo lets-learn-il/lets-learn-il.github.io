@@ -302,7 +302,8 @@ export function courseRowA(key, id, c, choice, body, warnings = '', tool = 'cour
 }
 
 let toastTimer, toastHide;
-export function toast(text) {
+// undo: the way back from what the message says (issue 92). Its button stays longer, and as long as the pointer or the focus is on the message.
+export function toast(text, undo = null) {
   const t = $('toast');
   t.setAttribute('popover', 'manual'); // top layer: stays visible above a modal drawer or dialog
   clearTimeout(toastTimer);
@@ -313,13 +314,28 @@ export function toast(text) {
   } // the live region is shown empty first...
   setTimeout(() => {
     t.textContent = text;
+    if (!undo) return;
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'ביטול הפעולה' });
+    b.dataset.k = 'toastUndo';
+    b.addEventListener('click', () => {
+      hide();
+      undo();
+    });
+    t.append(b);
   }, 50); // ...then filled, so screen readers announce the change (rAF never fires in a hidden tab)
   t.classList.add('show');
-  const ms = Math.max(4000, 60 * text.length); // long enough to read (a11y: was 2.5s)
-  toastTimer = setTimeout(() => {
-    t.classList.remove('show');
+  t.classList[undo ? 'add' : 'remove']('has-undo');
+  const hide = () => {
+    clearTimeout(toastTimer);
+    t.classList.remove('show', 'has-undo');
     toastHide = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), 250);
-  }, ms);
+  };
+  const ms = undo ? 12000 : Math.max(4000, 60 * text.length); // long enough to read (a11y: was 2.5s)
+  const end = () => {
+    if (undo && t.matches(':hover, :focus-within')) toastTimer = setTimeout(end, 2000);
+    else hide();
+  };
+  toastTimer = setTimeout(end, ms);
 }
 export async function copy(text, ok, failed = 'ההעתקה האוטומטית נכשלה. העתיקו מכאן:') {
   try {
@@ -399,6 +415,7 @@ export const ui = {
   panel: null,
   opener: null,
   mobileDay: 1,
+  dayPicked: false, // the student chose the phone's day; until then it is the first day with a lesson (ui-view.js)
   friendMsg: '',
   friendUrl: '',
   liveText: '',

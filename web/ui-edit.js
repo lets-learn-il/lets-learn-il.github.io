@@ -1132,12 +1132,29 @@ const STEP_ONE = {
   loadFile: () => { loaderRegistered = null; pickFileA(); },
   loadHand: () => { loaderRegistered = null; openLoader(false); },
   next,
-  restore() {
-    commit(restoreOriginal(edit()));
-    renderEdit();
-    $('editTitle').focus();
-  }
+  restore: () => backToOriginal()
 };
+// Every change is dropped, a saved proposal too, so the message offers the way back (issue 92), as long as nothing was changed since.
+function backToOriginal() {
+  const was = edit(), shown = { result: V.result, i: V.i, stamp: V.stamp };
+  V.result = null;
+  V.i = 0;
+  V.edits++;
+  commit(restoreOriginal(was));
+  const now = edit();
+  renderEdit();
+  $('editTitle').focus({ preventScroll: true });
+  toast('חזרנו למערכת המקורית', () => {
+    if (edit() !== now) return toast('המערכת השתנתה מאז, ולכן אי אפשר לבטל');
+    Object.assign(V, shown);
+    V.edits++;
+    commit(was);
+    if (!$('edit').hidden) {
+      renderEdit();
+      $('editTitle')?.focus({ preventScroll: true });
+    }
+  });
+}
 const without = (list, c) => list.filter((x) => x !== c);
 const shownProposal = () => V.result?.proposals[V.i - 1];
 // previous / next proposal, 0 being the original; the shown day stays
@@ -1354,15 +1371,7 @@ const ACT_ED = {
     const p = shownProposal(), st = edit();
     if (p) copy(changeText(st.registered ? st.original : st.baseline, p.lessons, dataOf(st.dataset.sem), p.split), 'השינויים הועתקו');
   },
-  restoreOriginal() {
-    V.result = null;
-    V.i = 0;
-    V.edits++;
-    commit(restoreOriginal(edit()));
-    renderEdit();
-    $('editTitle').focus({ preventScroll: true });
-    toast('חזרנו למערכת המקורית');
-  },
+  restoreOriginal: () => backToOriginal(),
   letMove(b) {
     touch({ ...edit(), movable: [...edit().movable, b.dataset.course] }, '#editTitle');
     search();

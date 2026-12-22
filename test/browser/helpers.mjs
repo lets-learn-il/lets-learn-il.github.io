@@ -138,8 +138,14 @@ export async function passFirstRun(page, { program = 30, year = 2, stopAfterStar
   for (;;) {
     await page.waitForFunction(() => document.getElementById('firstRun').hidden || document.querySelector('[data-k="frNext"]'), null, { timeout: 30000 });
     if (await page.locator('#firstRun').isHidden()) return;
-    await page.locator('[data-k="frNext"]').click();
+    await frNext(page);
   }
+}
+// "המשך" of a first-run step. Leaving "מה עברת" with nothing ticked asks once (issue 75): the answer is to go on.
+export async function frNext(page) {
+  await page.locator('[data-k="frNext"]').click();
+  const goOn = page.locator('dialog:modal').getByRole('button', { name: 'להמשיך', exact: true });
+  if (await goOn.isVisible()) await goOn.click();
 }
 // the dock buttons of the A frame (ui-shell.js): the wishes tool is the old "prefs" step
 const DOCK = { me: 'me', courses: 'courses', prefs: 'wishes', friends: 'friends' };

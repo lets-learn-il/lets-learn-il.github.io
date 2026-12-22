@@ -363,6 +363,7 @@ export const ACT = {
   next: () => go(1),
   day(el) {
     ui.mobileDay = Number(el.dataset.day);
+    ui.dayPicked = true;
     ui.dayScroll = 'day';
     keepFocus(renderView);
   },
@@ -533,10 +534,17 @@ export const ACT = {
     focusWeek();
   },
   removeFriend(el) {
-    app.state.friends.splice(Number(el.dataset.i), 1);
+    const i = Number(el.dataset.i), [gone] = app.state.friends.splice(i, 1);
+    if (!gone) return;
+    const heading = () => (passOpen() ? $('frFriendsH') : $('friendsPageTitle'))?.focus(); // step 5: a field would raise a phone's keyboard
     refresh();
-    if (passOpen()) $('frFriendsH')?.focus(); // step 5: the friends' heading (a field would raise a phone's keyboard)
-    else $('friendsPageTitle')?.focus();
+    heading();
+    toast(`${gone.name} הוסר מהחברים`, () => {
+      if (app.state.friends.some((f) => f.name === gone.name)) return toast(`כבר יש חבר בשם ${gone.name}`);
+      app.state.friends.splice(i, 0, gone);
+      refresh();
+      heading();
+    });
   },
   openFriendEditor: (el) => openFriendEditor({ onSave: saveManualFriend, returnFocusId: el.id }), // the button's own id: step 5 has one of its own
   editFriend: (el) =>
@@ -569,8 +577,14 @@ export const ACT = {
     (page.querySelector(`[data-k="blk-rm-${Math.min(i, bl.length - 1)}"]`) ?? page.querySelector('[data-k="blkAdd"]'))?.focus();
   },
   clearPins() {
+    const were = app.state.pins;
     app.state.pins = [];
     refresh();
+    toast('הנעיצות נוקו', () => {
+      app.state.pins = [...new Set([...were, ...app.state.pins])]; // one pinned since stays
+      refresh();
+      focusWeek();
+    });
   },
   async eraseAll() {
     if (

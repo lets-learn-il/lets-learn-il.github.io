@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { STUDENT, PASSED, DONE, SITE, passFirstRun, gradeSheetPdf, launch, visit as visitIn } from './helpers.mjs';
+import { STUDENT, PASSED, DONE, SITE, passFirstRun, frNext, gradeSheetPdf, launch, visit as visitIn } from './helpers.mjs';
 import { TOUR_INTRO_A, TOUR_NEWS_FIT } from '../../web/tour.js';
 
 let browser;
@@ -355,7 +355,7 @@ test('the first visit ends the pass with one tour, the intro with the board in i
   await page.locator('.a-fr-card[data-step="passed"]').waitFor();
   assert.equal(await popover(page).count(), 0, 'nor over the later steps');
   while (await page.locator('[data-k="frNext"]').count()) {
-    await page.locator('[data-k="frNext"]').click();
+    await frNext(page);
     await page.waitForTimeout(200);
     if (await page.locator('#firstRun').isHidden()) break;
     assert.equal(await popover(page).count(), 0, 'nor over any step');
@@ -497,7 +497,7 @@ test('no visible string under A says "שלב N", "צעד N" or "הבא:", on eve
     await fresh.locator('.a-fr-card').waitFor();
     const text = await fresh.evaluate(() => document.body.innerText);
     if (cardRule.test(text)) bad.push(`step ${i + 2}: ${cardRule.exec(text)[0]}`);
-    await fresh.locator('[data-k="frNext"]').click();
+    await frNext(fresh);
     await fresh.waitForTimeout(150);
   }
   await fresh.locator('#firstRun').waitFor({ state: 'hidden', timeout: 30000 });
@@ -688,7 +688,7 @@ test('the pass ends with its last step: the mark turns done and only then the fi
   assert.equal(await workerStarted(page), false, 'no search between the steps');
   await page.locator('#week .blk').count();
   while (await page.locator('[data-k="frNext"]').count()) {
-    await page.locator('[data-k="frNext"]').click();
+    await frNext(page);
     await page.waitForTimeout(150);
     if (await page.locator('#firstRun').isHidden()) break;
   }
@@ -775,7 +775,7 @@ test('המשך and חזרה move one step, focus goes to the step heading, the f
   await page.locator('#frTitle').waitFor({ state: 'visible' });
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'מה עברת עד עכשיו?');
   assert.equal(await page.locator('.a-fr-legal').textContent(), 'לא רשמי · אינו הרשמה ואינו המלצה');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   assert.equal(await markOf(page), '3');
   assert.equal((await page.locator('#frTitle').textContent()).trim(), 'אילו קורסים בסמסטר?');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'frTitle', 'the step heading takes focus');
@@ -822,7 +822,7 @@ test('the card is a card: the board, the strip and the dock are not drawn behind
   assert.equal(await page.evaluate(() => document.body.classList.contains('first-run')), true);
   for (const sel of ['.a-stage', '#aStrip', '.dock', '#week'])
     assert.equal(await page.locator(sel).first().isVisible(), false, `${sel} is not drawn`);
-  await page.locator('[data-k="frNext"]').click(); // the last step: the pass ends (its own button and end are Task E)
+  await frNext(page); // the last step: the pass ends (its own button and end are Task E)
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   assert.equal(await markOf(page), 'done');
   assert.equal(await page.evaluate(() => document.body.classList.contains('first-run')), false);
@@ -890,7 +890,7 @@ test('another tab finished the pass: this tab\'s card, pressed, shows the board 
   const page = await visit(t, 'phone', mid(2));
   await page.locator('[data-k="frNext"]').waitFor({ state: 'visible' });
   await page.evaluate((k) => localStorage.setItem(k, 'done'), MARK); // the other tab's write
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
   assert.equal(await markOf(page), 'done', 'not turned back into a step');
   assert.equal(await page.locator('#firstRun').isVisible(), false);
@@ -1097,7 +1097,7 @@ test('"עברתי את כולם" ticks the whole list; an untick is not passed, 
   await page.reload();
   await page.locator('.a-fr-card[data-step="passed"]').waitFor({ timeout: 30000 });
   assert.equal(await page.locator('.a-pass-row input:checked').count(), total - 2, 'a reload returns to the step with its ticks');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('.a-fr-card[data-step="courses"]').waitFor();
   await page.locator('[data-k="frBack"]').click();
   await page.locator('.a-fr-card[data-step="passed"]').waitFor();
@@ -1117,7 +1117,7 @@ test('the grade sheet fills the list: its passes are ticked for review, a pass o
   assert.ok((await passedIds(page)).includes('90901'), 'a pass outside the list (the English course) is in the record');
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-entry')), null, 'the import did not make the record\'s entry choice');
   assert.equal(await page.evaluate(() => document.getElementById('firstRun').contains(document.activeElement)), true, 'focus is back on the step');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   assert.ok((await passedIds(page)).includes('90901'), 'and "המשך" leaves it');
 });
 
@@ -1210,7 +1210,7 @@ const atStep = async (t, step, { size = 'desktop', year = 1, hash = '' } = {}) =
       await page.waitForFunction(() => document.querySelector('.a-fr-card')?.dataset.step !== 'start', null, { timeout: 30000 });
       continue;
     }
-    await page.locator('[data-k="frNext"]').click();
+    await frNext(page);
     await page.waitForFunction((s) => document.querySelector('.a-fr-card')?.dataset.step !== s, now, { timeout: 30000 });
   }
 };
@@ -1288,7 +1288,7 @@ test('step 3: the rows are the site\'s suggestion, each its name, credits and th
   assert.match(first.credits, /^[\d.]+ נ״ז$/);
   assert.deepEqual(first.options, ['חובה', 'אולי', 'לא']);
   assert.deepEqual((await rec(page)).choices, {}, 'nothing is chosen: the suggestion is the default');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('.a-fr-card[data-step="prefs"]').waitFor();
   assert.deepEqual((await rec(page)).choices, {}, '"המשך" keeps the suggestion');
 });
@@ -1385,7 +1385,7 @@ test('step 4: three questions are visible, the rest is under "עוד הגדרו�
     assert.ok(text.includes(s), `under "עוד": ${s}`);
   const again = await page.locator('.a-fr-card details legend').allTextContents();
   for (const q of ['לתכנן', 'איפה להעמיס', 'ימים פנויים']) assert.ok(!again.includes(q), `a question shown above is not asked twice (${q})`);
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('.a-fr-card[data-step="friends"]').waitFor();
   const after = await rec(page);
   for (const k of ['weights', 'constraints', 'scope', 'load']) assert.deepEqual(after[k], before[k], `${k} is as it was`);
@@ -1450,7 +1450,7 @@ test('step 5: add a friend by a link or the editor, no "הקישור שלי" bef
   await page.locator('.a-fr-friend [data-act="removeFriend"]').click();
   assert.equal(await page.locator('.a-fr-friend').count(), 0);
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'frFriendsH', 'focus goes to the friends\' heading');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   await page.evaluate(() => (location.hash = '#friends'));
   await page.locator('#friends').waitFor({ state: 'visible' });
@@ -1473,7 +1473,7 @@ test('a friend\'s link on a first visit waits in step 5 as "המערכת של <n
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'frFriendsH', "the pressed button is gone: the friends' heading has the focus");
   assert.equal(await page.locator('.a-fr-landing').count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('afeka-sched-v1-firstrun-friend')), null, 'nothing is kept once it is added');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   assert.equal((await rec(page)).friends.length, 1);
   assert.equal(await page.locator('#banner .banner').count(), 0, 'no banner offers the friend again');
@@ -1483,7 +1483,7 @@ for (const [name, size] of [['1920', WIDE], ['375', 'phone']])
   test(`${name}: "לבנות מערכת" ends the pass: done, the board's own address with the record not open, the first search, the focus on the week heading`, async (t) => {
   const page = await atStep(t, 'friends', { size });
   assert.equal(await page.evaluate(() => location.hash), '#me', 'a first visit sits on #me during the pass');
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('#week .blk').first().waitFor({ state: 'attached', timeout: 30000 });
   assert.equal(await markOf(page), 'done');
   const s = await page.evaluate(() => ({
@@ -1505,13 +1505,13 @@ for (const [name, size] of [['1920', WIDE], ['375', 'phone']])
 
 test('step 3 follows what step 2 passed: the later courses are suggested once their prerequisites are ticked', async (t) => {
   const page = await atStep(t, 'passed', { year: 2 });
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('.a-fr-card[data-step="courses"]').waitFor();
   // Task A step 5: earlier required rows also appear now; check the newly unlocked course instead of total rows.
   assert.equal(await page.locator('#firstRun [data-k="fr-mode-30127-must"]').count(), 0, 'strength of materials still needs earlier courses');
   await page.locator('[data-k="frBack"]').click();
   await page.locator('[data-k="frPassAll"]').click();
-  await page.locator('[data-k="frNext"]').click();
+  await frNext(page);
   await page.locator('.a-fr-card[data-step="courses"]').waitFor();
   const all = await page.locator('#firstRun .a-crs').count();
   assert.ok(all >= 5, `the later courses are suggested (${all} rows)`);
@@ -1556,7 +1556,7 @@ for (const size of ['phone', 'desktop'])
       if (await page.locator('#firstRun').isHidden()) break;
       await page.waitForTimeout(250);
       assert.equal(await popover(page).count(), 0, `step ${step}: no tour during #firstRun`);
-      await page.locator('[data-k="frNext"]').click();
+      await frNext(page);
     }
     await page.locator('#firstRun').waitFor({ state: 'hidden', timeout: 30000 });
   });

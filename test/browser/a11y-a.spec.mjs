@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openRegistration, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, frNext, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -476,7 +476,7 @@ for (const [w, size] of Object.entries(WIDTHS))
       await check(page, 'step 2');
       await layoutOk(page, 'step 2', touch, note);
       for (let i = 0; i < 6 && !(await page.locator('#firstRun').isHidden()); i++) {
-        await page.locator('[data-k="frNext"]').click();
+        await frNext(page);
         await page.waitForTimeout(150);
       }
       // a first visit ends on #me (the route's own end is Task E): the record may be open already, and the dock button would close it on a phone
