@@ -18,9 +18,9 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `$
 // moed A of the first two courses a day apart; their moed B weeks later
 const DATES = [['2027-01-27', '2027-02-15'], ['2027-01-28', '2027-02-22'], ['2027-02-03', '2027-02-24']];
 
-async function fixture(t, { size = 'desktop', friends = [] } = {}) {
+async function fixture(t, { size = 'desktop', friends = [], dates = DATES } = {}) {
   const data = real(1), next = real(2);
-  IDS.forEach((id, i) => data.courses[id].groups.forEach(g => { g.exams = [exam(1, DATES[i][0]), exam(2, DATES[i][1])]; }));
+  IDS.forEach((id, i) => data.courses[id].groups.forEach(g => { g.exams = [exam(1, dates[i][0]), ...(dates[i][1] ? [exam(2, dates[i][1])] : [])]; }));
   const groups = IDS.flatMap(id => {
     const g = data.courses[id].groups.find(g => g.primary);
     return [g.id, ...g.linked];
@@ -50,6 +50,7 @@ test('Learn opens on the toolbox: the exam map card and six tools, each with its
     assert.equal(await page.evaluate(() => location.hash), '#learn');
     assert.match(await page.locator('.ltb-hero').innerText(), /3 מבחנים, 27\.01 עד 03\.02/);
     assert.match(await page.locator('.ltb-hero-badge').innerText(), /לבדוק/, 'two exams a day apart are something to check');
+    assert.match(await page.locator('.ltb-hero').innerText(), /שלוש דרכים לעבור אותם/);
     assert.equal(await page.locator('.ltb-cards .ltb-card').count(), 6);
     assert.equal(await page.locator('.dock').isVisible(), false, 'the toolbox has no dock; the daily plan does');
     for (const tool of ['map', 'cost', 'aguda', 'cal', 'free', 'moodle']) {
@@ -167,6 +168,40 @@ test('the exams in the calendar: the chosen sittings, reminders that can be turn
   ics = await download();
   assert.equal((ics.match(/BEGIN:VALARM/g) ?? []).length, 3);
   assert.equal(ics.includes('אין לימודים באפקה'), false);
+  // the choice is kept (issue 96)
+  await page.reload();
+  await page.locator('.ltb[data-screen="cal"]').waitFor({ timeout: 30000 });
+  for (const [k, on] of [['week', false], ['evening', true], ['off', false]]) assert.equal(await page.locator(`[data-k="tb-rem-${k}"]`).isChecked(), on, k);
+  assert.equal((await download()).match(/BEGIN:VALARM/g).length, 3);
+});
+
+// Issue 84: the home card counts the ways the map really offers.
+test('the home card says as many ways as the map has', async t => {
+  for (const [dates, home, ways] of [
+    [[['2027-01-27', '2027-02-15'], ['2027-02-03', '2027-02-24'], ['2027-02-10', '2027-03-03']], /שתי דרכים|כמה ימי הכנה/, 2],
+    [[['2027-01-27', null], ['2027-02-03', null], ['2027-02-10', null]], /כמה ימי הכנה יש לפני כל מבחן/, 0]
+  ]) {
+    const { page } = await fixture(t, { dates });
+    const text = await page.locator('.ltb-hero').innerText();
+    assert.match(text, home);
+    await open(page, 'map');
+    const shown = await page.locator('.ltb-way').count();
+    assert.ok(shown <= ways, `${shown} ways`);
+    assert.equal(/שתי דרכים/.test(text), shown === 2);
+    assert.doesNotMatch(text, /שלוש/);
+  }
+});
+
+// Issue 87: Learn speaks to the student in the plural everywhere.
+test('one form of address on every screen', async t => {
+  const { page } = await fixture(t);
+  const texts = [await page.locator('#learn').innerText()];
+  for (const tool of ['map', 'cost', 'aguda', 'cal', 'free', 'moodle']) {
+    await open(page, tool);
+    texts.push(await page.locator('#learn').innerText());
+    await home(page);
+  }
+  for (const text of texts) assert.doesNotMatch(text, /(^|[^א-ת])(שלך|לך|שבחרת|ששמרת|אתה|תוכל)([^א-ת]|$)/m);
 });
 
 test('free windows: the gaps between classes, and the friends free in them', async t => {

@@ -3668,6 +3668,8 @@ body.gated .tour-btn { display:none; }
 :root:root .learn-exam-name { font-weight:600; color:var(--cfg); overflow-wrap:break-word; }
 :root:root .learn-exam-label { font-size:11px; font-weight:400; color:var(--cfg); }
 :root:root .learn-exam-clash { font-size:11px; font-weight:600; color:var(--danger); }
+:root:root .learn-list .learn-day.is-run { flex-flow:row wrap; align-items:baseline; justify-content:space-between; padding-block:var(--sp-2); }
+:root:root .learn-list .is-run h4 { margin:0; font-size:12px; font-weight:600; color:var(--text-2); font-variant-numeric:tabular-nums; }
 :root:root .learn-rest { margin:auto 0 0; font-size:11px; font-weight:400; color:var(--text-3); }
 
 /* Course-tinted study item buttons (wrap-first, no inline icons) */
@@ -3746,6 +3748,7 @@ body.gated .tour-btn { display:none; }
 }
 :root:root .learn-dialog form { display:grid; gap:var(--sp-3); }
 :root:root .learn-dialog label { display:grid; gap:var(--sp-1); font-size:14px; font-weight:600; color:var(--text); }
+:root:root .learn-dialog-error { margin:0; font-size:14px; }
 :root:root .learn-dialog .btn { border-radius:4px; font-size:14px; font-weight:600; }
 
 /* Desktop calendar tiles use compact cell layout on a 4px grid. */

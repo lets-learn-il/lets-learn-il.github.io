@@ -163,7 +163,7 @@ export const TOUR_PANEL_LEARN = [
   // the toolbox (owner review, round 4): Learn opens on small tools
   {
     sel: '.ltb[data-screen="home"] .ltb-hero',
-    text: 'מפת תקופת המבחנים: כל המבחנים לפי תאריך, כמה ימי הכנה יש לפני כל אחד, ושלוש דרכים לעבור אותם.'
+    text: 'מפת תקופת המבחנים: כל המבחנים לפי תאריך, כמה ימי הכנה יש לפני כל אחד, והדרכים לעבור אותם.'
   },
   {
     sel: '.ltb [data-k="tb-card-cost"]',

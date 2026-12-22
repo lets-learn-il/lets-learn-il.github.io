@@ -47,19 +47,22 @@ function examRow(t, r, link = true) {
 }
 
 // ---------- home ----------
+// How many ways the map offers (learn-toolbox.js alternatives lists identical ones once): the home card and the map say the same number.
+const waysCount = (ways) => (ways.length === 2 ? 'שתי דרכים' : 'שלוש דרכים');
 function heroHtml(t) {
   if (!t.examCourses.length) {
     return `<div class="ltb-hero is-empty"><span class="ltb-hero-top"><b>מפת תקופת המבחנים</b></span>
       <span>${t.unpublished ? 'מועדי הבחינות עוד לא פורסמו. כשיתפרסמו, המפה תופיע כאן לבד.' : 'אין במערכת קורסים עם בחינה.'}</span></div>`;
   }
-  const rows = examMap(t.examCourses, t.choices);
+  const rows = examMap(t.examCourses, t.choices), ways = wayList(t);
   const issues = rows.filter((r) => r.clash.length || (r.prep !== null && r.prep < t.minPrep)).length;
   const range = rows.length ? `${shortDate(rows[0].date)} עד ${shortDate(rows.at(-1).date)}` : '';
   const bar = rows.map((r) => `<i data-tone="${tone(r.prep, r.clash.length, t.minPrep)}"></i>`).join('');
   return `<button type="button" class="ltb-hero" data-tb="map" data-k="tb-card-map">
     <span class="ltb-hero-top"><b>מפת תקופת המבחנים</b>${issues
       ? `<span class="ltb-hero-badge">${issues === 1 ? 'דבר אחד לבדוק' : `${issues} דברים לבדוק`}</span>` : ''}</span>
-    <span>${rows.length === 1 ? 'מבחן אחד' : `${rows.length} מבחנים`}${range ? `, ${range}` : ''}. שלוש דרכים לעבור אותם, וכמה ימי הכנה יש בכל אחת.</span>
+    <span>${rows.length === 1 ? 'מבחן אחד' : `${rows.length} מבחנים`}${range ? `, ${range}` : ''}. ${ways.length > 1
+    ? `${waysCount(ways)} לעבור אותם, וכמה ימי הכנה יש בכל אחת.` : 'כמה ימי הכנה יש לפני כל מבחן.'}</span>
     ${bar ? `<span class="ltb-hero-bar" aria-hidden="true">${bar}</span>` : ''}
   </button>`;
 }
@@ -71,7 +74,7 @@ function card(screen, ic, title, line, badge = '') {
 
 export function agudaLine(t) {
   const total = t.aguda ? t.source.courses.reduce((n, c) => n + agudaExamCount(t.aguda, c.id), 0) : 0;
-  return total ? `${total} מבחנים מהשנים הקודמות לקורסים שלך` : 'כמה מבחנים יש בארכיון לכל קורס, ולחיצה פותחת אותו';
+  return total ? `${total} מבחנים מהשנים הקודמות לקורסים שלכם` : 'כמה מבחנים יש בארכיון לכל קורס, ולחיצה פותחת אותו';
 }
 
 export function homeHtml(t) {
@@ -85,10 +88,10 @@ export function homeHtml(t) {
   const best = [...wins].sort((x, y) => y.friends.length - x.friends.length || y.minutes - x.minutes)[0];
   const freeLine = !best ? 'אין חלונות של שעה ומעלה בין השיעורים'
     : best.friends.length
-      ? `${WD[best.day - 1]} ${best.start}–${best.end} פנוי לך ול${best.friends.length === 1 ? 'חבר אחד' : `${best.friends.length} חברים`}`
+      ? `${WD[best.day - 1]} ${best.start}–${best.end} פנוי לכם ול${best.friends.length === 1 ? 'חבר אחד' : `${best.friends.length} חברים`}`
       : `${wins.length === 1 ? 'חלון אחד' : `${wins.length} חלונות`} של שעה ומעלה בשבוע`;
   const planLine = t.planLine || 'מה ללמוד בכל יום עד המבחנים. לא חובה.';
-  return wrap('home', `${head('ארגז הכלים לתקופת המבחנים', esc(`${t.semLabel} · ${t.examCourses.length === 1 ? 'קורס אחד' : `${t.examCourses.length} קורסים`} עם מבחן במערכת שלך`), false)}
+  return wrap('home', `${head('ארגז הכלים לתקופת המבחנים', esc(`${t.semLabel} · ${t.examCourses.length === 1 ? 'קורס אחד' : `${t.examCourses.length} קורסים`} עם מבחן במערכת שלכם`), false)}
     ${t.pick ?? ''}${heroHtml(t)}
     <ul class="ltb-cards">
       ${card('cost', 'scale', 'מועד ב׳ או דחייה: מה המחיר', costLine,
@@ -96,7 +99,7 @@ export function homeHtml(t) {
       ${card('aguda', 'archive', 'מבחנים קודמים מהאגודה', agudaLine(t))}
       ${card('cal', 'bell', 'המבחנים ביומן', 'עם תזכורות, ועם ימי החופש של אפקה')}
       ${card('free', 'clock', 'חלונות פנויים, גם עם חברים', freeLine)}
-      ${card('moodle', 'file', 'מטלות Moodle ביומן', 'כל מטלה חדשה מופיעה לבד ביומן שלך')}
+      ${card('moodle', 'file', 'מטלות Moodle ביומן', 'כל מטלה חדשה מופיעה לבד ביומן שלכם')}
       ${card('plan', 'list', 'תוכנית לימוד יומית', esc(planLine))}
     </ul>
     <p class="hint ltb-foot">הבחירות נשמרות במכשיר הזה בלבד.</p>`);
@@ -134,7 +137,7 @@ export const wayList = (t) => alternatives(t.examCourses, t.choices, t.blocking,
 
 export function mapHtml(t) {
   if (!t.examCourses.length) {
-    return wrap('map', `${head('תקופת המבחנים שלך', '')}<p class="ltb-empty" role="status">${t.unpublished
+    return wrap('map', `${head('תקופת המבחנים שלכם', '')}<p class="ltb-empty" role="status">${t.unpublished
       ? 'מועדי הבחינות עוד לא פורסמו. כשיתפרסמו, המפה תופיע כאן לבד.' : 'אין במערכת קורסים עם בחינה.'}</p>`);
   }
   const ways = wayList(t);
@@ -146,8 +149,8 @@ export function mapHtml(t) {
     ? `<div class="ltb-done" role="status">${icon('check')}<p>${esc(t.undo.text)}</p>
       <button type="button" class="btn ghost" data-tb-act="undo" data-k="tb-undo">ביטול</button></div>` : '';
   const recCurrent = t.examCourses.every((c) => t.choices[c.id] === rec.choices[c.id]);
-  return wrap('map', `${head('תקופת המבחנים שלך', `${rows.length === 1 ? 'מבחן אחד' : `${rows.length} מבחנים`}. ${ways.length > 1
-    ? `${ways.length === 2 ? 'שתי' : 'שלוש'} דרכים לעבור אותם, ומה כל אחת עולה לך.` : 'כך נראית תקופת המבחנים שלך.'}`)}
+  return wrap('map', `${head('תקופת המבחנים שלכם', `${rows.length === 1 ? 'מבחן אחד' : `${rows.length} מבחנים`}. ${ways.length > 1
+    ? `${waysCount(ways)} לעבור אותם, ומה כל אחת עולה לכם.` : 'כך נראית תקופת המבחנים שלכם.'}`)}
     ${undo}
     ${ways.length > 1 ? `<div class="ltb-ways" role="group" aria-label="דרכים לעבור את תקופת המבחנים">${ways.map((w) => wayHtml(t, w, w === rec)).join('')}</div>
     ${recCurrent ? '' : `<div class="ltb-why"><p><b>${rec.key === 'keep' ? 'שומרים על ההמשך' : 'ההמלצה'}:</b> ${esc(wayWhy(t, rec))}</p>
@@ -245,7 +248,7 @@ export function costHtml(t) {
       : `<div class="ltb-row">${inner}</div>`}</li>`;
   };
   return wrap('cost', `${head('מועד ב׳ או דחייה: מה המחיר', 'אם קורס לא עובר השנה, מה נחסם בסמסטר הבא וכמה נ״ז נדחות.')}
-    <h3 class="ltb-cap">הקורסים שלך, מהחוסם ביותר</h3>
+    <h3 class="ltb-cap">הקורסים שלכם, מהחוסם ביותר</h3>
     <ul class="ltb-rows">${list.map(row).join('')}</ul>
     <p class="hint">לפי דרישות הקדם של הקורסים ולפי הסמסטרים שכבר פורסמו באתר. ${t.examCourses.length ? 'לחיצה על קורס מראה מועד א׳ מול מועד ב׳.' : ''}</p>`);
 }
@@ -262,7 +265,7 @@ export function agudaHtml(t) {
       <span class="ltb-name"><b>${esc(c.name)}</b><small>קורס <bdi>${esc(c.id)}</bdi></small></span>${link}</li>`;
   }).join('');
   const when = t.aguda?.collectedAt ? ` הספירה מ-${shortDate(t.aguda.collectedAt)}.${t.aguda.collectedAt.slice(0, 4)}.` : '';
-  return wrap('aguda', `${head('מבחנים קודמים מהאגודה', 'כמה מבחנים מהשנים הקודמות יש בארכיון של אגודת הסטודנטים, לכל קורס במערכת שלך.')}
+  return wrap('aguda', `${head('מבחנים קודמים מהאגודה', 'כמה מבחנים מהשנים הקודמות יש בארכיון של אגודת הסטודנטים, לכל קורס במערכת שלכם.')}
     ${t.aguda === null ? '<p role="status" class="ltb-empty">טוענים את הספירה…</p>' : `<ul class="ltb-rows">${rows}</ul>`}
     <div class="ltb-box"><p>לחיצה פותחת את הארכיון באתר האגודה, ומספר הקורס מועתק כדי להדביק אותו בחיפוש שם. להורדת הקבצים צריך להתחבר לאתר האגודה.</p>
       <p class="hint">האתר הזה לא שומר את המבחנים עצמם, רק סופר כמה יש.${when}</p></div>`);
@@ -291,7 +294,7 @@ export function calHtml(t) {
   const span = { kind: 'offs', date: offs[0]?.date, n: offs.length, last: offs.at(-1)?.to ?? offs.at(-1)?.date };
   const shown = offs.length > 1 ? [...items.filter((i) => i.kind !== 'off'), span]
     .sort((x, y) => x.date.localeCompare(y.date)) : items;
-  return wrap('cal', `${head('המבחנים ביומן', 'קובץ אחד ליומן שלך: המבחנים במועדים שבחרת, עם תזכורות ועם ימי החופש של אפקה.')}
+  return wrap('cal', `${head('המבחנים ביומן', 'קובץ אחד ליומן שלכם: המבחנים במועדים שבחרתם, עם תזכורות ועם ימי החופש של אפקה.')}
     <h3 class="ltb-cap">מה ייכנס ליומן</h3>
     ${items.length ? `<ul class="ltb-evs">${shown.map(line).join('')}</ul>` : `<p class="ltb-empty">${t.unpublished ? 'מועדי הבחינות עוד לא פורסמו.' : 'אין מבחנים במערכת.'}</p>`}
     <h3 class="ltb-cap">תזכורות</h3>
@@ -309,15 +312,15 @@ export function freeHtml(t) {
   const shown = t.filter === 'friends' ? wins.filter((w) => w.friends.length) : wins;
   const pill = (k, label) => `<button type="button" class="btn ltb-filter" data-tb-act="filter" data-filter="${k}" data-k="tb-filter-${k}" aria-pressed="${t.filter === k}">${label}</button>`;
   const row = (w) => `<li class="ltb-win"><div><b class="ltb-win-day">${WD[w.day - 1]}</b><b dir="ltr">${w.start}–${w.end}</b><span>${hoursText(w.minutes)}</span></div>
-    <div class="ltb-chips">${w.friends.length ? w.friends.map((f) => `<span class="ltb-chip">${esc(f)}</span>`).join('') : '<span class="hint">רק לך</span>'}</div></li>`;
+    <div class="ltb-chips">${w.friends.length ? w.friends.map((f) => `<span class="ltb-chip">${esc(f)}</span>`).join('') : '<span class="hint">רק לכם</span>'}</div></li>`;
   const none = !t.meetings.length ? 'אין שיעורים במערכת.' : t.filter === 'friends'
     ? (t.friends.length ? 'אין חלון שבו גם חבר פנוי.' : 'אין עדיין חברים. מוסיפים אותם בבניית מערכת, בכלי ״חברים״.') : 'אין חלונות של שעה ומעלה בין השיעורים.';
-  return wrap('free', `${head('חלונות פנויים', 'השעות בין שיעורים במערכת שלך, ומי מהחברים פנוי באותו זמן.')}
+  return wrap('free', `${head('חלונות פנויים', 'השעות בין שיעורים במערכת שלכם, ומי מהחברים פנוי באותו זמן.')}
     <div class="ltb-filters" role="group" aria-label="אילו חלונות להציג">${pill('all', 'כל החלונות')}${pill('friends', 'רק עם חברים')}</div>
     <h3 class="ltb-cap">בשבוע רגיל בסמסטר</h3>
     ${shown.length ? `<ul class="ltb-rows">${shown.map(row).join('')}</ul>` : `<p class="ltb-empty">${none}</p>`}
-    <p class="hint">החברים מגיעים מהמערכות ששמרת בכלי ״חברים״. נספר חלון של שעה ומעלה, ושעות לפני השיעור הראשון ואחרי האחרון לא נספרות.</p>`);
+    <p class="hint">החברים מגיעים מהמערכות ששמרתם בכלי ״חברים״. נספר חלון של שעה ומעלה, ושעות לפני השיעור הראשון ואחרי האחרון לא נספרות.</p>`);
 }
 
 // ---------- Moodle ----------
-export const moodleHtml = (guide) => wrap('moodle', `${head('מטלות Moodle ביומן', 'כל מטלה שהמרצים פותחים ב-Moodle מופיעה לבד ביומן שלך, גם מטלות חדשות.')}${guide}`);
+export const moodleHtml = (guide) => wrap('moodle', `${head('מטלות Moodle ביומן', 'כל מטלה שהמרצים פותחים ב-Moodle מופיעה לבד ביומן שלכם, גם מטלות חדשות.')}${guide}`);

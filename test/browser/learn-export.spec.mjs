@@ -144,7 +144,7 @@ test('export tip is verbatim and does not promise UID update', async t => {
   assert.equal(await page.locator(`.learn-board #${tipId}`).count(), 1);
   const section = await button.locator('xpath=ancestor::section[1]').innerText();
   for (const line of section.split(/[\n.!?]/).filter(line => /UID|Google.*(?:מתעדכ|מעדכ)/i.test(line))) {
-    assert.ok(line.includes('לא אומת'), `an import-update claim must be visibly unverified: ${line}`);
+    assert.fail(`no promise that an import updates the calendar: ${line}`);
   }
 });
 

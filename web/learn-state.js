@@ -96,6 +96,14 @@ export function emptyLearn(source, today) {
 const selectedExam = (c, st) => c.exams[st.choices[c.id]?.choice] ?? null;
 const releaseOf = (c, st, start) => c.teachingEnd
   ? [start, add(c.teachingEnd, st.choices[c.id]?.readiness === 'mastered' ? 1 : -13)].sort().at(-1) : null;
+// From when each exam's course can be studied (releaseOf), for the earliest start there is: [{ date, courses: [id] }] by date. Only dates still ahead.
+export function studyOpens(source, st, today) {
+  const { input, missingInfo } = buildStudyModel(source, { ...st, start: today }, today);
+  if (missingInfo.length) return [];
+  const byDate = new Map();
+  for (const c of input.courses) if (c.release > today) byDate.set(c.release, [...(byDate.get(c.release) ?? []), c.id]);
+  return [...byDate].sort(([a], [b]) => a.localeCompare(b)).map(([date, courses]) => ({ date, courses }));
+}
 const count = (n, max) => Math.max(0, Math.min(max, Number.isFinite(n) ? Math.floor(n) : 0));
 const isOff = (date, off) => off.some(d => Array.isArray(d) ? d[0] <= date && date <= d[1] : d === date);
 
@@ -209,6 +217,18 @@ export function deferCost(source, st, cid, next, future, record) {
     offeredAgain: offered ? { year: offered.year, semester: offered.semester } : null };
 }
 
+// The start to offer when hours are missing: the latest one that covers as much as starting today does, or null when starting earlier adds no hours
+// (every course opens about two weeks before its classes end, whatever the start: issue 68).
+export function earlierStart(source, st, result, today) {
+  if (st.start <= today || !(result.missing > 0)) return null;
+  const { input, missingInfo } = buildStudyModel(source, { ...st, start: today }, today);
+  if (missingInfo.length || !input.courses.length) return null;
+  const opens = input.courses.map(c => c.release).sort()[0], date = opens > today ? opens : today;
+  if (date >= st.start) return null;
+  const trial = editLearn(st, source, result, { type: 'start', date }, today);
+  return !trial.error && trial.result.missing < result.missing ? date : null;
+}
+
 export const LEARN_KEY = 'afeka-sched-v1-learn';
 const READINESS = ['mastered', 'partial', 'from-scratch'];
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max;
@@ -218,7 +238,9 @@ const fields = (o, keys) => record(o) && Object.keys(o).length === keys.length
   && keys.every(k => Object.hasOwn(o, k));
 const slotKey = b => `${b.date}/${b.period}`;
 const assignmentKey = b => `${b.course}/${slotKey(b)}`;
-const recentUnfinished = (b, start) => !b.done && add(start, -7) <= b.date && b.date < start;
+// Planned study of the last seven days that was not marked: it stays, so it can still be marked. Counted from today and not from the chosen start:
+// a start pushed later must not keep days that are still ahead, before it (issue 67).
+const recentUnfinished = (b, today) => !b.done && add(today, -7) <= b.date && b.date < today;
 const idNumber = id => typeof id === 'string' && /^b[1-9]\d*$/.test(id) ? Number(id.slice(1)) : NaN;
 const validCapacity = (day, n) => ['teaching', 'ordinary', 'friday'].includes(day)
   && integer(n, day === 'teaching' ? 1 : 3);
@@ -307,8 +329,8 @@ export function normalizeLearn(raw, source, today) {
   const legal = b => courses.some(c => c.id === b.course && eligible(c, b))
     && !!days.get(b.date)?.periods.includes(b.period);
   // Keep a short late-completion window without carrying past commitments forward.
-  state.blocks = [...byId.values()].filter(b => b.done || recentUnfinished(b, start) || legal(b))
-    .map(b => recentUnfinished(b, start) ? { ...b, fixed: false } : b);
+  state.blocks = [...byId.values()].filter(b => b.done || recentUnfinished(b, today) || legal(b))
+    .map(b => recentUnfinished(b, today) ? { ...b, fixed: false } : b);
   const kept = new Map(state.blocks.map(b => [b.id, b]));
   state.locks = raw.locks.flatMap(l => {
     if (l.date < start || l.date > end) return [];
@@ -342,7 +364,7 @@ export function replanLearn(st, source, today) {
   const result = planStudy(input);
   if (missingInfo.length) {
     const lockedIds = new Set(state.locks.flatMap(l => l.blocks.map(b => b.id)));
-    state.blocks = state.blocks.filter(b => b.done || recentUnfinished(b, input.start)
+    state.blocks = state.blocks.filter(b => b.done || recentUnfinished(b, today)
       || b.fixed || lockedIds.has(b.id));
     return { state, result, missingInfo };
   }
@@ -352,7 +374,7 @@ export function replanLearn(st, source, today) {
     return { id: old?.id ?? `b${++state.serial}`, course: a.course, date: a.date, period: a.period,
       kind: old?.fixed ? old.kind : a.kind, done: false, fixed: old?.fixed ?? false };
   });
-  state.blocks = [...state.blocks.filter(b => b.done || recentUnfinished(b, input.start)), ...future];
+  state.blocks = [...state.blocks.filter(b => b.done || recentUnfinished(b, today)), ...future];
   const byId = new Map(state.blocks.map(b => [b.id, b]));
   state.locks = state.locks.map(l => ({ date: l.date, blocks: l.blocks.map(b => byId.get(b.id))
     .filter(Boolean).map(b => ({ ...b })) }));
