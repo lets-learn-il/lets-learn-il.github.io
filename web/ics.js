@@ -2,6 +2,7 @@
 // iPhone and Outlook. No DOM, unit-tested (test/ics.test.mjs).
 
 import { DISCLAIMER, lecturerText } from './ui-text.js';
+import { planExams, examTime } from './exams.js';
 
 // Afeka academic calendar (https://www.afeka.ac.il/about-afeka/general-information/academic-calendar/), checked 2026-10-03.
 // end = the last day of classes; off = days without classes inside the semester (a date or an inclusive [from, to]). Add a year at the rollover (README).
@@ -16,6 +17,15 @@ export const SEMESTER_DATES = {
     'קיץ': { start: '2027-08-08', end: '2027-09-17', off: [] },
   },
 };
+
+// Where the date stands in a semester, in Israel's calendar: null before it (or when its dates are unknown), then { over, start }. The planning scope says so
+// (issue 76): a plan of the whole year is still the default while א׳ runs.
+export function semesterBegan(year, sem, now = new Date()) {
+  const dates = SEMESTER_DATES[year]?.[sem];
+  if (!dates) return null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(now); // YYYY-MM-DD
+  return today < dates.start ? null : { over: today > dates.end, start: dates.start };
+}
 
 const DAY_MS = 864e5;
 const utc = (ymd) => Date.parse(`${ymd}T00:00:00Z`);
@@ -80,6 +90,14 @@ const addHours = (time, h) =>
     ? '23:59'
     : `${String(Number(time.slice(0, 2)) + h).padStart(2, '0')}${time.slice(2)}`); // same day
 
+// An exam's id in the calendar: the semester, the course, the kind and the sitting, never its date or its place in the file. A file imported again
+// after the college moved an exam then moves the event instead of adding a second one (issue 93).
+const SEM_ID = { 'א': '1', 'ב': '2', 'קיץ': '3', 'שנה': 'year' };
+const termKey = (year, sem) => `${year}-${SEM_ID[sem] ?? sem}`;
+const KIND_ID = { 'בחינה': 'final', 'בוחן אמצע': 'midterm' };
+const examUid = (year, sem, course, kind, moed) =>
+  ['exam', termKey(year, sem), course, KIND_ID[kind] ?? encodeURIComponent(kind), encodeURIComponent(moed)].join('-');
+
 // parts: [{ title, res, data, dates }] — one per semester of the shown plan (regParts), dates = SEMESTER_DATES[year][semester].
 export function toIcs(parts, now = new Date()) {
   const stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
@@ -87,8 +105,7 @@ export function toIcs(parts, now = new Date()) {
   const event = (uid, fields) =>
     lines.push('BEGIN:VEVENT', `UID:${uid}@afeka-scheduler`, `DTSTAMP:${stamp}`, ...fields, 'END:VEVENT');
   for (const { res, data, dates } of parts) {
-    const off = offDates(dates.off ?? []),
-      seenExam = new Set();
+    const off = offDates(dates.off ?? []);
     for (const cid of res.courses) {
       const c = data.courses[cid];
       for (const g of c.groups.filter((x) => res.groups.includes(x.id))) {
@@ -107,29 +124,24 @@ export function toIcs(parts, now = new Date()) {
 ${DISCLAIMER}`)}`
           ]);
         }
-        for (const e of g.exams.filter((x) => x.date)) {
-          const key = `${cid}-${e.kind}-${e.moed}`;
-          if (seenExam.has(key)) continue;
-          seenExam.add(key);
-          // The data has a start time but no length: the end (3 hours, capped at 23:59) is ours, so the description says so.
-          const when = e.time
-            ? [`DTSTART${TZ}${compact(e.date, e.time)}`, `DTEND${TZ}${compact(e.date, addHours(e.time, 3))}`]
-            : [`DTSTART;VALUE=DATE:${compact(e.date)}`];
-          event(`exam-${cid}-${seenExam.size}-${e.moed}-${compact(e.date)}`, [
-            ...when,
-            `SUMMARY:${text(`${e.kind}: ${c.name} (מועד ${e.moed})`)}`,
-            `DESCRIPTION:${text(e.time ? `${EXAM_END_ESTIMATE}\n${DISCLAIMER}` : DISCLAIMER)}`
-          ]);
-        }
       }
     }
+    for (const e of planExams(res, data))
+      // The data has a start time but no length: the end (3 hours, capped at 23:59) is ours, so the description says so.
+      event(examUid(data.year, data.semester, e.course, e.kind, e.moed), [
+        ...(e.time
+          ? [`DTSTART${TZ}${compact(e.date, e.time)}`, `DTEND${TZ}${compact(e.date, addHours(e.time, 3))}`]
+          : [`DTSTART;VALUE=DATE:${compact(e.date)}`]),
+        `SUMMARY:${text(`${e.kind}: ${data.courses[e.course].name} (מועד ${e.moed})`)}`,
+        `DESCRIPTION:${text(e.time ? `${EXAM_END_ESTIMATE}\n${DISCLAIMER}` : DISCLAIMER)}`
+      ]);
   }
   return calendar(lines);
 }
 
 // Dataset and local block ID identify the event independently of moves, progress and export time.
 export function studyToIcs({ dataset, blocks, names }, now = new Date()) {
-  const semester = { 'א': '1', 'ב': '2', 'קיץ': '3', 'שנה': 'year' }[dataset.sem],
+  const semester = SEM_ID[dataset.sem],
     periods = { morning: ['09:00', '11:00'], afternoon: ['13:00', '15:00'], evening: ['18:00', '20:00'] },
     stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     seen = new Set(),
@@ -155,24 +167,25 @@ export function studyToIcs({ dataset, blocks, names }, now = new Date()) {
 
 // Learn's "exams in the calendar" tool: the chosen sitting of each exam, with optional reminders (a week before, and at 20:00 the evening
 // before), and all-day markers (end of classes, start of the next semester, days without classes). Pure.
-// exams: [{ id, name, moed: 'a' | 'b', date, time }]; markers: [{ key, date, to?, summary }]; reminders: { week, evening }.
+// exams: [{ id, name, moed: 'a' | 'b', date, time, year, sem }]; markers: [{ key, date, to?, summary }]; reminders: { week, evening }.
 export function examPeriodIcs({ exams, markers = [], reminders = {} }, now = new Date()) {
   const stamp = `${now.toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
     lines = [];
   const alarm = (trigger, what) => ['BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:${trigger}`, `DESCRIPTION:${text(what)}`, 'END:VALARM'];
   for (const e of exams) {
     const sitting = e.moed === 'b' ? 'ב' : 'א',
-      startMin = e.time ? Number(e.time.slice(0, 2)) * 60 + Number(e.time.slice(3, 5)) : 0;
-    const when = e.time
-      ? [`DTSTART${TZ}${compact(e.date, e.time)}`, `DTEND${TZ}${compact(e.date, addHours(e.time, 3))}`]
+      time = examTime(e.time),
+      startMin = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : 0;
+    const when = time
+      ? [`DTSTART${TZ}${compact(e.date, time)}`, `DTEND${TZ}${compact(e.date, addHours(time, 3))}`]
       : [`DTSTART;VALUE=DATE:${compact(e.date)}`];
     lines.push(
       'BEGIN:VEVENT',
-      `UID:learn-exam-${text(e.id)}-${e.moed}-${compact(e.date)}@afeka-scheduler`,
+      `UID:learn-${examUid(e.year, e.sem, e.id, 'בחינה', e.moed)}@afeka-scheduler`,
       `DTSTAMP:${stamp}`,
       ...when,
       `SUMMARY:${text(`מבחן: ${e.name} (מועד ${sitting}׳)`)}`,
-      `DESCRIPTION:${text(e.time ? `${EXAM_END_ESTIMATE}\n${DISCLAIMER}` : DISCLAIMER)}`,
+      `DESCRIPTION:${text(time ? `${EXAM_END_ESTIMATE}\n${DISCLAIMER}` : DISCLAIMER)}`,
       ...(reminders.week ? alarm('-P7D', `בעוד שבוע: מבחן ב${e.name}`) : []),
       // 20:00 the evening before, counted back from the exam's start (midnight for an exam without a time)
       ...(reminders.evening ? alarm(`-PT${24 * 60 - 20 * 60 + startMin}M`, `מחר: מבחן ב${e.name}`) : []),
@@ -183,7 +196,7 @@ export function examPeriodIcs({ exams, markers = [], reminders = {} }, now = new
     const end = ymd(utc(m.to ?? m.date) + DAY_MS);
     lines.push(
       'BEGIN:VEVENT',
-      `UID:learn-${text(m.key)}-${compact(m.date)}@afeka-scheduler`,
+      `UID:learn-${text(m.key)}@afeka-scheduler`,
       `DTSTAMP:${stamp}`,
       `DTSTART;VALUE=DATE:${compact(m.date)}`,
       `DTEND;VALUE=DATE:${compact(end)}`,

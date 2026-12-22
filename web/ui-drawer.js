@@ -1,6 +1,6 @@
 // The preferences page (step 3: preferences and friends) and the registration drawer.
 import { app, esc, seatsAt, DEFAULT, boardStatus } from './app.js';
-import { SEMESTER_DATES } from './ics.js';
+import { SEMESTER_DATES, semesterBegan } from './ics.js';
 import { advisorBlocks, advisorHtml } from './advisor.js';
 import { advisorPdfButton, advisorPdfNote, dropAdvisorPdf, syncAdvisorPdf } from './ui-advisor-pdf.js';
 import {
@@ -40,6 +40,7 @@ import {
   panelTourBtn
 } from './ui-text.js';
 import { approvedOn } from './settings.js';
+import { planExams } from './exams.js';
 import { menuPanel } from './ui-mode.js';
 import { installPanel } from './install.js';
 import {
@@ -155,6 +156,7 @@ function prefsPanel() {
       app.sem['ב']
         ? `<section class="dr-sec prefs-plan">
       ${seg('scope', 'תקופה', PANEL_SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
+      ${scopeNote()}
       ${scopeOf(state.scope) === 'year' ? seg('load', 'עומס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
         : ''
     }
@@ -165,6 +167,16 @@ function prefsPanel() {
           .map(([k, t]) => prioRow(k, PRIO_NAME[k] ?? t, nearestStep(state.weights[k], [0, 1, 3, 5])))
           .join('')}</div></section>
     ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
+}
+
+// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76). The default stays the year.
+export function scopeNote(name = 'scope') {
+  const { state, data, sem } = app,
+    began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
+  if (!began) return '';
+  const [, m, d] = began.start.split('-').map(Number);
+  return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳.</span>
+    <button type="button" class="btn" data-act="planB" data-name="${esc(name)}" data-k="planB">לתכנן רק את ב׳</button></p>`;
 }
 
 function friendsPanel() {
@@ -279,9 +291,10 @@ function regPanel() {
   const sharedAt = sharedFreshAt(parts.flatMap((p) => p.res.courses.flatMap((cid) =>
     p.data.courses[cid].groups.filter((g) => p.res.groups.includes(g.id)).map((g) => groupFreshParts(g, seatsAt(cid, p.data))))));
   const exams = parts
-    .flatMap((p) => p.res.exams)
-    .filter((e) => e.kind === 'בחינה')
+    .flatMap((p) => planExams(p.res, p.data)) // what the calendar file holds, midterm quizzes included
     .sort((a, b) => a.date.localeCompare(b.date));
+  const examRow = (e) => `<li>${esc(data.courses[e.course].name)} · ${e.kind === 'בחינה' ? '' : `${esc(e.kind)} · `}מועד ${esc(e.moed)} ·
+          <bdi dir="ltr">${esc(examWhen(e))}</bdi></li>`;
   return [
     'רשימה להרשמה',
     `<p class="hint">חלופה ${ui.cur + 1} מתוך ${ui.last.results.length}. ההרשמה עצמה נעשית באפקה-נט.</p>${
@@ -299,7 +312,7 @@ function regPanel() {
       .join('')}
     <section class="dr-sec"><h3>בחינות</h3>${
       data.examsPublished
-        ? `<ul class="plain">${exams.map((e) => `<li>${esc(data.courses[e.course].name)} · מועד ${esc(e.moed)} · <bdi dir="ltr">${esc(examWhen(e))}</bdi></li>`).join('')}</ul>
+        ? `<ul class="plain">${exams.map(examRow).join('')}</ul>
         ${exams.length ? examsNoteHtml(app.settings.examsNote) : ''}`
         : `<p class="hint">לוח הבחינות של ${hebYear(data.year)} טרם פורסם.</p>`
     }</section>`,

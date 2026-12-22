@@ -1,14 +1,15 @@
 // Learn owns its guide and local interactions. Schedule projection is read-only;
 // a direct entry with a saved record may trigger the background build search (ui-plan.js) without changing its source.
 import { app, esc, keepFocus } from './app.js';
+import { pressing, whenReleased } from './press.js';
 import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearnFrom, saveLearnFrom, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost,
-  needFor, LEARN_KEY } from './learn-state.js';
+  needFor, studyOpens, earlierStart, LEARN_KEY } from './learn-state.js';
 import { add } from './learn-engine.js';
 import { studyToIcs, examPeriodIcs, SEMESTER_DATES } from './ics.js';
 import { examWhen, panelTourBtn, hebYear } from './ui-text.js';
 import { icon, assignColors, groupIndex } from './ui-grid.js';
-import { $, seg, details, current, shown, shownData, planned, colors, ui, copy, gated, onboarded } from './ui-common.js';
+import { $, seg, details, current, shown, shownData, planned, colors, ui, copy, toast, gated, onboarded } from './ui-common.js';
 import { sheetExpandHtml } from './phone-sheet.js';
 import { cleanAgudaExams, agudaToastText, AGUDA_DATA_PATH } from './aguda-exams.js';
 import * as tb from './ui-learn-toolbox.js';
@@ -160,7 +161,8 @@ function costOf(c) {
 
 function suggestionsHtml() {
   proposals = [];
-  const candidates = [];
+  const candidates = [], earlier = earlierStart(source, state, result, today());
+  if (earlier) candidates.push([`להתחיל כבר ב-${shortDate(earlier)}`, { type: 'start', date: earlier }]);
   if (!state.saturday) candidates.push(['לפתוח את השבת', { type: 'saturday', on: true }]);
   if (state.capacity.friday < 3) {
     candidates.push(['להוסיף שעתיים בשישי', { type: 'capacity', day: 'friday', blocks: state.capacity.friday + 1 }]);
@@ -190,6 +192,24 @@ function suggestionsHtml() {
   }).join('');
 }
 
+// What can still be changed when hours are missing: only what has room left, and an earlier start only when it adds hours.
+function shortageAdvice() {
+  const can = [
+    CAPACITIES.some(([day, , max]) => state.capacity[day] < max) ? 'להוסיף שעות ביום' : '',
+    state.saturday ? '' : 'ללמוד גם בשבת',
+    earlierStart(source, state, result, today()) ? 'להתחיל מוקדם יותר' : ''
+  ].filter(Boolean);
+  return can.length ? `אפשר ${can.length < 2 ? can[0] : `${can.slice(0, -1).join(', ')} או ${can.at(-1)}`}.` : 'אפשר להעביר מבחן למועד ב׳ או להפחית שעות.';
+}
+
+// Beside the start date: why an earlier start may change nothing.
+function opensHtml() {
+  const opens = studyOpens(source, state, today());
+  if (!opens.length) return '';
+  return `<p class="hint learn-opens">השעות לכל קורס משובצות החל משבועיים לפני סוף השיעורים בו, ובקורס שסימנתם ״שולט״ רק אחרי שהם נגמרים: ${
+    opens.map(o => `${o.courses.map(id => esc(nameOf(id))).join(', ')} מ-${shortDate(o.date)}`).join(' · ')}.</p>`;
+}
+
 function blockHtml(b, meta = false) {
   const periodLabel = PERIODS.find(([p]) => p === b.period)[1], courseName = nameOf(b.course);
   // the list shows the period too: its name then starts with the visible words, as axe asks (label-content-name-mismatch)
@@ -208,14 +228,37 @@ function checkItemHtml(b) {
     `aria-label="${esc(`למדתי: ${name} · ${periodLabel}`)}">${icon('check')}</button>${blockHtml(b, true)}</div>`;
 }
 
+const examsOn = date => source.courses.filter(c => c.exams[state.choices[c.id].choice]?.date === date);
+// A planned day with nothing in it.
+const restDay = date => result.days.some(d => d.date === date) && !state.blocks.some(b => b.date === date) && !examsOn(date).length;
+
+// The list says a run of rest days in one line, so the first study day is on the first screen (issue 73). A locked day keeps its own line.
+function listHtml(dates) {
+  const out = [], quiet = d => restDay(d) && !state.locks.some(l => l.date === d);
+  for (let i = 0; i < dates.length; i++) {
+    let j = i;
+    while (quiet(dates[i]) && j + 1 < dates.length && dates[j + 1] === add(dates[j], 1) && quiet(dates[j + 1])) j++;
+    if (j === i) {
+      out.push(dayHtml(dates[i], false));
+      continue;
+    }
+    const [from, to] = [dates[i], dates[j]], n = j - i + 1;
+    out.push(`<section class="learn-day is-rest is-run" aria-label="${esc(`${examWhen({ date: from })} עד ${examWhen({ date: to })}`)}">
+      <h4><time datetime="${from}">${esc(dayLabel(from))}</time> עד <time datetime="${to}">${esc(dayLabel(to))}</time></h4>
+      <p class="learn-rest"><span>${n === 2 ? 'יומיים' : `${n} ימים`} בלי לימוד</span></p></section>`);
+    i = j;
+  }
+  return out.join('');
+}
+
 function dayHtml(date, calendar) {
   const day = result.days.find(d => d.date === date), locked = state.locks.some(l => l.date === date);
   const now = today(), wd = new Date(`${date}T00:00:00Z`).getUTCDay();
   const blocks = state.blocks.filter(b => b.date === date)
     .sort((a, b) => PERIODS.findIndex(([p]) => p === a.period) - PERIODS.findIndex(([p]) => p === b.period));
-  const exams = source.courses.filter(c => c.exams[state.choices[c.id].choice]?.date === date);
+  const exams = examsOn(date);
   const isExam = exams.length > 0;
-  const isRest = !blocks.length && !exams.length && !!day;
+  const isRest = restDay(date);
   const isOutside = calendar && !day && !blocks.length && !exams.length;
   const cls = [
     'learn-day',
@@ -256,13 +299,19 @@ function planMonths() {
   return [...new Set([...result.days.map(d => d.date.slice(0, 7)), ...state.blocks.map(b => b.date.slice(0, 7))])].sort();
 }
 
+// The month to open on: the next study session's, else the first month of the plan.
+const firstStudyMonth = months => {
+  const next = state.blocks.filter(b => !b.done && b.date >= today()).map(b => b.date).sort()[0];
+  return next && months.includes(next.slice(0, 7)) ? next.slice(0, 7) : months[0];
+};
+
 function planHtml(model, dates, view) {
   if (model.missingInfo.length) {
     return `<div id="learnPlan"><p role="status">כדי לבנות לוח צריך להשלים נתוני בחינה, לוח הוראה והערכת זמן: ${
       model.missingInfo.map(id => esc(nameOf(id))).join(', ')}.</p></div>`;
   }
   if (!dates.length) return '<div id="learnPlan"></div>';
-  if (view === 'list') return `<div id="learnPlan"><div class="learn-list">${dates.map(d => dayHtml(d, false)).join('')}</div></div>`;
+  if (view === 'list') return `<div id="learnPlan"><div class="learn-list">${listHtml(dates)}</div></div>`;
   const first = `${month}-01`, end = add(first, 32).slice(0, 7) + '-01';
   const last = add(end, -1), cells = [];
   for (let d = first; d <= last; d = add(d, 1)) cells.push(dayHtml(d, true));
@@ -301,7 +350,7 @@ function learnBoardHtml(model, dates, view, examCourses) {
   let titleHtml = ''; // the list's title is the board's own head (readyHtml)
   if (hasGrid) {
     const months = planMonths();
-    if (!months.includes(month)) month = months[0];
+    if (!months.includes(month)) month = firstStudyMonth(months);
     const first = `${month}-01`;
     const monthLabel = new Intl.DateTimeFormat('he', {
       month: 'long', year: 'numeric', timeZone: 'UTC'
@@ -414,19 +463,19 @@ function moodleBodyHtml() {
               ולוודא שהסנכרון של היומן החדש מופעל ושהיומן מסומן להצגה.</p>
           </div>
           <div class="learn-device-panel" id="learn-device-iphone" role="region" aria-labelledby="learn-device-choice-iphone">
-            <p><strong class="warn-text">לא אומת</strong> — המסלול במכשיר עדיין לא נבדק.</p>
+            <p class="hint">השמות בתפריט יכולים להשתנות מעט בין גרסאות iOS.</p>
             <p>לפתוח <strong>״הגדרות״</strong> ← <strong>״יומן״</strong> ← <strong>״חשבונות״</strong> ← <strong>״הוספת חשבון״</strong>
               ← <strong>״אחר״</strong> ← <strong>״הוספת לוח שנה מנוי״</strong>, ולהדביק שם את הכתובת.</p>
           </div>
         </div>
         <div class="dr-sec learn-faq">${details('learn-faq', 'שאלות ותקלות', `<dl>
           <dt>הוספתי ולא רואה מטלות</dt>
-          <dd>היומן מתרענן כל כמה שעות, לא מיד. הזמן המדויק <strong>לא אומת</strong>. לבדוק שהיומן החדש מסומן כגלוי באפליקציה.</dd>
+          <dd>היומן מתרענן כל כמה שעות, לא מיד, וזמן הרענון משתנה בין יומנים. לבדוק שהיומן החדש מסומן כגלוי באפליקציה.</dd>
           <dt>מטלה חדשה לא מופיעה</dt>
-          <dd>מטלות חדשות מגיעות ברענון הבא של היומן. הרענון אינו מיידי; הזמן המדויק <strong>לא אומת</strong>.</dd>
+          <dd>מטלות חדשות מגיעות ברענון הבא של היומן, לא מיד. זמן הרענון משתנה בין יומנים.</dd>
           <dt>הכתובת דלפה</dt>
-          <dd>למחוק את היומן מ-Google Calendar ולפנות ל-HelpDesk של אפקה. מחיקת היומן אינה מבטלת את הכתובת שדלפה.
-            אופן החלפת המפתח <strong>לא אומת</strong>.</dd>
+          <dd>למחוק את היומן מ-Google Calendar ולבקש מה-HelpDesk של אפקה להחליף את הכתובת.
+            מחיקת היומן לבדה אינה מבטלת את הכתובת שדלפה.</dd>
           <dt>אפשר לסמן מה הגשתי?</dt>
           <dd>לא. זה יומן לקריאה בלבד, ואי אפשר לסמן בו הגשות. את מצב ההגשה בודקים ב-Moodle.</dd>
         </dl>`, true)}</div>`;
@@ -459,8 +508,7 @@ function examsHtml() {
 }
 
 const emptyStateHtml = () => `<h2 id="learnTitle" tabindex="-1">למידה</h2>
-  <div class="learn-sections">${guideHtml(false)}${examsHtml()}</div>
-  <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>`;
+  <div class="learn-sections">${guideHtml(false)}${examsHtml()}</div>`;
 
 const learnToolTitleId = () =>
   ui.learnTool === 'learnSettings' ? 'learnSettingsTitle' : ui.learnTool === 'moodle' ? 'learnMoodleTitle' : 'learnExamsTitle';
@@ -517,6 +565,7 @@ function learnSettingsHtml(examCourses) {
         <label class="learn-saturday"><span>לימוד בשבת · שעתיים בערב</span><input type="checkbox" class="learn-switch"
           data-learn-saturday ${key('saturday')} ${state.saturday ? 'checked' : ''}></label>
       </div>
+      ${opensHtml()}
       <div class="learn-settings-cap">
         <h4 class="learn-cap-title">שעות לימוד ביום</h4>
         ${CAPACITIES.map(([day, label, max]) => {
@@ -710,7 +759,7 @@ function flowTimeHtml(model) {
   } else if (result.provenBlocks > 0) {
     const sug = suggestionsHtml();
     verdict = `<div class="learn-flow-verdict is-warn" id="learnShortage" role="status"><p>${
-      result.provenBlocks === 1 ? 'חסרות כשעתיים' : `חסרות כ-${result.provenBlocks * 2} שעות`}. אפשר להוסיף שעות ביום, ללמוד גם בשבת או להתחיל מוקדם יותר.</p>${
+      result.provenBlocks === 1 ? 'חסרות כשעתיים' : `חסרות כ-${result.provenBlocks * 2} שעות`}. ${shortageAdvice()}</p>${
       sug ? `<ul>${sug}</ul>` : ''}</div>`;
   } else {
     const need = result.assignments.length, have = result.slots.length;
@@ -722,6 +771,7 @@ function flowTimeHtml(model) {
     <h2 id="learnTitle" tabindex="-1">כמה זמן יש לכם ללמוד?</h2>
     <p class="learn-flow-lead">נשבץ את השעות רק בזמנים שתגדירו כאן, מסביב לשיעורים שלכם.</p>
     <label class="learn-flow-field"><b>מתי מתחילים ללמוד?</b><input type="date" data-learn-start data-k="learn-flow-start" value="${esc(state.start)}"></label>
+    ${opensHtml()}
     <h3 class="learn-flow-cap">כמה שעות ביום?</h3>
     <div class="learn-flow-caps">${rows}
       <label class="learn-flow-cap-row"><span class="learn-flow-name"><b>ללמוד גם בשבת</b><small>שעתיים בערב</small></span>
@@ -765,6 +815,7 @@ function guide(to) {
   if (to === 'back') ui.learnGuide = ui.learnGuide === 1 ? 'intro' : ui.learnGuide - 1;
   else if (to === 'close' || to === 'finish') {
     if (to === 'finish') {
+      month = null; // a board just built opens on its first study day
       guidedKeys().add(source.key);
       storeGuided();
       ui.learnReady = true;
@@ -804,8 +855,7 @@ function stageParts() {
   const backbar = `<div class="ltb-backbar"><button type="button" class="btn ghost" data-tb="home" data-k="tb-back">${
     icon('chevron-right')}<span>ארגז הכלים</span></button></div>`;
   const board = `${backbar}${boardAlerts}${learnBoardHtml(model, dates, view, examCourses)}${examCourses.length
-    ? `<p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>
-    <p class="hint learn-materials">חומרי לימוד לפי קורס: בקרוב.</p>` : ''}`;
+    ? `<p class="hint learn-local-note">הלוח נשמר במכשיר הזה בלבד.</p>` : ''}`;
   return { tab, titleId, tool, board };
 }
 
@@ -836,7 +886,21 @@ function planFocusFallback(focused) {
 // ---------- the toolbox (owner review, round 4): Learn opens on small tools; the daily plan (the flow and the board) is one of them ----------
 const MIN_PREP_KEY = 'afeka-sched-v1-learn-minprep';
 let minPrep = null, aguda = null, agudaAsked = false, undo = null, freeFilter = 'all';
+// "המבחנים ביומן": which reminders the file carries, kept like the prep days above (issue 96). Anything else in the stored value is ignored.
+const REMINDERS_KEY = 'afeka-sched-v1-learn-reminders';
 const reminders = { week: true, evening: true, off: true };
+let remindersRead = false;
+function readReminders() {
+  if (remindersRead) return;
+  remindersRead = true;
+  let raw = null;
+  try { raw = JSON.parse(localStorage.getItem(REMINDERS_KEY)); } catch { /* unavailable or corrupt */ }
+  for (const k of Object.keys(reminders)) if (typeof raw?.[k] === 'boolean') reminders[k] = raw[k];
+}
+function saveReminders() {
+  if (app.noSave || app.otherTab) return;
+  try { localStorage.setItem(REMINDERS_KEY, JSON.stringify(reminders)); } catch { /* this visit only */ }
+}
 function minPrepDays() {
   if (minPrep === null) {
     let raw = null;
@@ -889,6 +953,7 @@ function calMarkers() {
   return out.filter((m, i, all) => all.findIndex(o => o.key === m.key) === i);
 }
 function toolboxCtx(examCourses) {
+  readReminders();
   const costs = new Map(source.courses.map(c => [c.id, costOf(c)]));
   const choices = Object.fromEntries(source.courses.map(c => [c.id, state.choices[c.id]?.choice ?? 'a']));
   const part = source.parts[0], { meetings, friends } = weekMeetings();
@@ -1026,7 +1091,9 @@ function toolboxAction(el) {
 function examsExport() {
   const model = buildStudyModel(source, state, today()), t = toolboxCtx(examCoursesOf(model));
   const items = tb.calItems(t), dataset = source.parts[0]?.dataset;
-  const exams = items.filter(i => i.kind === 'exam');
+  // the semester is part of the event's id: the same course a year later is another exam
+  const partOf = id => source.parts.find(p => p.res.courses.includes(id))?.dataset ?? dataset;
+  const exams = items.filter(i => i.kind === 'exam').map(i => ({ ...i, year: partOf(i.id).year, sem: partOf(i.id).sem }));
   if (!exams.length) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([examPeriodIcs({ exams, markers: items.filter(i => i.kind !== 'exam'), reminders })],
@@ -1036,7 +1103,9 @@ function examsExport() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function draw() {
+// A change (the start date) reaches here on mousedown: the redraw waits for the click (press.js).
+const draw = () => whenReleased('learn', drawNow);
+function drawNow() {
   const root = $('learn');
   if (!root) return;
   const stage = root.querySelector('.learn-stage');
@@ -1129,6 +1198,8 @@ function apply(action) {
     if (!app.noSave && !app.otherTab) saveFailed = !saveLearn(state);
   }
   draw();
+  // The panel that says it is closed, or the board that says it is under the panel (a phone): say it over the page instead.
+  if (error && ![...($('learn')?.querySelectorAll('.learn-error') ?? [])].some(el => el.getClientRects().length && !el.closest('[inert]'))) toast(error);
 }
 
 function syncDialogEstimate(estimate, target, done, min, max) {
@@ -1171,6 +1242,7 @@ function openEditor(button) {
   const dialog = document.createElement('dialog');
   dialog.className = 'learn-dialog';
   dialog.setAttribute('aria-labelledby', 'learnDialogTitle');
+  const dialogError = '<p class="learn-dialog-error warn-text" id="learnDialogError" role="alert" hidden></p>';
   if (action === 'item') {
     dialog.dataset.learnId = b.id;
     const locked = state.locks.some(l => l.date === b.date);
@@ -1188,10 +1260,11 @@ function openEditor(button) {
           aria-pressed="${locked}" aria-label="${esc(`${lockLabel} ${examWhen({ date: b.date })}`)}">${lockLabel}</button>
       </div>
       <form class="learn-move-form">
-        <label>תאריך<input type="date" name="date" value="${b.date}" required${noMove ? ' disabled' : ''}></label>
+        <label>תאריך<input type="date" name="date" value="${b.date}" required aria-describedby="learnDialogError"${noMove ? ' disabled' : ''}></label>
         <label>זמן ביום<select name="period"${noMove ? ' disabled' : ''}>${PERIODS.map(([p, label]) =>
           `<option value="${p}"${p === b.period ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
         <p class="hint">אפשר להעביר רק למקום פנוי לפני המבחן, ביום ובזמן שמאפשרים לימוד.</p>
+        ${dialogError}
         <div class="learn-buttons">
           <button type="submit" class="btn primary" data-learn-action="move"${noMove ? ' disabled' : ''}>להזיז</button>
           <button type="button" class="btn" data-learn-cancel>סגירה</button>
@@ -1205,6 +1278,7 @@ function openEditor(button) {
       <label><input type="radio" checked aria-label="מועד ב" name="retake-sitting">מועד ב · ${esc(examWhen(c.exams.b))}</label>
       ${estimateHtml(c, { readiness: 'partial', target: initTarget }, true)}
       <p class="hint">ההערכה מציגה את סך השעות הכולל; ההפרש מעבר למה שבוצע הוא הלימוד שנותר.</p>
+      ${dialogError}
       <div class="learn-buttons">
         <button type="submit" class="btn primary"${c.credits === null ? ' disabled' : ''}>אישור</button>
         <button type="button" class="btn" data-learn-cancel>ביטול</button>
@@ -1239,6 +1313,17 @@ function openEditor(button) {
     }
     // Close before redrawing: the browser returns focus to the button that opened the dialog while it is still in the page
     // (CI's Chrome 156 left focus nowhere once that button had been replaced), then the redraw's keepFocus carries it to the new one
+    // A change the board refuses keeps the dialog open and says so in it: on a phone the panel that shows errors is closed (issue 70)
+    const refused = edit ? editLearn(state, source, result, edit, today()).error : null;
+    const say = dialog.querySelector('.learn-dialog-error'), date = dialog.querySelector('[name="date"]');
+    if (refused) {
+      say.textContent = action === 'item'
+        ? `אי אפשר להעביר לשם: הזמן תפוס, נעול, או מחוץ לימי הלימוד של הקורס. הלימוד נשאר ב${dayLabel(b.date)}.` : refused;
+      say.hidden = false;
+      date?.setAttribute('aria-invalid', 'true');
+      (date ?? dialog.querySelector('[type="submit"]')).focus();
+      return;
+    }
     dialog.close();
     if (edit) apply(edit);
   });
@@ -1248,7 +1333,8 @@ function openEditor(button) {
 
 function wire(root) {
   // WebKit does not focus clicked radios, checkboxes, or buttons: take focus before redrawing so keepFocus / planFocusFallback can restore it.
-  const takeFocus = el => el.focus({ preventScroll: true });
+  // A field that lost the focus to a press leaves it there.
+  const takeFocus = el => { if (!pressing()) el.focus({ preventScroll: true }); };
   root.addEventListener('change', e => {
     const el = e.target;
     if (el.matches('[data-learn-device]') && DEVICES.some(([d]) => d === el.value)) {
@@ -1265,7 +1351,7 @@ function wire(root) {
       if (typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-learn-from'));
       renderLearn();
     } else if (el.matches('[data-tb-rem]') && Object.hasOwn(reminders, el.dataset.tbRem)) {
-      takeFocus(el); reminders[el.dataset.tbRem] = el.checked; draw();
+      takeFocus(el); reminders[el.dataset.tbRem] = el.checked; saveReminders(); draw();
     }
   });
   root.addEventListener('click', e => {

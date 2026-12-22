@@ -262,7 +262,7 @@ test('device panels and FAQ are keyboard usable', async t => {
   }
   await page.locator('[data-learn-device="iphone"]').focus();
   await page.keyboard.press('Space');
-  assert.ok((await page.locator('#learn-device-iphone').innerText()).includes('לא אומת'));
+  assert.ok((await page.locator('#learn-device-iphone').innerText()).includes('הוספת לוח שנה מנוי'));
   const faq = page.locator('[data-key="learn-faq"]');
   await faq.locator('summary').focus();
   await page.keyboard.press('Enter');
@@ -270,7 +270,7 @@ test('device panels and FAQ are keyboard usable', async t => {
   const answers = await faq.innerText();
   for (const text of ['שאלות ותקלות', 'הוספתי ולא רואה מטלות', 'מטלה חדשה לא מופיעה', 'הכתובת דלפה', 'אפשר לסמן מה הגשתי?',
     'כל כמה שעות', 'לא מיד', 'גלוי', 'ברענון הבא', 'HelpDesk', 'לקריאה בלבד']) assert.ok(answers.includes(text), text);
-  assert.ok((answers.match(/לא אומת/g) ?? []).length >= 2);
+  assert.equal((answers.match(/זמן הרענון משתנה בין יומנים/g) ?? []).length, 2, 'what is not known is said as guidance');
   // Refresh redraws Learn without closing the disclosure or resetting the selected device.
   await page.evaluate(async () => (await import('/app.js')).refresh());
   await ready(page);
@@ -301,10 +301,9 @@ for (const width of [320, 768, 769, 1280]) for (const scheme of ['light', 'dark'
     assert.equal(await page.locator('#learnMoodle').getAttribute('aria-labelledby'), 'learnMoodleTitle');
   });
 
-test('materials is one line', async t => {
+// Issue 86: what we have not checked or built yet is our note, not the student's.
+test('no development notes in Learn', async t => {
   const page = await visit(browser, t, 'desktop', null, '#learn');
   await ready(page);
-  const materials = page.getByText('חומרי לימוד לפי קורס: בקרוב.', { exact: true });
-  assert.equal(await materials.count(), 1);
-  assert.equal(await materials.evaluate(el => el.tagName === 'P' && !el.closest('.me-card')), true);
+  assert.doesNotMatch(await page.locator('#learn').evaluate(el => el.textContent), /לא אומת|לא נבדק|בקרוב/);
 });

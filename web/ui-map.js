@@ -58,6 +58,7 @@ const M = {
   down: null,
   fit: null,
   miniOpen: null,
+  legendOpen: false, // a phone: the legend and the focus switch wait behind "מקרא" (issue 81)
   live: null,
   abbr: false,
   switched: false
@@ -85,7 +86,7 @@ export function setMapFocus(on) {
 export function legendA(focused) {
   const main = [['plan', 'במערכת שלי'], ...LEGEND.filter(([k]) => ['done', 'available', 'blocked'].includes(k))];
   const samples = (rows) => rows.map(([k, t]) => `<span class="lg-i">${legendSw(k)}${t}</span>`).join('');
-  return `<div class="pm-legend"><div class="lg pm-legend-main">${samples(main)}
+  return `<div class="pm-legend" id="pmLegend"><div class="lg pm-legend-main">${samples(main)}
     <button type="button" class="pm-btn" role="switch" aria-checked="${focused}" data-pm="focus" data-k="pm-focus">הדגשת המערכת</button></div>
     <details class="pm-legend-more"><summary>עוד במקרא</summary><div class="lg">${samples(LEGEND.filter(([k]) => !main.some(([s]) => s === k)))}
     <span class="lg-i"><svg class="lg-sw" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g class="sw st-available"><circle class="mine-halo"
@@ -182,6 +183,7 @@ function render(ctx = ctxOf(M.mode)) {
   // only while shown: openMap resets miniOpen before its first draw
   if (dlg.open && q('.pm-mini')) M.miniOpen = q('.pm-mini').open;
   dlg.classList.toggle('focus', getMapFocus());
+  dlg.classList.toggle('legend-open', M.legendOpen);
   const c = M.c = ctx,
     map = M.view === 'map',
     empty = !c.L.nodes.length;
@@ -213,10 +215,12 @@ function render(ctx = ctxOf(M.mode)) {
       ([k, t]) => `<button type="button" data-pm="mode" data-v="${k}"
       data-k="pm-mode-${k}" aria-pressed="${M.mode === k}">${t}</button>`
     ).join('')}</div>
-      <div class="pm-tools"><button type="button" class="pm-btn" data-pm="view" data-k="pm-view">${map ? ICONS.list : ICONS.map} ${map ? 'תצוגת רשימה' : 'תצוגת מפה'}</button>
+      <div class="pm-tools"><button type="button" class="pm-btn" data-pm="view" data-k="pm-view">${map ? ICONS.list : ICONS.map}
+        <span><span class="long">תצוגת </span>${map ? 'רשימה' : 'מפה'}</span></button>
       ${
         map
-          ? `<div class="pm-zoom" role="group" aria-label="זום">${zbtn('zin', 'הגדל', icon('plus'))}${zbtn('zout', 'הקטן', ICONS.minus)}${zbtn(
+          ? `<button type="button" class="pm-btn pm-legend-b" data-pm="legend" data-k="pm-legend" aria-expanded="${M.legendOpen}"
+            aria-controls="pmLegend">מקרא</button><div class="pm-zoom" role="group" aria-label="זום">${zbtn('zin', 'הגדל', icon('plus'))}${zbtn('zout', 'הקטן', ICONS.minus)}${zbtn(
               'fit',
               'התאם את המפה למסך',
               ICONS.fit
@@ -470,6 +474,7 @@ function openMap(from) {
   M.view = 'map';
   M.notice = '';
   M.miniOpen = null;
+  M.legendOpen = false;
   M.abbr = false;
   render();
   dlg.showModal();
@@ -518,6 +523,10 @@ function onClick(e) {
     setMapFocus(on);
     dlg.classList.toggle('focus', on);
     b.setAttribute('aria-checked', String(on));
+  } else if (act === 'legend') {
+    M.legendOpen = !M.legendOpen;
+    dlg.classList.toggle('legend-open', M.legendOpen);
+    b.setAttribute('aria-expanded', String(M.legendOpen));
   } else if (act === 'close') dlg.close();
   else if (act === 'spec') {
     e.preventDefault();

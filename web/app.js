@@ -10,11 +10,13 @@ import {
   validSpecs,
   summerOnly
 } from './rules.js';
+import { whenReleased } from './press.js';
+import { tidyExams } from './exams.js';
 import { readHash } from './share.js';
 import { askConfirm } from './ui-dialog.js';
 import { esc, freshAt } from './ui-text.js';
 import { pinsWithoutSplit } from './solver-core.js';
-import { cleanSettings, SETTINGS_DEFAULT } from './settings.js';
+import { cleanSettings, SETTINGS_DEFAULT, MAX_GROUPS } from './settings.js';
 import { EDIT_KEY, editMoved, restoreEdit } from './edit-state.js';
 
 export { esc };
@@ -178,13 +180,13 @@ export function normalize(raw, catalog = FALLBACK_CATALOG) {
       .slice(0, 20)
       .map((f) => ({
         name: f.name,
-        groups: strs(f.groups, 40, 20),
+        groups: strs(f.groups, MAX_GROUPS, 20),
         weight: num(f.weight) ? clamp(f.weight, 0, 3) : 1,
         active: typeof f.active === 'boolean' ? f.active : true,
         ...(f.manual === true ? { manual: true } : {})
       }));
   }
-  out.pins = strs(raw.pins, 40, 20) ?? out.pins;
+  out.pins = strs(raw.pins, MAX_GROUPS, 20) ?? out.pins;
   out.profile = cleanProfile(raw.profile);
   const draft = strs(raw.specDraft, 2, 20);
   // shape only (reconcileSpecs checks it against the data); a complete choice lives in profile.specs
@@ -597,7 +599,7 @@ export function refresh() {
   app.clsSummer = summerScope() ? classify(app.data, st) : null;
   if (!summerScope()) summerOnly(app.cls.statuses, app.sem?.['קיץ'], summerOn());
   save();
-  keepFocus(() => renderers.forEach((r) => r()));
+  whenReleased('page', () => keepFocus(() => renderers.forEach((r) => r()))); // never in the middle of a press (press.js)
 }
 
 // Four build steps: #me, #courses, #prefs and the plans; #edit and #learn are standalone routes.
@@ -619,7 +621,7 @@ async function fetchSemesters(s) {
     if (!res.ok) throw new Error(res.status);
     const d = await res.json();
     if (!isObj(d?.courses)) throw new Error('a data file with no courses'); // or the page would stay on its loading skeleton
-    return d;
+    return tidyExams(d);
   };
   const [a, b, c] = await Promise.allSettled([get('א'), get('ב'), get('קיץ')]);
   if (a.status === 'rejected') throw a.reason;

@@ -779,3 +779,42 @@ test('lock copies deduplicate by ID and slot and completed history sets the targ
   assert.deepEqual(buildStudyModel(f.source, r.state, today).input.history, [done]);
   assert.deepEqual(learn.normalizeLearn(r.state, f.source, today), r.state);
 });
+
+// Issue 67: the seven days are counted from today, not from the start the student chose.
+test('a start pushed later leaves no planned study before it, and keeps what was missed last week', () => {
+  const { source } = fixture(2), today = '2027-01-12';
+  const planned = learn.replanLearn(emptyLearn(source, today), source, today);
+  assert.ok(planned.state.blocks.some(b => b.date >= today && b.date < '2027-01-20'), 'there is study to push');
+  const missed = { ...block('b900', '2027-01-08', 'evening'), course: source.courses[0].id };
+  const old = { ...block('b901', '2027-01-04', 'evening'), course: source.courses[0].id };
+  const state = { ...planned.state, serial: 901, blocks: [old, missed, ...planned.state.blocks] };
+  const next = learn.editLearn(state, source, planned.result, { type: 'start', date: '2027-01-20' }, today);
+  assert.equal(next.error, null);
+  assert.deepEqual(next.state.blocks.filter(b => b.date >= today && b.date < '2027-01-20'), [], 'nothing ahead, before the new start');
+  assert.ok(next.state.blocks.some(b => b.id === 'b900'), 'last week’s missed study stays');
+  assert.ok(!next.state.blocks.some(b => b.id === 'b901'), 'older than a week goes');
+  assert.ok(next.state.blocks.some(b => b.date >= '2027-01-20'));
+});
+
+// Issue 68: "start earlier" is offered only when it adds hours, and the page can say from when each course opens.
+test('an earlier start is offered only when it covers more', () => {
+  const { source } = fixture(2), today = '2026-12-22';
+  const opens = learn.studyOpens(source, emptyLearn(source, today), today);
+  assert.deepEqual(opens, [{ date: add(source.courses[0].teachingEnd, -13), courses: ids }]);
+  const open = opens[0].date;
+  const hungry = st => { for (const c of source.courses) choice(st, c.id, { target: 40 }); return st; };
+  const at = start => {
+    const st = hungry(emptyLearn(source, start)), planned = learn.replanLearn(st, source, today);
+    return { missing: planned.result.missing, offer: learn.earlierStart(source, planned.state, planned.result, today) };
+  };
+  assert.ok(at(today).missing > 0);
+  assert.equal(at(today).offer, null, 'today already');
+  assert.equal(at('2027-01-01').missing, at(today).missing);
+  assert.equal(at('2027-01-01').offer, null, 'before the courses open: an earlier start changes nothing');
+  assert.equal(at(add(open, 5)).offer, open, 'after they open: the day that covers the most');
+  const enough = learn.replanLearn(emptyLearn(source, add(open, 1)), source, today);
+  if (!enough.result.missing) assert.equal(learn.earlierStart(source, enough.state, enough.result, today), null);
+  const mastered = emptyLearn(source, today);
+  choice(mastered, ids[0], { readiness: 'mastered' });
+  assert.deepEqual(learn.studyOpens(source, mastered, today).map(o => o.courses), [[ids[1]], [ids[0]]]);
+});

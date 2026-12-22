@@ -76,7 +76,7 @@ test('scanCanvases frees the canvases it was given when the worker cannot start'
       throw new Error('no worker');
     }
   };
-  await assert.rejects(scanCanvases(mine, courses, () => {}, tesseract), /no worker/);
+  await assert.rejects(scanCanvases(mine, courses, () => {}, tesseract), /לא הצלחנו לטעון את הכלי/); // its own message, not "no text" (issue 95)
   assert.deepEqual(mine.map((c) => c.width), [0, 0]);
 });
 

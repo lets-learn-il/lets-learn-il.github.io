@@ -60,6 +60,7 @@ import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-fir
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
+import { whenReleased } from './press.js';
 import { promptInstall } from './install.js';
 import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
@@ -362,6 +363,7 @@ export const ACT = {
   next: () => go(1),
   day(el) {
     ui.mobileDay = Number(el.dataset.day);
+    ui.dayPicked = true;
     ui.dayScroll = 'day';
     keepFocus(renderView);
   },
@@ -532,10 +534,17 @@ export const ACT = {
     focusWeek();
   },
   removeFriend(el) {
-    app.state.friends.splice(Number(el.dataset.i), 1);
+    const i = Number(el.dataset.i), [gone] = app.state.friends.splice(i, 1);
+    if (!gone) return;
+    const heading = () => (passOpen() ? $('frFriendsH') : $('friendsPageTitle'))?.focus(); // step 5: a field would raise a phone's keyboard
     refresh();
-    if (passOpen()) $('frFriendsH')?.focus(); // step 5: the friends' heading (a field would raise a phone's keyboard)
-    else $('friendsPageTitle')?.focus();
+    heading();
+    toast(`${gone.name} הוסר מהחברים`, () => {
+      if (app.state.friends.some((f) => f.name === gone.name)) return toast(`כבר יש חבר בשם ${gone.name}`);
+      app.state.friends.splice(i, 0, gone);
+      refresh();
+      heading();
+    });
   },
   openFriendEditor: (el) => openFriendEditor({ onSave: saveManualFriend, returnFocusId: el.id }), // the button's own id: step 5 has one of its own
   editFriend: (el) =>
@@ -568,8 +577,14 @@ export const ACT = {
     (page.querySelector(`[data-k="blk-rm-${Math.min(i, bl.length - 1)}"]`) ?? page.querySelector('[data-k="blkAdd"]'))?.focus();
   },
   clearPins() {
+    const were = app.state.pins;
     app.state.pins = [];
     refresh();
+    toast('הנעיצות נוקו', () => {
+      app.state.pins = [...new Set([...were, ...app.state.pins])]; // one pinned since stays
+      refresh();
+      focusWeek();
+    });
   },
   async eraseAll() {
     if (
@@ -591,6 +606,13 @@ export const ACT = {
     app.state.weights = structuredClone(OLD_WEIGHTS);
     app.state.prefsNote = false;
     refresh();
+  },
+  // "סמסטר א׳ כבר התחיל": the choice "רק ב׳", from the note under it, which goes with this
+  planB(el) {
+    const { name } = el.dataset;
+    app.state.scope = 'ב';
+    refresh();
+    document.querySelector(`[data-k="${name}-ב"]`)?.focus();
   },
   async resetPrefs() {
     if (!await askConfirm('לאפס את ההעדפות לברירת המחדל?', { ok: 'אפס', cancel: 'ביטול' })) return;
@@ -870,11 +892,14 @@ export const CHG = {
     if (g === undefined) delete app.state.grades[el.dataset.cid];
     else app.state.grades[el.dataset.cid] = g;
     el.value = g ?? ''; // snap an invalid entry back
-    const avg = $('gradeAvg');
-    if (avg) avg.innerHTML = avgLine(); // just this line: re-rendering the page would drop the caret
     // the average feeds the regulation warnings (11.4.2): only they are recomputed and redrawn, the statuses stay
     if (app.cls) app.cls.warnings = classify(app.data, app.state).warnings;
-    renderRecordRegWarnings();
+    // just these lines: re-rendering the page would drop the caret. A new line moves what is under it, so not in the middle of a press
+    whenReleased('grade', () => {
+      const avg = $('gradeAvg');
+      if (avg) avg.innerHTML = avgLine();
+      renderRecordRegWarnings();
+    });
     return 'save'; // grades do not touch the solver: no new search
   },
   status: (el) => setStatus(app.state, el.dataset.id, el.value),

@@ -2,6 +2,7 @@
 import { sameDataset, lessonsOf } from './edit-state.js';
 import { groupIndex, DAY_FULL, typeLabel, icon } from './ui-grid.js';
 import { groupNumber, examWhen, esc } from './ui-text.js';
+import { examTime } from './exams.js';
 
 const idsOf = (edit) => edit.owned.filter((id) => !id.startsWith('fixed:'));
 const atOf = (data) => data.fetchedAt ?? '';
@@ -22,7 +23,7 @@ export function comparisonData(edit, a) {
 export const snapGroup = (g) => ({
   meets: g.meetings.filter((m) => m.day >= 1 && m.day <= 6 && m.start && m.end).map(meet),
   lecturer: g.lecturer || null,
-  exams: (g.exams ?? []).filter((e) => e.date).map(({ kind, moed, date, time }) => ({ kind, moed, date, time: time ?? null }))
+  exams: (g.exams ?? []).filter((e) => e.date).map(({ kind, moed, date, time }) => ({ kind, moed, date, time: examTime(time) }))
 });
 
 export function takeSnap(edit, data) {
@@ -101,7 +102,10 @@ export function changesSince(edit, data, state) {
     for (const e of old.exams) {
       const n = now.exams.find((n) => examKey(n) === examKey(e)), label = `${e.kind} מועד ${e.moed}`;
       if (!n) add('exam', `${label} הוסרה`);
-      else if (e.date !== n.date || e.time !== n.time) add('exam', `${label}: ${examWhen(e)} ← ${examWhen(n)}`);
+      else {
+        const was = { ...e, time: examTime(e.time) }; // a snapshot from before 07:59 was read as no hour
+        if (was.date !== n.date || was.time !== n.time) add('exam', `${label}: ${examWhen(was)} ← ${examWhen(n)}`);
+      }
     }
   }
   return out;

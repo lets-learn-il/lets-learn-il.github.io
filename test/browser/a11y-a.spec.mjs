@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openRegistration, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openLegend, frNext, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -348,9 +348,13 @@ for (const [w, size] of Object.entries(WIDTHS)) for (const scheme of ['light', '
     await page.locator(mode === 'friend' ? '#openFriendEditor' : '[data-ed="loadHand"]').click();
     await page.locator('#friendEd[open]').waitFor();
     const fold = page.locator('#feMore'), summary = fold.locator('summary');
+    if (mode === 'edit') { // "by hand" opens the fold on the course search (issue 72)
+      assert.equal(await fold.evaluate((e) => e.open), true);
+      await summary.click();
+    }
     assert.equal(await fold.evaluate((e) => e.open), false);
     assert.equal(await summary.textContent(), 'דרכים נוספות');
-    assert.equal(await page.locator('#feFile').isVisible(), true);
+    assert.equal(await page.locator('#feFileBtn').isVisible(), true);
     assert.equal(await page.locator('#feCourse').isVisible(), false);
     assert.equal(await page.locator('#feText').isVisible(), false);
     assert.deepEqual((await page.locator('.fe-actions button').allTextContents()).map((s) => s.trim()), ['שמור', 'ביטול']);
@@ -428,6 +432,7 @@ for (const [w, size] of Object.entries(WIDTHS)) for (const scheme of ['light', '
     await openMap(page);
     await page.locator('#pmap .pm-svg.ready').waitFor({ timeout: 30000 });
     await check(page, 'map legend closed');
+    await openLegend(page);
     const more = page.locator('#pmap .pm-legend-more > summary');
     await more.focus();
     await page.keyboard.press('Enter');
@@ -472,7 +477,7 @@ for (const [w, size] of Object.entries(WIDTHS))
       await check(page, 'step 2');
       await layoutOk(page, 'step 2', touch, note);
       for (let i = 0; i < 6 && !(await page.locator('#firstRun').isHidden()); i++) {
-        await page.locator('[data-k="frNext"]').click();
+        await frNext(page);
         await page.waitForTimeout(150);
       }
       // a first visit ends on #me (the route's own end is Task E): the record may be open already, and the dock button would close it on a phone

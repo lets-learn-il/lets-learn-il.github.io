@@ -3,6 +3,7 @@ import { app, esc, candidateMode, summerOn, savedExists, isEditHash } from './ap
 import { icon, groupIndex, summary, isPair, semResult, nameHtml } from './ui-grid.js';
 import { showText } from './ui-dialog.js';
 import { specCodes, reqContext, reqMet } from './rules.js';
+import { MAX_GROUPS } from './settings.js';
 import { helpHtml, courseMoreHtml, heb } from './ui-text.js';
 
 // Keep help open while a search or a field change redraws a tool. The renderer calls this only in design A.
@@ -76,6 +77,7 @@ export const HARD = [
 // below: the drawer is a modal sheet; from here up it is docked and the page reserves its width (index.html)
 export const SHEET = '(max-width: 1079px)';
 export const PHONE = '(max-width: 599px)'; // the popover is a bottom sheet
+export const LOW = '(max-width: 1079px) and (max-height: 480px) and (orientation: landscape)'; // a phone on its side (style.css: the dock is a rail)
 
 export const openDetails = new Set(['plan']);
 export const colors = new Map(); // sticky: a course keeps its colour unless it clashes inside the shown alternative
@@ -215,7 +217,7 @@ export function keptLanding() {
     if (
       p && typeof p === 'object' && p.v === 1 && p.year === app.state?.year && p.semester === app.state?.semester &&
       typeof p.name === 'string' && p.name.length <= 60 &&
-      Array.isArray(p.groups) && p.groups.length <= 40 && p.groups.every((g) => typeof g === 'string' && g.length <= 20)
+      Array.isArray(p.groups) && p.groups.length <= MAX_GROUPS && p.groups.every((g) => typeof g === 'string' && g.length <= 20)
     ) {
       keptText = JSON.stringify(p);
       return { v: 1, year: p.year, semester: p.semester, program: one(p.program), startYear: one(p.startYear), name: p.name, groups: p.groups };
@@ -301,7 +303,8 @@ export function courseRowA(key, id, c, choice, body, warnings = '', tool = 'cour
 }
 
 let toastTimer, toastHide;
-export function toast(text) {
+// undo: the way back from what the message says (issue 92). Its button stays longer, and as long as the pointer or the focus is on the message.
+export function toast(text, undo = null) {
   const t = $('toast');
   t.setAttribute('popover', 'manual'); // top layer: stays visible above a modal drawer or dialog
   clearTimeout(toastTimer);
@@ -312,13 +315,28 @@ export function toast(text) {
   } // the live region is shown empty first...
   setTimeout(() => {
     t.textContent = text;
+    if (!undo) return;
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'ביטול הפעולה' });
+    b.dataset.k = 'toastUndo';
+    b.addEventListener('click', () => {
+      hide();
+      undo();
+    });
+    t.append(b);
   }, 50); // ...then filled, so screen readers announce the change (rAF never fires in a hidden tab)
   t.classList.add('show');
-  const ms = Math.max(4000, 60 * text.length); // long enough to read (a11y: was 2.5s)
-  toastTimer = setTimeout(() => {
-    t.classList.remove('show');
+  t.classList[undo ? 'add' : 'remove']('has-undo');
+  const hide = () => {
+    clearTimeout(toastTimer);
+    t.classList.remove('show', 'has-undo');
     toastHide = setTimeout(() => t.matches(':popover-open') && t.hidePopover(), 250);
-  }, ms);
+  };
+  const ms = undo ? 12000 : Math.max(4000, 60 * text.length); // long enough to read (a11y: was 2.5s)
+  const end = () => {
+    if (undo && t.matches(':hover, :focus-within')) toastTimer = setTimeout(end, 2000);
+    else hide();
+  };
+  toastTimer = setTimeout(end, ms);
 }
 export async function copy(text, ok, failed = 'ההעתקה האוטומטית נכשלה. העתיקו מכאן:') {
   try {
@@ -398,6 +416,7 @@ export const ui = {
   panel: null,
   opener: null,
   mobileDay: 1,
+  dayPicked: false, // the student chose the phone's day; until then it is the first day with a lesson (ui-view.js)
   friendMsg: '',
   friendUrl: '',
   liveText: '',

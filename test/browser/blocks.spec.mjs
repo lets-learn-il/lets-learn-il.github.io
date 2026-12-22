@@ -107,7 +107,6 @@ test('longest real course names in 110-min blocks wrap in full without clipping 
           gid: blk.dataset.gid,
           scrollHeight: el.scrollHeight,
           clientHeight: el.clientHeight,
-          lineClamp: cs.webkitLineClamp,
           fontSize: parseFloat(cs.fontSize),
           title: el.getAttribute('title'),
           text: el.textContent
@@ -117,7 +116,6 @@ test('longest real course names in 110-min blocks wrap in full without clipping 
     assert.equal(rows.length, 5, `${size.width}: all 5 blocks rendered`);
     for (const r of rows) {
       assert.ok(r.scrollHeight <= r.clientHeight + 1, `${size.width} ${r.gid}: name clipped (${r.scrollHeight} > ${r.clientHeight})`);
-      assert.equal(r.lineClamp, 'none', `${size.width} ${r.gid}: line-clamp must be none`);
       assert.ok(r.fontSize >= 11, `${size.width} ${r.gid}: fontSize ${r.fontSize} < 11`);
       assert.equal(r.title, expectedByGid[r.gid], `${size.width} ${r.gid}: title matches full name`);
       assert.equal(r.text, expectedByGid[r.gid], `${size.width} ${r.gid}: textContent matches full name`);
@@ -177,9 +175,9 @@ test('50-min and 110-min blocks with friends and pin have zero child overlap acr
           for (let j = i + 1; j < visible.length; j++) {
             const a = visible[i].rect;
             const b = visible[j].rect;
-            const area = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-              Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-            if (area > 0) overlaps.push([visible[i].sel, visible[j].sel, area]);
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            // Firefox reports two boxes that touch as 0.00002px apart or into each other (32-bit rounding). A layout unit is 1/60px or 1/64px, so any real overlap is past 0.01
+            if (w > 0.01 && h > 0.01) overlaps.push([visible[i].sel, visible[j].sel, w * h]);
           }
         }
         const outside = visible

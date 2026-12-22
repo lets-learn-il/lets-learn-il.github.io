@@ -3,7 +3,7 @@
 // Run through `npm run test:browser -- map-targets`. Student and seeding: helpers.mjs.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { DONE, openMap, visit, launch } from './helpers.mjs';
+import { DONE, openMap, openLegend, visit, launch } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -111,6 +111,8 @@ for (const size of PHONES) {
 
     await look('map, mini pane closed');
     // The legend, the electives box and the mini pane, one open at a time (an open box covers the others' summary); the open mini pane shows its own toggle.
+    await openLegend(page);
+    await look('map, legend shown');
     const legend = '#pmap .pm-legend-more summary';
     for (const sel of [legend, '#pmap .pm-aside summary', '#pmap .pm-mini summary']) {
       const s = page.locator(sel);
@@ -150,6 +152,7 @@ for (const scheme of ['light', 'dark']) test(`A 375/${scheme}: opening centres t
   });
   assert.ok(plan.count > 0, 'the seeded plan has courses');
   assert.ok(plan.offset <= plan.width * 0.15, `plan centre is ${plan.offset.toFixed(1)}px from the view centre`);
+  await openLegend(page);
   const sw = page.getByRole('switch', { name: 'הדגשת המערכת' });
   const check = async (on) => {
     assert.equal(await sw.getAttribute('aria-checked'), String(on));
@@ -188,6 +191,7 @@ for (const scheme of ['light', 'dark']) for (const width of [320, 1280])
       await page.locator('#week .blk').first().waitFor({ timeout: 30000 });
       await openMap(page);
       await page.locator('#pmap .pm-svg.ready').waitFor({ timeout: 30000 });
+      await openLegend(page);
     };
     await ready();
     const more = page.locator('#pmap .pm-legend-more');

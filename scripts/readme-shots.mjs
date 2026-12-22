@@ -12,6 +12,7 @@ import { readFile, writeFile, mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TERMS_VERSION } from '../web/ui-common.js';
+import { ALL_TOUR_PARTS } from '../web/tour.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/(\w:)/, '$1')), '..');
 const WEB = path.join(ROOT, 'web'),
@@ -155,7 +156,7 @@ async function shot(name) {
 await mkdir(OUT, { recursive: true });
 // the tours seen (they would dim the shots: intro, plans and "what's new") and the terms accepted (web/ui-common.js TERMS_VERSION: the gate holds
 // every page back)
-const TOURS = 'intro,plans,shell';
+const TOURS = ALL_TOUR_PARTS.join(','); // none opens over a picture, a new one too
 const DONE = {
   'afeka-sched-v1-onboarded': '1', 'afeka-sched-v1-entry': '1', 'afeka-sched-v1-tour': TOURS, 'afeka-sched-v1-terms': TERMS_VERSION
 };

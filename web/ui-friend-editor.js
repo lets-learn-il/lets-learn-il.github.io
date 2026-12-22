@@ -7,13 +7,16 @@ import { askConfirm } from './ui-dialog.js';
 import { groupsFromText, placeGroup, findCourse, clashIds } from './friend-import.js';
 import { groupNumber, lecturerText, courseCount, YEDION_HINT, notFoundHint } from './ui-text.js';
 import { imageCanvas, pageCanvas, bigPage, scanCanvases } from './friend-scan.js';
-import { withPdf, pdfStep } from './grade-import.js';
+import { withPdf, pdfStep, loading } from './grade-import.js';
+import { MAX_GROUPS } from './settings.js';
 import { rowsFromTable, matchRows } from './friend-schedule.js';
 
-const MAX = 40;
-const LIMIT = `אפשר עד ${MAX} קבוצות לחבר`;
+const LIMIT = `אפשר עד ${MAX_GROUPS} קבוצות לחבר`;
 const NOTEXT = 'לא נמצא טקסט בקובץ, נסו להעתיק ולהדביק';
-const failText = (e) => (e?.user ? esc(e.message) : NOTEXT); // a limit that ran out has its own words; every other failure reads as "no text"
+const NOTKIND = 'אי אפשר לקרוא קובץ מהסוג הזה. אפשר לבחור קובץ אקסל מאפקה-נט, PDF או תמונה.';
+const NOTREAD = 'לא הצלחנו לקרוא את הקובץ. נסו קובץ אחר, או העתיקו את הטקסט והדביקו אותו.';
+// what stopped the import: a limit or a reader that did not load has its own words, a file that could not be read is not a file without text
+const failText = (e) => (!e ? NOTEXT : e.user ? esc(e.message) : NOTREAD);
 const SEM_NAME = { 'א': 'א׳', 'ב': 'ב׳', 'קיץ': 'קיץ' };
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -45,9 +48,10 @@ const firstDay = () => {
 // start it; onSave({ groups, rows, sem }) gets the chosen semester's groups and a review row for each, and for every unknown row.
 // focusFile: start in the file field; pickFile (with it): and open the file chooser at once. That is only allowed inside the tap that asked, so the caller
 // must call this in the tap's own turn (ui-edit.js loads this module ahead). A browser that refuses leaves the dialog open on the file field.
+// byHand: the caller's button said "choose courses by hand": the search is open and focused (issue 72).
 // file: a File the caller already has (design A): it is read as soon as the dialog is open.
 export function openFriendEditor({
-  friend = null, onSave, returnFocusId, mode = 'friend', groups = [], rows = [], sem = null, focusFile = false, pickFile = false, file = null
+  friend = null, onSave, returnFocusId, mode = 'friend', groups = [], rows = [], sem = null, focusFile = false, pickFile = false, file = null, byHand = false
 }) {
   if (dlg.open) return;
   const draft = friend ? friend.groups.slice() : mode === 'edit' ? groups.slice() : [];
@@ -64,12 +68,15 @@ export function openFriendEditor({
     cid: null,
     busy: false,
     colors: new Map(),
+    left: 0, // unreadable entries an import found and only listed: nothing else holds them
     start: draft.join()
   };
+  ed.startRows = JSON.stringify(ed.rows);
   dlg.innerHTML = shell();
   // nothing picked yet: start where groups are picked. The file field is in that pane on a phone: asked for the file, the editor starts there too, whatever
   // the earlier draft holds (the grid pane would hide the field the chooser and the focus are for)
-  setTab(draft.length && !(mode === 'edit' && focusFile) ? 'grid' : 'pick');
+  setTab(draft.length && !(mode === 'edit' && focusFile) && !byHand ? 'grid' : 'pick');
+  if (byHand) $('feMore').open = true;
   renderTabs();
   renderCourses();
   renderGroups();
@@ -77,7 +84,8 @@ export function openFriendEditor({
   renderGrid();
   updateBar();
   dlg.showModal();
-  if (mode === 'edit') $(focusFile ? 'feFile' : 'feTitle').focus(); // no field to start in: the heading, so the keyboard stays down on a phone
+  if (byHand) $('feCourse').focus();
+  else if (mode === 'edit') $(focusFile ? 'feFileBtn' : 'feTitle').focus(); // no field to start in: the heading, so the keyboard stays down on a phone
   else if (!(phone.matches && friend)) $('feName').focus(); // editing on a phone: don't raise the keyboard over the page
   if (mode === 'edit' && focusFile && pickFile) {
     try {
@@ -107,8 +115,11 @@ function shell() {
       <div class="fe-pick-body" id="fePickBody">
         <div id="fePickSem"></div>
         <section class="fe-sec fe-imp" aria-labelledby="feImpH"><h3 id="feImpH">ייבוא</h3>
-          <label for="feFile">קובץ מערכת (אקסל מאפקה-נט, PDF או תמונה)</label>
-          <input type="file" id="feFile" accept="application/pdf,image/*,.xlsx,${XLSX}" aria-describedby="feYedion">
+          <p id="feFileLbl">קובץ מערכת (אקסל מאפקה-נט, PDF או תמונה)</p>
+          <div class="fe-file"><button type="button" class="btn" id="feFileBtn" data-fe="file"
+            aria-describedby="feFileLbl feFileName feYedion">${icon('file')} בחירת קובץ</button>
+            <span id="feFileName" class="hint" dir="auto">לא נבחר קובץ</span></div>
+          <input type="file" id="feFile" hidden accept="application/pdf,image/*,.xlsx,${XLSX}">
           <p class="hint" id="feYedion">${YEDION_HINT}</p>
           <div id="feImpStatus" class="hint" aria-live="polite" tabindex="-1"></div>
           <div id="feImpPages" class="fe-pages-box" hidden></div></section>
@@ -293,7 +304,7 @@ function lanes(blocks) {
 function updateBar() {
   const sel = ed.sel && groupIndex(semData()).get(ed.sel),
     unk = ed.draft.filter((g) => !semOf(g)).length;
-  $('feCount').textContent = `${ed.draft.length} מתוך ${MAX} קבוצות`;
+  $('feCount').textContent = `${ed.draft.length} מתוך ${MAX_GROUPS} קבוצות`;
   $('feSel').textContent = sel ? `נבחרה: ${sel.c.name} · ${typeLabel(sel.g.type)}` : 'בחרו קבוצה בלוח כדי להסיר אותה';
   $('feRemove').disabled = !sel;
   $('feTabGrid').textContent = ed.draft.length ? `מערכת · ${ed.draft.length}` : 'מערכת';
@@ -414,6 +425,7 @@ function importText(text) {
 }
 function applyFound({ found, unknown, ambiguous = 0, weak = 0, rows }) {
   if (ed.mode === 'edit') addRows(rows);
+  ed.left += unknown.length;
   const placed = [];
   let already = 0,
     refused = 0;
@@ -503,9 +515,9 @@ async function scanSelected() {
     status('<p>אפשר עד 12 שקפים בכל פעם.</p>');
     return;
   }
-  const input = $('feFile');
+  const files = [$('feFile'), $('feFileBtn')];
   me.busy = true;
-  input.disabled = true;
+  for (const el of files) el.disabled = true;
   $('feFind').disabled = true;
   status('<p>מכין את השקפים…</p>');
   let out = null,
@@ -524,7 +536,7 @@ async function scanSelected() {
   }
   if (me !== ed) return;
   me.busy = false;
-  input.disabled = false;
+  for (const el of files) el.disabled = false;
   $('feFind').disabled = false;
   if (out) applyScan(out.text, out.result);
   else status(`<p>${failText(failed)}</p>`);
@@ -532,17 +544,19 @@ async function scanSelected() {
 async function importFile(file) {
   const me = ed,
     input = $('feFile'),
-    refocus = document.activeElement === input,
+    button = $('feFileBtn'),
+    refocus = document.activeElement === button,
     isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name),
     isXlsx = file.type === XLSX || /\.xlsx$/i.test(file.name);
   const busy = (on) => {
     me.busy = on;
-    input.disabled = on;
+    input.disabled = button.disabled = on;
     $('feFind').disabled = on;
   };
   busy(true);
+  $('feFileName').textContent = file.name;
   $('feImpPages').hidden = true;
-  if (refocus) $('feImpStatus').focus({ preventScroll: true }); // a disabled input would drop focus to <body>
+  if (refocus) $('feImpStatus').focus({ preventScroll: true }); // a disabled button would drop focus to <body>
   status(`<p>${isPdf || isXlsx ? 'קורא את הקובץ…' : 'מזהה טקסט…'}</p>`);
   let text = '',
     result = null,
@@ -552,7 +566,7 @@ async function importFile(file) {
   try {
     if (isXlsx) {
       // no text is kept: a nine-digit number anywhere in it would be read as a group id (applyScan) and win over the rows
-      const rows = (await import('./yedion-xlsx.js')).rowsFromXlsx(new Uint8Array(await file.arrayBuffer()), courses);
+      const rows = (await loading(import('./yedion-xlsx.js'))).rowsFromXlsx(new Uint8Array(await file.arrayBuffer()), courses);
       if (!rows) throw Object.assign(new Error('זה לא קובץ מערכת שעות מאפקה-נט'), { user: true });
       result = matchRows(rows, courses);
     } else if (isPdf) {
@@ -565,13 +579,14 @@ async function importFile(file) {
       }
     } else if (file.type.startsWith('image/'))
       ({ text, result } = await scanCanvases([await imageCanvas(file)], courses, progress(me)));
+    else throw Object.assign(new Error(NOTKIND), { user: true });
   } catch (e) {
     failed = e;
   }
   if (me !== ed) return; // closed (or reopened) while working
   busy(false);
   input.value = '';
-  if (refocus) input.focus();
+  if (refocus) button.focus();
   if (scanned) {
     try {
       await showPages(file, me);
@@ -633,10 +648,14 @@ async function save() {
 
 const ACT = {
   async cancel() {
-    const dirty = ($('feName')?.value.trim() ?? '') !== (ed.friend?.name ?? '') || ed.draft.join() !== ed.start;
+    const dirty = ($('feName')?.value.trim() ?? '') !== (ed.friend?.name ?? '') || ed.draft.join() !== ed.start ||
+      ed.left > 0 || JSON.stringify(ed.rows) !== ed.startRows; // rows still to be checked are work too (issue 94)
     if (!dirty || await askConfirm('לסגור בלי לשמור?', { ok: 'סגור', cancel: 'המשך לערוך' })) closeEditor();
   },
   save,
+  file() {
+    $('feFile').click(); // the browser's own control is in the browser's language, so the button is ours (issue 98)
+  },
   tab(b) {
     setTab(b.dataset.tab);
   },

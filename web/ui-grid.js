@@ -4,6 +4,7 @@ import {
   toMin, meetingsMask, overlaps, merge, daysUsed, buildOptions, forbiddenBy, freeDayCandidates,
   examRuleOf, examKeysOf, sittingKeys
 } from './solver-core.js';
+import { planExams } from './exams.js';
 import { groupLabel, groupNumber, groupFresh, lecturerText, heb, reportMailto, PAGE_NAME, examWhen, examsNoteHtml } from './ui-text.js';
 // A course name as HTML: escaped, with its Latin runs marked lang="en" so a Hebrew screen reader voice says "IOS", not letters. Entities (&lt;) are not words.
 export const nameHtml = (t) =>
@@ -477,10 +478,10 @@ export function openPop(btn, ctx) {
   const pinned = ctx.pins.includes(g.id);
   const fr = ctx.friends.filter((f) => f.groups.includes(g.id));
   const alts = altGroups(ctx.data, ctx.res?.groups ?? [], g.id, ctx.includeFull, ctx.split);
-  const exams = c.groups
-    .filter((x) => ctx.res?.groups.includes(x.id))
-    .flatMap((x) => x.exams)
-    .filter((e) => e.kind === 'בחינה');
+  const all = planExams({ courses: [cid], groups: ctx.res?.groups ?? [] }, ctx.data),
+    exams = all.filter((e) => e.kind === 'בחינה'),
+    quizzes = all.filter((e) => e.kind !== 'בחינה'); // the calendar file has them too
+  const examLines = (list) => list.map((e) => `מועד ${esc(e.moed)}: <bdi dir="ltr">${esc(examWhen(e))}</bdi>`).join('<br>');
   const report = reportHref(`${groupLabel(g)} · קורס ${cid}`);
   pop.className = `pop c${ctx.colors.get(cid) ?? 7}`;
   pop.innerHTML = `
@@ -502,9 +503,10 @@ export function openPop(btn, ctx) {
         !ctx.data.examsPublished
           ? 'לוח הבחינות טרם פורסם'
           : exams.length
-            ? exams.map((e) => `מועד ${esc(e.moed)}: <bdi dir="ltr">${esc(examWhen(e))}</bdi>`).join('<br>')
+            ? examLines(exams)
             : '—'
       }${ctx.data.examsPublished && exams.length ? examsNoteHtml(app.settings.examsNote) : ''}</dd>
+      ${quizzes.length ? `<dt>בוחן אמצע</dt><dd>${examLines(quizzes)}</dd>` : ''}
       ${fr.length ? `<dt>חברים בקבוצה</dt><dd>${fr.map((f) => `<span class="av" aria-hidden="true">${esc(initials(f.name))}</span> ${esc(f.name)}`).join('<br>')}</dd>` : ''}
       <dt class="gid">מספר להרשמה</dt><dd class="gid"><bdi dir="ltr">${esc(g.id)}</bdi></dd>
     </dl>

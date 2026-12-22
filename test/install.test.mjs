@@ -82,9 +82,9 @@ test('sw.js: network first, only this site\'s GET requests, a copy kept only of 
   assert.match(sw, /req\.method !== 'GET'/);
   assert.match(sw, /origin !== location\.origin/);
   assert.match(sw, /headers\.has\('range'\)/);
-  assert.match(sw, /res\.ok && res\.type === 'basic'/);
-  // the network is asked before the cache: the kept copy is read only in the catch
-  assert.ok(sw.indexOf('await fetch(req)') < sw.indexOf('caches.match(req)'));
+  assert.match(sw, /res\.status !== 200 \|\| res\.type !== 'basic'/);
+  // every file is checked with the site, past the ten minutes a browser may keep it (test/browser/deploys.spec.mjs runs the rest)
+  assert.match(sw, /fetch\(req, \{ cache: 'no-cache' \}\)/);
   assert.match(sw, /startsWith\('afeka-sched-sw-'\) && key !== CACHE/);
   // the CSP of index.html lets it run: workers from this site
   assert.match(readFileSync('web/index.html', 'utf8'), /worker-src 'self'/);

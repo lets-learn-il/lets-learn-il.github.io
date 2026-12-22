@@ -526,9 +526,13 @@ test('move lock and done replan the rest and survive reload', async t => {
   await page.reload(); await course(page, names[0]).waitFor();
   assert.deepEqual(await saved(page), after);
   const movable = after.blocks.find(x => !x.done && !x.fixed && !after.locks.some(l => l.date === x.date) && x.date.startsWith('2027-01'));
-  await move(page, movable.id, '2027-01-29', 'morning');
+  const refused = await openItem(page, movable.id);
+  await refused.locator('input[type="date"]').fill('2027-01-29'); // an exam day
+  await refused.locator('select').selectOption('morning');
+  await refused.locator('[data-learn-action="move"]').click();
+  assert.match(await refused.locator('[role="alert"]').innerText(), /אי אפשר להעביר לשם/);
   assert.deepEqual(await saved(page), after);
-  assert.match(await page.locator('#learn').innerText(), /לא ניתן|לא אפשר|יום מבחן|לא חוקי/);
+  await closeDialog(refused);
   await openCourseFold(page, names[0]);
   const lessBtn = course(page, names[0]).locator('[data-learn-step="-1"]');
   while (!(await lessBtn.isDisabled())) await lessBtn.click();
@@ -814,6 +818,10 @@ test('list defaults through 768px and desktop defaults to grid', async t => {
       kind: 'main', done: true, fixed: false }]; st.serial = 1;
   } }).then(async ({ page, names }) => {
     await course(page, names[0]).waitFor();
+    const first = () => page.locator('#learnPlan time').first().getAttribute('datetime');
+    assert.equal(await first(), '2027-03-01', 'opens where the study ahead is, not on the history');
+    await page.locator('[data-learn-month="-1"]').click();
+    assert.equal(await first(), '2027-01-01');
     await page.locator('[data-learn-month="1"]').click();
     return page.locator('#learnPlan time').first().getAttribute('datetime');
   }), '2027-03-01', 'month navigation skips the gap between January history and March');
@@ -915,7 +923,6 @@ test('local persistence and diagnostics copy', async t => {
       : `נשארו כ-${result.freeBlocks * 2} שעות פנויות`;
   assert.equal(await page.getByText(freeCopy, { exact: true }).isVisible(), true);
   assert.equal(await page.getByText('הלוח נשמר במכשיר הזה בלבד.', { exact: true }).isVisible(), true);
-  assert.equal(await page.getByText('חומרי לימוד לפי קורס: בקרוב.', { exact: true }).count(), 1);
   const before = await saved(page);
   await page.locator('.dock [data-tool="moodle"]').click();
   await page.locator('#learnMoodle').waitFor({ state: 'visible' });
@@ -1187,4 +1194,85 @@ test('list view: one tap beside a study session marks it learnt', async t => {
   await changed(page, (st, i) => st.blocks.find(b => b.id === i)?.done === true, id);
   assert.equal(await page.locator(`.learn-list .learn-check[data-learn-id="${id}"]`).getAttribute('aria-pressed'), 'true');
   assert.match(await page.locator(`.learn-list button[data-learn-action="item"][data-learn-id="${id}"]`).innerText(), /כשעתיים/);
+});
+
+// Issue 66, in Learn: the date's `change` comes with the loss of focus (WebKit), which is the press on the next control.
+test('a new start date, then one press on a stepper', async t => {
+  const { page } = await fixture(t, { today: '2027-01-09' });
+  await page.locator('.dock [data-tool="learnSettings"]').click();
+  const start = page.locator('#learnSettings [data-learn-start]');
+  await start.waitFor({ state: 'visible' });
+  await start.focus();
+  await start.evaluate(el => {
+    el.value = '2027-01-14';
+    el.addEventListener('blur', () => el.dispatchEvent(new Event('change', { bubbles: true })), { once: true });
+  });
+  const less = page.locator('[data-k="learn-cap-friday-dec"]'), was = (await saved(page)).capacity.friday;
+  await less.scrollIntoViewIfNeeded();
+  const box = await less.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  await changed(page, (st, n) => st.start === '2027-01-14' && st.capacity.friday === n - 1, was);
+  assert.equal(await start.inputValue(), '2027-01-14');
+});
+
+// Issue 70: on a phone the panel that shows errors is closed, so the dialog says it.
+test('a move to a date that is not allowed stays in its dialog and says so', async t => {
+  for (const size of ['phone', 'desktop']) {
+    const { page } = await fixture(t, { size });
+    if (size === 'phone') await page.locator('.learn-sheet-x').click();
+    const before = (await saved(page)).blocks, b = before.find(x => !x.done);
+    const dialog = await openItem(page, b.id);
+    await dialog.locator('input[type="date"]').fill('2027-04-20');
+    await dialog.locator('[data-learn-action="move"]').click();
+    const alert = dialog.locator('[role="alert"]');
+    await alert.waitFor({ state: 'visible' });
+    assert.match(await alert.innerText(), /אי אפשר להעביר לשם/);
+    assert.equal(await page.evaluate(() => document.activeElement?.name), 'date');
+    assert.equal(await dialog.locator('input[type="date"]').getAttribute('aria-describedby'), await alert.getAttribute('id'));
+    assert.deepEqual((await saved(page)).blocks, before, 'nothing moved');
+    await closeDialog(dialog);
+  }
+});
+
+// Issue 73: a plan built weeks ahead opens where its study starts.
+test('the first screen after building shows a study day', async t => {
+  for (const size of ['phone', 'desktop']) {
+    const { page } = await fixture(t, { guided: false, size, today: '2026-12-22' });
+    for (const to of ['1', '2', '3', 'finish']) await page.locator(`.learn-flow-next[data-learn-guide="${to}"]`).click();
+    await page.locator('.learn-stage').waitFor();
+    const first = page.locator('#learnPlan [data-learn-action="item"]').first();
+    await first.waitFor({ state: 'visible' });
+    const box = await first.boundingBox(), size_ = page.viewportSize();
+    const dock = await page.locator('.dock').boundingBox();
+    const bottom = size === 'phone' && dock ? dock.y : size_.height;
+    assert.ok(box.y >= 0 && box.y + box.height <= bottom, `${size}: the first study is at ${box.y}, the screen ends at ${bottom}`);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/learn-first-${size}.png` });
+    if (size === 'phone') {
+      const run = page.locator('.learn-list .is-run').first();
+      assert.match(await run.innerText(), /\d+ ימים בלי לימוד/);
+      assert.equal(await page.locator('.learn-list .is-rest + .is-rest').count(), 0, 'rest days that follow one another are one line');
+    } else assert.match(await page.locator('.learn-month-nav h4').innerText(), /ינואר/);
+  }
+});
+
+// Issue 68: the page says from when each course opens, and offers an earlier start only when it adds hours.
+test('hours are missing: an earlier start is offered only when it helps', async t => {
+  const { page } = await fixture(t, { guided: false, today: '2026-12-22', patch(st) {
+    for (const c of Object.values(st.choices)) c.target = 40;
+  } });
+  for (const to of ['1', '2', '3']) await page.locator(`.learn-flow-next[data-learn-guide="${to}"]`).click();
+  const verdict = page.locator('#learnShortage');
+  assert.match(await verdict.innerText(), /חסרות כ-\d+ שעות/);
+  assert.doesNotMatch(await verdict.innerText(), /מוקדם יותר|להתחיל כבר/);
+  assert.match(await page.locator('.learn-opens').innerText(), /שבועיים לפני סוף השיעורים.*מ-09\.01/s);
+  const start = page.locator('[data-learn-start]');
+  await start.fill('2027-01-20'); await start.dispatchEvent('change');
+  assert.match(await verdict.innerText(), /להתחיל מוקדם יותר/);
+  await verdict.getByRole('button', { name: 'להתחיל כבר ב-09.01' }).click();
+  await changed(page, st => st.start === '2027-01-09');
+  assert.doesNotMatch(await verdict.innerText(), /מוקדם יותר|להתחיל כבר/);
 });

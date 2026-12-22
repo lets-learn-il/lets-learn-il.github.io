@@ -10,7 +10,8 @@ import {
 } from './ui-common.js';
 import { stepOf, markOf, nextStep, prevStep, stepLine, yearsFor, startReady } from './first-run.js';
 import { LEGAL_SHORT } from './ui-text.js';
-import { stepTwoHtml } from './ui-passed.js';
+import { stepTwoHtml, stepTwoIds } from './ui-passed.js';
+import { askConfirm } from './ui-dialog.js';
 import { stepThreeHtml } from './ui-pass-courses.js';
 import { stepFourHtml } from './ui-pass-prefs.js';
 import { stepFiveHtml } from './ui-pass-friends.js';
@@ -126,8 +127,14 @@ export function toStep(mark) {
   scrollTo(0, 0);
   shownTitle()?.focus({ preventScroll: true });
 }
-export function frNext() {
+export async function frNext() {
   if (!passOpen()) return refresh(); // another tab finished the pass: the card is stale, the board takes over
+  // nothing ticked: every mandatory course of the earlier years would be planned as one still to take, so it is asked once (issue 75)
+  if (currentStep() === 'passed' && stepTwoIds().length && !app.state.passed.length && !Object.keys(app.state.failed).length) {
+    const text = 'לא סימנתם אף קורס שעברתם, ולכן כל קורסי החובה מהשנים הקודמות ייכנסו לתכנון. להמשיך כך?';
+    if (!await askConfirm(text, { ok: 'להמשיך', cancel: 'חזרה לסימון' })) return;
+    if (!passOpen() || currentStep() !== 'passed') return;
+  }
   const next = nextStep(currentStep(), yearNow());
   if (next !== 'done') return toStep(markOf(next));
   // the last step: the pass ends and the board takes over with its first search. The address goes back to the board's (a first visit sits on #me), and a

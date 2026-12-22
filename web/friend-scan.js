@@ -1,6 +1,6 @@
 // Browser side of the picture import: render a PDF page or image to a canvas, OCR it (tesseract.js, Hebrew + English), and turn the text into groups.
 // A table slide (course code + days and hours) is read from the text; a weekly-grid slide is cut into colored blocks (friend-blocks.js).
-import { loadPdfjs, pdfStep } from './grade-import.js';
+import { loadPdfjs, pdfStep, loading } from './grade-import.js';
 import { findBlocks, columnOf, gridHours } from './friend-blocks.js';
 import { rowsFromTable, rowsFromWords, matchRows, matchGrid, mergeScans } from './friend-schedule.js';
 
@@ -125,13 +125,13 @@ export async function scanCanvases(pages, courses, onProgress = () => {}, tesser
     tables = [],
     grids = [];
   try {
-    const { createWorker } = tesseract ?? (await import(TESSERACT)).default;
-    worker = await createWorker('heb+eng', 1, {
+    const { createWorker } = tesseract ?? (await loading(import(TESSERACT))).default;
+    worker = await loading(createWorker('heb+eng', 1, {
       ...OCR_PATHS,
       logger: (m) => {
         if (m.status === 'recognizing text') onProgress(at, pages.length, m.progress);
       }
-    });
+    }));
     for (const [i, page] of pages.entries()) {
       at = i;
       onProgress(i, pages.length, 0);

@@ -99,7 +99,8 @@ export function toIsoDate(d) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
-const EMPTY_TIME = /^00:00(:00)?$/;
+// A row without an hour carries 00:00 or 07:59 (web/exams.js drops the same ones from files scraped before this).
+const EMPTY_TIME = /^(00:00|07:59)(:00)?$/;
 
 export function parseExams(html) {
   return tableRows(parse(html))
