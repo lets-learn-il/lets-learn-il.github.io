@@ -4215,3 +4215,9 @@ body.gated .tour-btn { display:none; }
   content:"·"; content:"·" / ""; display:inline-block; flex:none; width:var(--sep); text-align:center; color:var(--text-3); font-weight:400;
 }
 :root:root .a-fr-s::before { margin-inline-end:calc(-1 * var(--sp-1)); }
+/* "סמסטר א׳ כבר התחיל" under the scope (issue 76) */
+:root:root .scope-note {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--sp-1) var(--sp-3); margin:var(--sp-2) 0 0;
+  font-size:var(--fs-sm); color:var(--text-2);
+}
+:root:root .scope-note .btn { min-height:44px; }

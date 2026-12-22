@@ -272,3 +272,14 @@ test('empty plan is a valid empty calendar', () => {
   assert.equal(studyEvents(out).length, 0);
   assert.doesNotMatch(out, /BEGIN:VEVENT|EXDATE/);
 });
+
+test('semesterBegan: null before a semester, and in Israel\'s day once it began and once it is over', () => {
+  const at = (iso, year = 2027, sem = 'א') => ics.semesterBegan(year, sem, new Date(iso));
+  assert.equal(at('2026-10-24T20:59:00Z'), null); // 23:59 in Israel, summer time
+  assert.deepEqual(at('2026-10-24T22:30:00Z'), { over: false, start: '2026-10-25' });
+  assert.deepEqual(at('2026-12-22T12:00:00Z'), { over: false, start: '2026-10-25' });
+  assert.deepEqual(at('2027-01-22T12:00:00Z'), { over: false, start: '2026-10-25' });
+  assert.deepEqual(at('2027-01-23T12:00:00Z'), { over: true, start: '2026-10-25' });
+  assert.equal(at('2026-12-22T12:00:00Z', 2027, 'ב'), null);
+  assert.equal(at('2026-12-22T12:00:00Z', 2031), null); // no dates: nothing is said
+});

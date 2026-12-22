@@ -5,7 +5,7 @@
 import { app, DEFAULT } from './app.js';
 import { nearestStep } from './ui-grid.js';
 import { defaultNotes } from './ui-text.js';
-import { daysSec, hoursSec, busySec, moreSec } from './ui-drawer.js';
+import { daysSec, hoursSec, busySec, moreSec, scopeNote } from './ui-drawer.js';
 import { WEIGHTS, SCALE, SCOPE, LOAD, scopeOf, seg, details } from './ui-common.js';
 
 const P = 'fr-';
@@ -28,7 +28,7 @@ export function stepFourHtml() {
     shown = visibleThree();
   const ask = (k) =>
     k === 'scope'
-      ? seg(`${P}scope`, 'לתכנן', SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)
+      ? seg(`${P}scope`, 'לתכנן', SCOPE, scopeOf(state.scope), 'data-chg="scope"', true) + scopeNote(`${P}scope`)
       : k === 'load'
         ? seg(`${P}load`, 'איפה להעמיס', LOAD, state.load, 'data-chg="load"', true)
         : weight(k);

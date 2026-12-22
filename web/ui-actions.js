@@ -607,6 +607,13 @@ export const ACT = {
     app.state.prefsNote = false;
     refresh();
   },
+  // "סמסטר א׳ כבר התחיל": the choice "רק ב׳", from the note under it, which goes with this
+  planB(el) {
+    const { name } = el.dataset;
+    app.state.scope = 'ב';
+    refresh();
+    document.querySelector(`[data-k="${name}-ב"]`)?.focus();
+  },
   async resetPrefs() {
     if (!await askConfirm('לאפס את ההעדפות לברירת המחדל?', { ok: 'אפס', cancel: 'ביטול' })) return;
     app.state.weights = structuredClone(DEFAULT.weights);

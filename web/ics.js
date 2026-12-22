@@ -18,6 +18,15 @@ export const SEMESTER_DATES = {
   },
 };
 
+// Where the date stands in a semester, in Israel's calendar: null before it (or when its dates are unknown), then { over, start }. The planning scope says so
+// (issue 76): a plan of the whole year is still the default while א׳ runs.
+export function semesterBegan(year, sem, now = new Date()) {
+  const dates = SEMESTER_DATES[year]?.[sem];
+  if (!dates) return null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(now); // YYYY-MM-DD
+  return today < dates.start ? null : { over: today > dates.end, start: dates.start };
+}
+
 const DAY_MS = 864e5;
 const utc = (ymd) => Date.parse(`${ymd}T00:00:00Z`);
 const ymd = (ms) => new Date(ms).toISOString().slice(0, 10);
