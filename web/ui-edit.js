@@ -5,6 +5,7 @@ import { $, needsProgram, copy, toast, ui } from './ui-common.js';
 import { DAYS, groupIndex, typeLabel, icon, nameHtml, hourRange, renderWeek, assignColors, placePop } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
 import { whenReleased } from './press.js';
+import { countUse, countBuild } from './usage.js';
 import { tidyExams } from './exams.js';
 import { classify } from './rules.js';
 import { kinds, overlaps, displayData, summaryLine, changeText, splitOnlySwaps, FIXED } from './edit-search.js';
@@ -861,6 +862,7 @@ async function search() {
   V.stamp = at;
   if (stamp !== V.edits) V.result = null; // something changed while it ran: the answer is for an older question
   V.i = V.result?.proposals.length ? 1 : 0;
+  if (V.i) countBuild();
   V.fx = 'prop';
   const had = !!V.result;
   await dialogClosed();
@@ -1244,6 +1246,7 @@ async function shareImage() {
     if (navigator.canShare?.({ files: [file] })) {
       try {
         await navigator.share({ files: [file], text });
+        countUse('share-schedule');
         return;
       } catch (e) {
         if (e?.name === 'AbortError') return; // the sheet was closed
@@ -1252,6 +1255,7 @@ async function shareImage() {
     }
     // no file sharing here (most desktops), or it failed: the image is made, so it is downloaded and the link copied
     download(file);
+    countUse('share-schedule');
     if (url) copy(url, 'התמונה ירדה והקישור הועתק. אפשר לצרף אותם בוואטסאפ.');
     else toast('התמונה ירדה. אפשר לצרף אותה בוואטסאפ.');
   } finally {

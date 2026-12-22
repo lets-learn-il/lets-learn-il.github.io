@@ -2,6 +2,7 @@
 // a direct entry with a saved record may trigger the background build search (ui-plan.js) without changing its source.
 import { app, esc, keepFocus } from './app.js';
 import { pressing, whenReleased } from './press.js';
+import { countUse } from './usage.js';
 import { peekEdit } from './edit-state.js';
 import { selectLearnSource, loadLearnFrom, saveLearnFrom, loadLearn, saveLearn, replanLearn, editLearn, buildStudyModel, examOptions, deferCost,
   needFor, studyOpens, earlierStart, LEARN_KEY } from './learn-state.js';
@@ -866,6 +867,7 @@ export function learnExport() {
   a.href = URL.createObjectURL(new Blob([studyToIcs({ dataset, blocks: state.blocks, names })], { type: 'text/calendar;charset=utf-8' }));
   a.download = `afeka-learn-${dataset.year}.ics`;
   a.click();
+  countUse('export-calendar');
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
@@ -1100,6 +1102,7 @@ function examsExport() {
     { type: 'text/calendar;charset=utf-8' }));
   a.download = `afeka-exams-${dataset?.year ?? ''}.ics`;
   a.click();
+  countUse('export-calendar');
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 

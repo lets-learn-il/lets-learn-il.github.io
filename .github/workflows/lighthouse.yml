@@ -29,7 +29,7 @@ jobs:
           sleep 60 # the deploy is done when Pages takes the files; a minute for the new build to be served
           for form in mobile desktop; do
             preset=; [ "$form" = desktop ] && preset=--preset=desktop
-            npx -y lighthouse@13.6.0 "$URL" $preset --quiet --chrome-flags="--headless=new --no-sandbox" \
+            npx -y lighthouse@13.6.0 "$URL" $preset --quiet --blocked-url-patterns="https://gc.zgo.at/*" --chrome-flags="--headless=new --no-sandbox" \
               --only-categories=performance,accessibility,best-practices,seo --output=json --output-path="./lh-$form.json"
           done
         env:

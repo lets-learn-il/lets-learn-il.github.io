@@ -2,8 +2,10 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<!-- CSP: a static page, everything from this site (the stylesheet, its fonts, the icon); only theme.js. Its look is in style.css. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self';
+<!-- CSP: a static page, everything from this site (the stylesheet, its fonts, the icon) but the usage count: theme.js and GoatCounter's script,
+  which sends to one address. Its look is in style.css. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://gc.zgo.at/count.v5.js; style-src 'self';
+  connect-src 'self' https://letslearn.goatcounter.com/count;
   object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -29,7 +31,7 @@
 </header>
 <main class="legal">
   <h1>תנאי שימוש, פרטיות ונגישות</h1>
-  <p class="upd">עדכון אחרון: 8.12.2026</p>
+  <p class="upd">עדכון אחרון: 23.12.2026</p>
   <nav aria-label="בעמוד זה"><a href="#terms">תנאי שימוש</a><a href="#scope">מה הכלי בודק</a><a href="#privacy">פרטיות
     ועוגיות</a><a href="#accessibility">הצהרת נגישות</a></nav>
 
@@ -96,8 +98,8 @@
   </ul>
 
   <h2 id="privacy">פרטיות ועוגיות</h2>
-  <p>בקצרה: אין חשבון, אין שרת שלנו, אין מעקב ואין עוגיות. מה שאתם מזינים נשאר בדפדפן שלכם, ומגיע אלינו רק מה
-    שתבחרו לשלוח לנו במייל.</p>
+  <p>בקצרה: אין חשבון, אין שרת שלנו ואין עוגיות. מה שאתם מזינים נשאר בדפדפן שלכם, ומגיע אלינו רק מה
+    שתבחרו לשלוח לנו במייל. אנחנו סופרים כניסות לאתר ושלוש פעולות, בלי לזהות אתכם (ראו "ספירת שימוש").</p>
   <h3>מה נשמר ואיפה</h3>
   <ul>
 <li><b>בדפדפן שלכם בלבד</b> (localStorage): שם, התקדמות בלימודים (מה עברתם וציונים שהזנתם), ציון אנגלית, בחירות,
@@ -108,13 +110,19 @@
     <li><b>קובץ גיבוי וקובץ יומן:</b> נבנים בדפדפן שלכם ונשמרים במכשיר שלכם. קובץ הגיבוי כולל את אותם נתונים כמו קישור
       הגיבוי, בלי נתוני הלמידה, ולכן שומרים אותו לעצמכם. קובץ היומן (<code>.ics</code>) כולל את מה שבחרתם לייצא: השיעורים
       והבחינות, או לוח הלימוד.</li>
-    <li><b>אין עוגיות</b> (cookies), אין כלי אנליטיקה, אין פרסומות ואין פיקסלים. הגופן נטען מהאתר עצמו ולא מגוגל. לכן
+    <li><b>אין עוגיות</b> (cookies) ואין פרסומות. הגופן נטען מהאתר עצמו ולא מגוגל. לכן
       אין באתר חלונית הסכמה לעוגיות, והשמירה בדפדפן נדרשת לתפעול הכלי.</li>
     <li><b>למחוק:</b> הכפתור ״מחק את כל הנתונים שלי״ בעמוד "המצב שלי" מוחק את כל מה שנשמר, וגם ניקוי נתוני האתר בהגדרות
       הדפדפן.</li>
   </ul>
   <h3>גורמים חיצוניים</h3>
   <ul>
+    <li><b>ספירת שימוש:</b> האתר משתמש ב-GoatCounter כדי לספור כניסות לדפים ושלוש פעולות: בניית מערכת, שיתוף מערכת
+      וייצוא ליומן. נשלחים אליו כתובת הדף (בלי מה שאחרי סימן ה-<code>#</code>), כותרת הדף, האתר שממנו הגעתם, גודל המסך
+      ושם הפעולה. לא נשלחים שם, ציונים, קורסים או המערכת שלכם. כמו בכל בקשה באינטרנט, השרת של GoatCounter רואה כתובת IP
+      ופרטי דפדפן. לפי <a href="https://goatcounter.com/privacy" rel="noopener">מדיניות הפרטיות שלו</a>, כתובת
+      ה-IP לא נשמרת, ונשמרים רק נתונים כמו מדינה, סוג דפדפן, מערכת הפעלה ושפה. חוסם פרסומות מונע את הספירה, והאתר ממשיך
+      לעבוד כרגיל.</li>
 <li><b>אחסון:</b> האתר מתארח ב-GitHub Pages (GitHub, חברה של Microsoft). כמו בכל אתר, השרת של GitHub רואה כתובת IP ופרטי
   דפדפן בעת הטעינה, לפי <a
       href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement"
@@ -124,7 +132,7 @@
   fontkit ו-bidi-js (MIT, בניית קובץ ה-PDF), Driver.js (MIT, הסיור באתר), fflate (MIT, פתיחת קובץ האקסל) ו-popover-polyfill
   (BSD-3-Clause) מוגשות
   מהאתר עצמו, עם קובצי הרישיון שלהן
-      ב-<code>vendor/</code>. שום ספרייה לא נטענת מאתר חיצוני. קובץ שבחרתם נקרא בדפדפן בלבד ולא נשלח לשום מקום.</li>
+      ב-<code>vendor/</code>. חוץ מסקריפט הספירה של GoatCounter, שום ספרייה לא נטענת מאתר חיצוני. קובץ שבחרתם נקרא בדפדפן בלבד ולא נשלח לשום מקום.</li>
     <li><b>הידיעון:</b> הקישור "בדיקה בידיעון" פותח את אתר המכללה, והוא כפוף למדיניות שלו.</li>
     <li><b>Moodle:</b> בלשונית "למידה" יש הוראות להצגת מטלות Moodle ביומן שלכם. האתר לא מתחבר ל-Moodle, ולא מבקש ולא
       שומר את הכתובת האישית של היומן: מוסיפים אותה ישירות ביומן שבחרתם, והיא כפופה למדיניות שלו.</li>
@@ -144,7 +152,7 @@
     ורוצים שיוסר, פנו אלינו. הכלי נבנה לפי חוק הגנת הפרטיות, התשמ״א-1981, כפי שתוקן (תיקון 13, שנכנס לתוקף
       ב-14.8.2025).</p>
   <h3>גיל</h3>
-  <p>הכלי מיועד לסטודנטים. אנחנו לא אוספים מידע על אף אחד, כולל קטינים, מלבד מה שמישהו בוחר לשלוח לנו במייל.</p>
+  <p>הכלי מיועד לסטודנטים. אנחנו לא אוספים מידע אישי על אף אחד, כולל קטינים, מלבד מה שמישהו בוחר לשלוח לנו במייל.</p>
 
   <h2 id="accessibility">הצהרת נגישות (טיוטה, לבדיקת מורשה נגישות)</h2>
   <p>זו טיוטה. ההצהרה לא נבדקה ולא אושרה על ידי מורשה נגישות שירות, ואין לראות בה אישור לעמידה בתקנות שוויון זכויות
@@ -200,7 +208,7 @@
   <p>אפשר גם דרך <a href="https://github.com/lets-learn-il/lets-learn-il.github.io/issues" rel="noopener">issues בגיטהאב</a>, אבל שם הכול גלוי לכולם: בקשת הסרה
     או פנייה בנושא פרטיות עדיף לשלוח במייל.</p>
 
-  <!-- support: one link out, no script and nothing loaded from that site (the CSP allows none); the cup is drawn here -->
+  <!-- support: one link out, no script and nothing loaded from that site (the CSP does not allow it); the cup is drawn here -->
   <aside class="coffee" aria-labelledby="coffee-h">
     <svg class="coffee-cup" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <path class="coffee-steam" d="M24 18c-3-4 3-6 0-10"/>
@@ -218,5 +226,8 @@
     </div>
   </aside>
 </main>
+<!-- the usage count, as in index.html -->
+<script defer src="https://gc.zgo.at/count.v5.js" data-goatcounter="https://letslearn.goatcounter.com/count" crossorigin="anonymous"
+  integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"></script>
 </body>
 </html>

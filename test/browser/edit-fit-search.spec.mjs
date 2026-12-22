@@ -5,7 +5,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, SIZES, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, COUNT_SCRIPT, SIZES, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -62,6 +62,7 @@ async function visitWithRoutes(t, size, seedItems, setupRoutes, { hash = '#edit/
   const page = await context.newPage();
   const outside = [], errors = [];
   page.on('request', (r) => {
+    if (r.url() === COUNT_SCRIPT) return; // refused by launch()
     if (!/^(data|blob):/.test(r.url()) && new URL(r.url()).origin !== new URL(SITE).origin) outside.push(r.url());
   });
   page.on('pageerror', (e) => errors.push(e.message));

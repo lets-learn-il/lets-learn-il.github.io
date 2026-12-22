@@ -7,3 +7,4 @@ web/vendor/panzoom/** -text
 web/vendor/pdfjs/** -text
 web/vendor/popover/** -text
 web/vendor/fflate/** -text
+test/fixtures/goatcounter/** -text

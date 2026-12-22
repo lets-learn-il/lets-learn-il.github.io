@@ -35,9 +35,11 @@
 
 **Moodle:** לשונית "למידה" מציגה רק הוראות. האתר לא פונה ל-Moodle, ואין בו שדה לכתובת היומן האישית; ההוראות מזהירות לא להדביק אותה באתר.
 
-## בקשות החוצה: אין
+## בקשות החוצה: רק ספירת השימוש
 
-האתר לא פונה לשום כתובת מחוץ לעצמו: הפונט (Rubik), כל הספריות ונתוני השפה של ה-OCR מוגשים מ-`web/`. כל ה-`fetch` בקוד הם לנתיבים יחסיים (`fetch` ב-[web/app.js](../web/app.js)), וה-CSP (להלן) חוסם כל כתובת אחרת. קישורים שהסטודנט לוחץ עליהם (issues, דף הייעוץ שב-`settings.json`, קישור המייל) הם ניווט, לא בקשה של הדף. תמונה או PDF שנבחרים לייבוא נקראים בדפדפן ולא נשלחים.
+**GoatCounter:** שני הדפים טוענים את `https://gc.zgo.at/count.v5.js` (גרסה קבועה עם `integrity`, כך שקובץ שהשתנה לא ירוץ), והוא שולח ל-`https://letslearn.goatcounter.com/count` את נתיב הדף ומה שאחרי `?`, הכותרת, ה-referrer וגודל המסך. מה שאחרי `#`, ובו נתוני קישורי השיתוף והגיבוי, לא נשלח. [web/usage.js](../web/usage.js) מוסיף שלושה אירועים, שם קבוע בלבד: `build-schedule`, `share-schedule` ו-`export-calendar`. בלי הסקריפט (חוסם פרסומות) האתר עובד כרגיל. כדי לא לספור דפדפן מסוים פותחים בו את האתר עם `#toggle-goatcounter`. [test/browser/usage.spec.mjs](../test/browser/usage.spec.mjs) בודק את כל זה מול עותק של הסקריפט.
+
+חוץ מזה האתר לא פונה לשום כתובת מחוץ לעצמו: הפונט (Rubik), כל הספריות ונתוני השפה של ה-OCR מוגשים מ-`web/`. כל ה-`fetch` בקוד הם לנתיבים יחסיים (`fetch` ב-[web/app.js](../web/app.js)), וה-CSP (להלן) חוסם כל כתובת אחרת. קישורים שהסטודנט לוחץ עליהם (issues, דף הייעוץ שב-`settings.json`, קישור המייל) הם ניווט, לא בקשה של הדף. תמונה או PDF שנבחרים לייבוא נקראים בדפדפן ולא נשלחים.
 
 ## מדיניות אבטחת תוכן (CSP)
 
@@ -45,13 +47,14 @@
 
 ```
 default-src 'self';
-script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:;
+script-src 'self' 'wasm-unsafe-eval' https://gc.zgo.at/count.v5.js; worker-src 'self' blob:;
+connect-src 'self' https://letslearn.goatcounter.com/count; img-src 'self' data: blob:;
 style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'
 ```
 
 `'wasm-unsafe-eval'` ו-`blob:` נדרשים רק בשביל ה-OCR (ה-worker מתחיל מ-blob וה-core הוא wasm); `legal.html` בלעדיהם. `'unsafe-inline'` ב-`style-src` נדרש כי הממשק כותב מאפייני `style`; הוא לא חל על סקריפטים.
 
-הבדיקה ש**אוכפת** את זה היא הבדיקה "both pages carry a CSP" ב-[test/app.test.mjs](../test/app.test.mjs): `default-src` הוא `'self'`, `object-src` ו-`base-uri` הם `'none'`, ל-`script-src`, `worker-src` ו-`connect-src` מותרים רק `'self'`, `'wasm-unsafe-eval'` ו-`blob:`, ואין `http:`, `https:` או jsdelivr בשום מקום במדיניות. היא בודקת גם ש-`legal.html` נקי מ-`wasm` ומ-`blob:`. שינוי שפותח מקור חיצוני מפיל את `npm test`.
+הבדיקה ש**אוכפת** את זה היא הבדיקה "both pages carry a CSP" ב-[test/app.test.mjs](../test/app.test.mjs): `default-src` הוא `'self'`, `object-src` ו-`base-uri` הם `'none'`, ל-`script-src`, `worker-src` ו-`connect-src` מותרים רק `'self'`, `'wasm-unsafe-eval'` ו-`blob:`, ומבחוץ רק הסקריפט של GoatCounter (`script-src`) וכתובת הספירה (`connect-src`). היא בודקת גם ש-`legal.html` נקי מ-`wasm` ומ-`blob:`. שינוי שפותח מקור חיצוני נוסף מפיל את `npm test`.
 
 **מגבלה ידועה:** CSP בתג `<meta>` לא תומך ב-`frame-ancestors` ולכן אי אפשר למנוע הטמעת האתר בדף אחר. אירוח בשרת שמאפשר כותרות מאפשר להוסיף `Content-Security-Policy: frame-ancestors 'none'`.
 
