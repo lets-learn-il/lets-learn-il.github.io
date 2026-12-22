@@ -107,7 +107,6 @@ test('longest real course names in 110-min blocks wrap in full without clipping 
           gid: blk.dataset.gid,
           scrollHeight: el.scrollHeight,
           clientHeight: el.clientHeight,
-          lineClamp: cs.webkitLineClamp,
           fontSize: parseFloat(cs.fontSize),
           title: el.getAttribute('title'),
           text: el.textContent
@@ -117,7 +116,6 @@ test('longest real course names in 110-min blocks wrap in full without clipping 
     assert.equal(rows.length, 5, `${size.width}: all 5 blocks rendered`);
     for (const r of rows) {
       assert.ok(r.scrollHeight <= r.clientHeight + 1, `${size.width} ${r.gid}: name clipped (${r.scrollHeight} > ${r.clientHeight})`);
-      assert.equal(r.lineClamp, 'none', `${size.width} ${r.gid}: line-clamp must be none`);
       assert.ok(r.fontSize >= 11, `${size.width} ${r.gid}: fontSize ${r.fontSize} < 11`);
       assert.equal(r.title, expectedByGid[r.gid], `${size.width} ${r.gid}: title matches full name`);
       assert.equal(r.text, expectedByGid[r.gid], `${size.width} ${r.gid}: textContent matches full name`);

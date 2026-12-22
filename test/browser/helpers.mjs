@@ -180,6 +180,12 @@ export async function openMap(page) {
   await page.locator('#drawer [data-act="openMap"]').click();
 }
 
+// On a phone the map's legend and the focus switch wait behind "מקרא" (issue 81); on a wide screen they are always there.
+export async function openLegend(page) {
+  const b = page.locator('#pmap [data-pm="legend"]');
+  if (await b.isVisible() && await b.getAttribute('aria-expanded') === 'false') await b.click();
+}
+
 // A phone: the edit page's tool is a sheet over the week. These put the week in view, or the tool, whichever the next step needs; the lesson
 // buttons cannot be pressed under the sheet, nor the controls over a closed one. A wide screen: nothing to do.
 export async function editWeekView(page) {

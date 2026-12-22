@@ -77,6 +77,7 @@ export const HARD = [
 // below: the drawer is a modal sheet; from here up it is docked and the page reserves its width (index.html)
 export const SHEET = '(max-width: 1079px)';
 export const PHONE = '(max-width: 599px)'; // the popover is a bottom sheet
+export const LOW = '(max-width: 1079px) and (max-height: 480px) and (orientation: landscape)'; // a phone on its side (style.css: the dock is a rail)
 
 export const openDetails = new Set(['plan']);
 export const colors = new Map(); // sticky: a course keeps its colour unless it clashes inside the shown alternative

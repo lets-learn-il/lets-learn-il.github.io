@@ -4,7 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import AxeBuilder from '@axe-core/playwright';
-import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, frNext, openRegistration, launch, visit as visitIn } from './helpers.mjs';
+import { SITE, DONE, STUDENT, TOUR_SEEN, MODE_BUILD, gradeSheetPdf, openMap, openLegend, frNext, openRegistration, launch, visit as visitIn } from './helpers.mjs';
 
 let browser;
 before(async () => {
@@ -432,6 +432,7 @@ for (const [w, size] of Object.entries(WIDTHS)) for (const scheme of ['light', '
     await openMap(page);
     await page.locator('#pmap .pm-svg.ready').waitFor({ timeout: 30000 });
     await check(page, 'map legend closed');
+    await openLegend(page);
     const more = page.locator('#pmap .pm-legend-more > summary');
     await more.focus();
     await page.keyboard.press('Enter');

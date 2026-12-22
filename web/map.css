@@ -699,3 +699,12 @@ body:has(dialog.pmap[open]) { overflow:hidden; }
 @media (max-width:599px) {
   :root:root .pmap .pm-view:has(> .pm-mini[open]) > .pm-aside:not([open]) { visibility:hidden; }
 }
+/* Phones: the filters and one row of tools stay; the legend and the focus switch open from "מקרא", so the map gets two thirds of the height (issue 81). */
+:root:root .pmap .pm-legend-b { display:none; }
+@media (max-width:599px) {
+  :root:root .pmap .pm-legend-b { display:inline-flex; }
+  :root:root .pmap .pm-legend-b[aria-expanded="true"] { background:var(--primary-soft); border-color:var(--primary); color:var(--primary); }
+  :root:root .pmap:not(.legend-open) .pm-legend { display:none; }
+  :root:root .pmap:not(.legend-open) .pm-bar { border-bottom:1px solid var(--border); }
+  :root:root .pmap .pm-tools .pm-btn .long { display:none; }
+}

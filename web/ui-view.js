@@ -64,6 +64,7 @@ import {
 import {
   semTabs,
   PHONE,
+  LOW,
   heb,
   colors,
   current,
@@ -568,22 +569,23 @@ export function renderView() {
 // On the first view of a result and after each day switch, scroll to the day's first lesson (not on every refresh); from the board's note above it
 // when both fit, so the warnings are read, not scrolled away. When they do not fit, arriving shows the note (the lesson is below it)
 // and choosing a day shows the lesson.
-
+// A phone on its side has room for the lesson only, in a whole week too.
 export function scrollToDay() {
   // kept armed until a result is on screen
-  if (!ui.dayScroll || !current() || $('layout').hidden || !matchMedia(PHONE).matches) return;
-  const choseDay = ui.dayScroll === 'day';
+  if (!ui.dayScroll || !current() || $('layout').hidden || !(matchMedia(PHONE).matches || matchMedia(LOW).matches)) return;
+  const choseDay = ui.dayScroll === 'day', low = matchMedia(LOW).matches;
   ui.dayScroll = false;
   if (choseDay) ui.sheetReveal = null; // a picked day's scroll is the person's: closing the sheet must not undo it
-  const blocks = [...document.querySelectorAll('.day.on .blk')];
+  const blocks = [...document.querySelectorAll('#week .blk')].filter((e) => e.getClientRects().length); // the shown day's, or the whole week's
   if (!blocks.length) return;
   const b = blocks.reduce((a, c) =>
     (Number(c.style.getPropertyValue('--s')) < Number(a.style.getPropertyValue('--s')) ? c : a));
-  // under the sticky day selector
-  const head = parseFloat(getComputedStyle($('daysel')).top) + $('daysel').offsetHeight + 8;
+  // under what sticks: the day selector, or the week's day headers
+  const stick = $('daysel').offsetHeight ? $('daysel') : document.querySelector('#week .wk-head > *');
+  const head = (parseFloat(getComputedStyle(stick).top) || 0) + stick.offsetHeight + 8;
   const top = b.getBoundingClientRect().top,
     note = $('boardNote').getBoundingClientRect().top,
-    from = !$('boardNote').firstChild || (choseDay && top - note > innerHeight - 100 - head) ? top : note;
+    from = !$('boardNote').firstChild || ((choseDay || low) && top - note > innerHeight - 100 - head) ? top : note;
   if (from < head || top > innerHeight - 100) scrollBy(0, from - head);
 }
 
