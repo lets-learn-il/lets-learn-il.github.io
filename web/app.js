@@ -10,6 +10,7 @@ import {
   validSpecs,
   summerOnly
 } from './rules.js';
+import { whenReleased } from './press.js';
 import { readHash } from './share.js';
 import { askConfirm } from './ui-dialog.js';
 import { esc, freshAt } from './ui-text.js';
@@ -597,7 +598,7 @@ export function refresh() {
   app.clsSummer = summerScope() ? classify(app.data, st) : null;
   if (!summerScope()) summerOnly(app.cls.statuses, app.sem?.['קיץ'], summerOn());
   save();
-  keepFocus(() => renderers.forEach((r) => r()));
+  whenReleased('page', () => keepFocus(() => renderers.forEach((r) => r()))); // never in the middle of a press (press.js)
 }
 
 // Four build steps: #me, #courses, #prefs and the plans; #edit and #learn are standalone routes.

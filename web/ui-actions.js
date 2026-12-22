@@ -60,6 +60,7 @@ import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-fir
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
 import { setMode } from './ui-mode.js';
+import { whenReleased } from './press.js';
 import { promptInstall } from './install.js';
 import { openLessonMenu, openOthers, loadRegistered, acknowledgedEdit } from './ui-edit.js';
 import { MAX_BLOCKS, registrationText, icsParts, renderPrefs, openPanel, advisorNow } from './ui-drawer.js';
@@ -870,11 +871,14 @@ export const CHG = {
     if (g === undefined) delete app.state.grades[el.dataset.cid];
     else app.state.grades[el.dataset.cid] = g;
     el.value = g ?? ''; // snap an invalid entry back
-    const avg = $('gradeAvg');
-    if (avg) avg.innerHTML = avgLine(); // just this line: re-rendering the page would drop the caret
     // the average feeds the regulation warnings (11.4.2): only they are recomputed and redrawn, the statuses stay
     if (app.cls) app.cls.warnings = classify(app.data, app.state).warnings;
-    renderRecordRegWarnings();
+    // just these lines: re-rendering the page would drop the caret. A new line moves what is under it, so not in the middle of a press
+    whenReleased('grade', () => {
+      const avg = $('gradeAvg');
+      if (avg) avg.innerHTML = avgLine();
+      renderRecordRegWarnings();
+    });
     return 'save'; // grades do not touch the solver: no new search
   },
   status: (el) => setStatus(app.state, el.dataset.id, el.value),

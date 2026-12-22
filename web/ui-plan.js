@@ -1,6 +1,7 @@
 // Calendar-first UI (design-system/afeka-scheduler/pages/app.md v2): top bar, four step pages (#me, #courses, #prefs, the plans),
 // the registration drawer, auto search in a worker. The week grid and popover live in ui-grid.js.
 import { app, save, refresh, setRenderers, keepFocus, isEditHash, applyHash, watchOtherTabs } from './app.js';
+import { pressing, whenReleased } from './press.js';
 import { readHash } from './share.js';
 import { icon } from './ui-grid.js';
 import { trapTab, askConfirm } from './ui-dialog.js';
@@ -262,14 +263,15 @@ document.addEventListener('change', async (e) => {
   let how = f(e.target);
   if (how?.then) how = await how; // CHG.split waits for its confirm dialog
   if (how === 'none') return; // nothing to redraw (the gate's tick only enables its button)
-  if (how === 'view') keepFocus(renderView);
+  if (how === 'view') whenReleased('view', () => keepFocus(renderView));
   else if (how === 'save') save();
   else if (how === 'quiet') {
     save();
     scheduleRun();
   } else refresh();
   // A card that moved into a collapsed section takes focus with it; land on the card now in its place instead.
-  if (idx >= 0 && (document.activeElement === document.body || !shown(document.activeElement))) {
+  // (During a press nothing was redrawn yet, and the focus belongs to the control being pressed.)
+  if (idx >= 0 && !pressing() && (document.activeElement === document.body || !shown(document.activeElement))) {
     const cards = visibleCards();
     (
       cards[Math.min(idx, cards.length - 1)]?.querySelector('input:checked') ?? $('side').querySelector('summary')

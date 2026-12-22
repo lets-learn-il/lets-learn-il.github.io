@@ -5,6 +5,7 @@ import { renderView, hasAlternatives, syncPlanIds } from './ui-view.js';
 import { altLabelText } from './ui-text.js';
 import { showWeights } from './solver-core.js';
 import { routeA } from './shell-routes.js';
+import { whenReleased } from './press.js';
 
 // ---------- search ----------
 export const MAX_MS = 12000; // "חפש עוד" doubles the time limit up to this
@@ -91,10 +92,13 @@ function run() {
         ui.onShown?.();
       });
     }
-    const hadMore = document.activeElement?.dataset?.k === 'searchMore';
-    keepFocus(renderView);
-    // the search finished: the button is gone
-    if (hadMore && !document.querySelector('[data-k="searchMore"]')) focusWeek();
+    // a search that ends in the middle of a press must not replace what is being pressed
+    whenReleased('view', () => {
+      const hadMore = document.activeElement?.dataset?.k === 'searchMore';
+      keepFocus(renderView);
+      // the search finished: the button is gone
+      if (hadMore && !document.querySelector('[data-k="searchMore"]')) focusWeek();
+    });
   };
   ui.worker?.terminate();
   ui.runError = null;

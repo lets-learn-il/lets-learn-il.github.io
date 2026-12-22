@@ -4,6 +4,7 @@ import { app, esc, seatsAt, recordOf, setEditSaveFailed } from './app.js';
 import { $, needsProgram, copy, toast, ui } from './ui-common.js';
 import { DAYS, groupIndex, typeLabel, icon, nameHtml, hourRange, renderWeek, assignColors, placePop } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
+import { whenReleased } from './press.js';
 import { classify } from './rules.js';
 import { kinds, overlaps, displayData, summaryLine, changeText, splitOnlySwaps, FIXED } from './edit-search.js';
 import { reqContext, reqMet } from './rules.js';
@@ -844,7 +845,8 @@ async function search() {
   const had = !!V.result;
   await dialogClosed();
   if (had && !V.result) return; // dropped while the dialog was open (the record changed): the page was drawn then, saying to search again
-  if (onChanges()) {
+  whenReleased('edit', () => { // an answer that comes in the middle of a press waits for its click (press.js)
+    if (!onChanges() || (had && !V.result)) return;
     const active = document.activeElement, place = placeOf(active); // before the page is drawn again
     renderEdit();
     // focus that rests outside the page (the footer, the top bar) was not touched by the redraw: it stays, and the page is not scrolled
@@ -856,7 +858,7 @@ async function search() {
       $('editResults')?.scrollIntoView?.({ block: 'nearest' });
       answer.scrollIntoView?.({ block: 'nearest' });
     }
-  }
+  });
 }
 // looked up in the edit page only: the build page stays in the document, hidden, with controls that look the same
 const inEdit = (selector) => $('edit').querySelector(selector);
