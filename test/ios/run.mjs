@@ -454,13 +454,21 @@ async function walk(d, site, dir, report) {
     await d.tap('[data-k="fr-year-2"]');
     await d.tap('[data-k="frStart"]');
   });
-  await step('a13-step-3', async () => {
+  // leaving "מה עברת" with nothing ticked asks once (issue 75): the answer is to go on
+  const asked = () => d.js(() => !!document.querySelector('dialog[open] button[value="ok"]')?.getClientRects().length);
+  const next = async () => {
+    await d.tap('[data-k="frNext"]');
+    if (await asked()) await d.tap('dialog[open] button[value="ok"]');
+  };
+  await step('a13-nothing-ticked', async () => {
     await d.until(() => document.querySelector('[data-k="frNext"]')?.getClientRects().length, 'step 2 of the card', 30000); // frStart loads the program first
     await d.tap('[data-k="frNext"]');
+    if (!(await asked())) throw new Error('no question before going on with nothing ticked');
   });
+  await step('a13-step-3', async () => d.tap('dialog[open] button[value="ok"]'));
   await step('a13-back', async () => d.tap('[data-k="frBack"]'));
   const carding = () => d.js(() => document.getElementById('firstRun')?.hidden === false);
-  for (let i = 0; i < 6 && (await carding()); i++) await step(`a13-next-${i + 1}`, async () => d.tap('[data-k="frNext"]'));
+  for (let i = 0; i < 6 && (await carding()); i++) await step(`a13-next-${i + 1}`, next);
   await step('a13-board', async (r) => {
     // the new student (year 2, nothing marked passed) may get "לא נמצאה מערכת": the week's grid, not its blocks
     await d.until(() => document.getElementById('week')?.getClientRects().length, 'the week', 60000);
