@@ -126,6 +126,7 @@ test('old-save metadata persists on entry and tracks a subsequent room change', 
     now.courses['30112'].groups.find((g) => g.id === ROOM).meetings[0].room = 'חדר חדש';
     return route.fulfill({ contentType: 'application/json', body: JSON.stringify(now) });
   });
+  await page.waitForLoadState('networkidle'); // WebKit reports a module or a worker that a reload cuts off as a script error of the page
   await page.reload();
   await notice(page).waitFor({ timeout: 30000 });
   assert.match(await notice(page).innerText(), /חדר חדש/);
