@@ -302,13 +302,14 @@ export function courseRowA(key, id, c, choice, body, warnings = '', tool = 'cour
     <span class="a-crs-cr">${c.credits} נ״ז</span>${fold}</div>${choice}${warnings}`;
 }
 
-let toastTimer, toastHide;
+let toastTimer, toastHide, toastUndo;
 // undo: the way back from what the message says (issue 92). Its button stays longer, and as long as the pointer or the focus is on the message.
 export function toast(text, undo = null) {
   const t = $('toast');
   t.setAttribute('popover', 'manual'); // top layer: stays visible above a modal drawer or dialog
   clearTimeout(toastTimer);
   clearTimeout(toastHide);
+  toastUndo?.remove(); // the message before this one: its undo must not be pressed as if it were this one's
   if (t.showPopover && !t.matches(':popover-open')) {
     t.textContent = '';
     t.showPopover();
@@ -323,6 +324,7 @@ export function toast(text, undo = null) {
       undo();
     });
     t.append(b);
+    toastUndo = b;
   }, 50); // ...then filled, so screen readers announce the change (rAF never fires in a hidden tab)
   t.classList.add('show');
   t.classList[undo ? 'add' : 'remove']('has-undo');

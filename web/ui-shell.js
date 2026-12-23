@@ -279,10 +279,10 @@ function roomToType(field) {
 // tools (issue 105). Only a tap that began and ended on the board itself, never on a dialog or on text dragged out of the sheet.
 function closeByTapOutside(page, board, open, close) {
   const outside = (e) => e.target === page || e.target.matches(board);
-  let began = false;
-  page.addEventListener('pointerdown', (e) => (began = outside(e)));
+  let inside = false; // the press began in the sheet (marking its text, say) and only ended beside it
+  page.addEventListener('pointerdown', (e) => (inside = !outside(e)));
   page.addEventListener('click', (e) => {
-    if (began && outside(e) && !wide() && open() && page.querySelector('.edit-stage, .learn-stage')) close();
+    if (!inside && outside(e) && !wide() && open() && page.querySelector('.edit-stage, .learn-stage')) close();
   });
 }
 

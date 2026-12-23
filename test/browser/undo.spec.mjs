@@ -64,6 +64,22 @@ test('"לבטל את כל השינויים" can be undone, the saved proposal to
   assert.deepEqual((await saved(page, EDIT)).baseline, ORIGINAL);
 });
 
+test('a new message drops the undo of the one before it at once', async (t) => {
+  const page = await visit(t, 'desktop', DONE);
+  const done = await page.evaluate(async () => {
+    const { toast } = await import('./ui-common.js');
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), done = [], button = () => document.querySelector('#toast button');
+    toast('one', () => done.push('one'));
+    await wait(100);
+    toast('two', () => done.push('two'));
+    button()?.click(); // the new message is not filled yet
+    await wait(100);
+    button().click();
+    return done;
+  });
+  assert.deepEqual(done, ['two']);
+});
+
 test('"מה עברת": going on with nothing ticked asks first; back stays on the step; a tick asks nothing', async (t) => {
   const page = await visitIn(browser, t, 'phone', {}, '', 'light', false, false);
   await passFirstRun(page, { year: 3, stopAfterStart: true });
