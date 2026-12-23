@@ -106,6 +106,8 @@ test('third tab navigates from both existing modes and Back works', async t => {
     }), true, 'opening the guide retains the shown result');
     await page.waitForTimeout(400);
     assert.equal(await page.evaluate(() => window.__learnSearches), 0, 'opening Learn does not search');
+    await page.goBack(); // from the board to the toolbox, and from there out of Learn (learn-back.spec.mjs)
+    await page.locator('.ltb[data-screen="home"]').waitFor();
     await page.goBack();
     await page.waitForFunction(hash => location.hash === hash && document.body.dataset.view !== 'learn', route);
     if (!route) {

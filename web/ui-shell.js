@@ -15,6 +15,7 @@ import { viewOf, routeA, stageOf, panelOf, TOOLS, hashOfTool } from './shell-rou
 import { LEGAL_SHORT } from './ui-text.js';
 import { sheetExpandHtml, sheetScrollY } from './phone-sheet.js';
 import { resetScreenTour } from './tour.js';
+import { whenReleased } from './press.js';
 
 export { viewOf, routeA, stageOf, panelOf, TOOLS };
 
@@ -119,6 +120,10 @@ export function shellInit() {
   document.addEventListener('pointerdown', (e) => ui.altsOver && !e.target.closest?.('#alts') && dispatchEvent(new CustomEvent('a-alts-close')), true);
   addEventListener('a-edit-sheet', () => applyShell()); // ui-edit.js closed the sheet itself
   addEventListener('a-learn-stage', () => applyShell()); // ui-learn.js mounted or cleared .learn-stage
+  closeByTapOutside($('edit'), '.edit-stage, .edit-board', () => ui.editSheet !== false, toggleEditSheet);
+  closeByTapOutside($('learn'), '.learn-stage, .learn-board', () => ui.learnSheet !== false, toggleLearnSheet);
+  // after the press, so that the field does not move from under the finger
+  document.addEventListener('focusin', (e) => e.target.id === 'courseQuery' && whenReleased('type', () => roomToType(e.target)));
   // a swipe on the week moves between alternatives, as the arrows do (a touch or a pen; the same direction as the arrow keys in a right-to-left page)
   // One finger only (a second one is a pinch), dropped when the address changes (a tool opened mid-gesture), and never over the details popover or a
   // dialog, as the arrow keys are not (ui-plan.js).
@@ -256,6 +261,29 @@ export function expandPhoneSheet(button) {
     pendingPhoneScroll = true;
     queuePhoneScroll();
   }
+}
+
+// The phone's keyboard covers the lower half of the screen, and the sheet with it (issue 103): the course search opens the sheet to its full height
+// and puts its field at the top, so the results show between the field and the keyboard.
+function roomToType(field) {
+  if (!phoneSheetKey?.startsWith('panel:') || document.activeElement !== field) return;
+  if (!ui.sheetExpanded.panel) {
+    ui.sheetExpanded.panel = true;
+    applyShell();
+  }
+  const box = $('aPb');
+  box.scrollTop += field.getBoundingClientRect().top - box.getBoundingClientRect().top - 4;
+}
+
+// The edit and the learn sheets lie over a board that is inert while they are open: a tap on it closes the sheet, as the scrim does for the build
+// tools (issue 105). Only a tap that began and ended on the board itself, never on a dialog or on text dragged out of the sheet.
+function closeByTapOutside(page, board, open, close) {
+  const outside = (e) => e.target === page || e.target.matches(board);
+  let began = false;
+  page.addEventListener('pointerdown', (e) => (began = outside(e)));
+  page.addEventListener('click', (e) => {
+    if (began && outside(e) && !wide() && open() && page.querySelector('.edit-stage, .learn-stage')) close();
+  });
 }
 
 // Locked: the data did not load, or (build mode) the gate (terms, track, year) is not passed; then only the record is open.
@@ -434,6 +462,7 @@ export function openLearn(name, opener) {
   ui.learnSheet = true;
   dispatchEvent(new CustomEvent('a-learn-tool'));
   applyShell();
+  dispatchEvent(new CustomEvent('a-learn-moved'));
   $(LEARN_TITLE_ID[name])?.focus({ preventScroll: true });
   resetScreenTour();
   dispatchEvent(new CustomEvent('a-panel-tour'));
@@ -443,6 +472,7 @@ export function toggleLearnSheet() {
   if (!document.querySelector('#learn .learn-stage')) return;
   ui.learnSheet = ui.learnSheet === false;
   applyShell();
+  dispatchEvent(new CustomEvent('a-learn-moved')); // the sheet is a step of its own for Back (ui-learn.js)
   if (ui.learnSheet) $(LEARN_TITLE_ID[ui.learnTool])?.focus({ preventScroll: true });
   else document.querySelector(`.dock [data-tool="${ui.learnTool}"]`)?.focus({ preventScroll: true });
 }

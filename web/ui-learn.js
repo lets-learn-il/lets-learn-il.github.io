@@ -14,6 +14,7 @@ import { $, seg, details, current, shown, shownData, planned, colors, ui, copy, 
 import { sheetExpandHtml } from './phone-sheet.js';
 import { cleanAgudaExams, agudaToastText, AGUDA_DATA_PATH } from './aguda-exams.js';
 import * as tb from './ui-learn-toolbox.js';
+import { learnHistory } from './learn-history.js';
 
 const DEVICES = [
   ['google', 'Google Calendar (במחשב, שם זה עובד)'],
@@ -828,12 +829,14 @@ function guide(to) {
     $('learnBoardTitle')?.focus({ preventScroll: true });
     if (typeof scrollTo === 'function') scrollTo(0, 0);
     if (to === 'finish' && typeof dispatchEvent === 'function') dispatchEvent(new CustomEvent('a-panel-tour'));
+    steps.sync();
     return;
   } else if (to === 'restart') {
     ui.learnGuide = 1;
     ui.learnReady = false;
   } else ui.learnGuide = Number(to);
   draw();
+  steps.sync();
 }
 
 function stageParts() {
@@ -1019,16 +1022,20 @@ function readScreen() {
   try { saved = sessionStorage.getItem(SCREEN_KEY); } catch { /* unavailable */ }
   if (SCREENS.includes(saved)) ui.learnScreen = saved;
 }
-function goScreen(screen, course = null) {
-  if (!SCREENS.includes(screen) && screen !== 'course') return;
+function setScreen(screen, course) {
   try { sessionStorage.setItem(SCREEN_KEY, screen === 'course' ? 'map' : screen); } catch { /* this page view only */ }
   if (screen === 'home' && ui.learnScreen !== 'home') ui.learnBackTo = ui.learnScreen === 'course' ? 'map' : ui.learnScreen;
   if (screen === 'course') ui.learnFrom = ui.learnScreen === 'course' ? ui.learnFrom : ui.learnScreen;
   if (screen !== 'map') undo = null;
   ui.learnScreen = screen;
   ui.learnCourse = course;
+}
+function goScreen(screen, course = null) {
+  if (!SCREENS.includes(screen) && screen !== 'course') return;
+  setScreen(screen, course);
   if (screen === 'plan') { ui.learnSheet = false; ui.learnReady = false; }
   draw();
+  steps.sync();
   // the clicked control is gone: the new screen's title takes focus (the toolbox and the flow do that themselves)
   const root = $('learn');
   if (root && !root.contains(document.activeElement)) {
@@ -1036,6 +1043,51 @@ function goScreen(screen, course = null) {
     if (typeof scrollTo === 'function') scrollTo(0, 0);
   }
 }
+// ---------- Back (learn-history.js) ----------
+const narrow = () => typeof matchMedia === 'function' && !matchMedia('(min-width: 1080px)').matches;
+// The way from the toolbox to what is shown: a place is { s: screen }, with c and f for a course and the screen it was opened from, g for a step of the
+// guided flow, t for the tool of a phone's open sheet. Answers changed from the board are steps after the board, not after the flow's first page.
+function learnWay() {
+  const home = { s: 'home' }, plan = { s: 'plan' }, screen = ui.learnScreen;
+  if (!source || source.kind === 'none' || screen === 'home') return [home];
+  if (screen === 'course') return [home, { s: ui.learnFrom ?? 'map' }, { s: 'course', c: ui.learnCourse, f: ui.learnFrom ?? 'map' }];
+  if (screen !== 'plan') return [home, { s: screen }];
+  const step = guideStep(examCoursesOf(buildStudyModel(source, state, today())));
+  if (step === null) return [home, plan, ...(narrow() && ui.learnSheet !== false ? [{ ...plan, t: ui.learnTool }] : [])];
+  const first = guidedKeys().has(source.key) ? plan : { ...plan, g: 'intro' };
+  if (step === 'intro') return first.g ? [home, first] : [home, first, { ...plan, g: 'intro' }];
+  return [home, first, ...[1, 2, 3].slice(0, step).map(g => ({ ...plan, g }))];
+}
+// Back or Forward: shows a place of the way. Coming from another page only sets it, and the page's own route draws it (ui-plan.js onHash).
+function showPlace(place) {
+  let screen = [...SCREENS, 'course'].includes(place.s) ? place.s : 'home';
+  if (screen === 'course' && !source?.courses?.some(c => c.id === place.c)) screen = 'map'; // no longer in the schedule
+  const sheetOnly = screen === 'plan' && ui.learnScreen === 'plan' && !place.g && !ui.learnGuide;
+  setScreen(screen, screen === 'course' ? place.c : null);
+  if (screen === 'course') ui.learnFrom = place.f === 'cost' ? 'cost' : 'map';
+  if (screen === 'plan') {
+    ui.learnGuide = ['intro', 1, 2, 3].includes(place.g) ? place.g : null;
+    ui.learnSheet = !!place.t;
+    if (['exams', 'learnSettings', 'moodle'].includes(place.t)) ui.learnTool = place.t;
+  }
+  const card = screen === 'home' && ui.learnBackTo; // drawing forgets it
+  ui.wasLearn = true; // the shell opens the sheet of a Learn just entered: not over what Back shows
+  if (document.body.dataset.view !== 'learn') return;
+  $('learn').querySelector('dialog[open]')?.close();
+  draw();
+  dispatchEvent(new CustomEvent('a-learn-stage')); // the dock and the sheet follow
+  const at = document.activeElement;
+  if (sheetOnly) {
+    // the sheet closed or opened over the same board: the page stays where it is
+    if (!at || at === document.body || !at.getClientRects().length)
+      (ui.learnSheet ? $(learnToolTitleId()) : document.querySelector(`.dock [data-tool="${ui.learnTool}"]`))?.focus({ preventScroll: true });
+  } else if (!$('learn').contains(at)) // WebKit drops the focus before it tells of the Back, so drawing had none to move
+    ((card && document.querySelector(`#learn [data-k="tb-card-${card}"]`)) || $('learnTitle'))?.focus({ preventScroll: true });
+}
+const steps = typeof history === 'object' && typeof addEventListener === 'function'
+  ? learnHistory({ way: learnWay, show: showPlace }) : { sync() {}, arrived() {} };
+export const learnArrived = () => steps.arrived();
+
 // Sets every course's sitting at once (a way through the map, or one course), keeping the previous ones for "ביטול".
 function setSittings(next, text) {
   const before = Object.fromEntries(source.courses.map(c => [c.id, state.choices[c.id]?.choice]));
@@ -1086,6 +1138,7 @@ function toolboxAction(el) {
     markCourse(root);
     (root.querySelector('.ltb-done .btn') ?? $('learnTitle'))?.focus({ preventScroll: true });
     if (typeof scrollTo === 'function') scrollTo(0, 0);
+    steps.sync();
     return;
   }
   draw();
@@ -1442,6 +1495,7 @@ function wire(root) {
     }
   });
   responsive.addEventListener('change', () => { if (state && source && source.kind !== 'none' && state.view === null && !$('learn').hidden) draw(); });
+  if (typeof addEventListener === 'function') addEventListener('a-learn-moved', () => steps.sync()); // the dock or the sheet (ui-shell.js)
   if (typeof addEventListener === 'function') addEventListener('a-learn-tool', () => {
     if (!source || source.kind === 'none') return;
     draw();

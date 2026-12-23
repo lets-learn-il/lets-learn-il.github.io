@@ -13,7 +13,7 @@ import {
 } from './ui-common.js';
 import { scheduleRun, cancelRun } from './ui-search.js';
 import { renderEdit, stopSearch } from './ui-edit.js';
-import { renderLearn, learnExport, learnWantsBuild } from './ui-learn.js';
+import { renderLearn, learnArrived, learnExport, learnWantsBuild } from './ui-learn.js';
 import { selectLearnSource } from './learn-state.js';
 import { getMode, setMode } from './ui-mode.js';
 import { renderTop, renderBanner, renderNotice, renderView, go, showAlt, hasAlternatives, renderAltColumn } from './ui-view.js';
@@ -97,6 +97,7 @@ function onHash() {
     if (search) scheduleRun();
     renderLearn();
     applyShell();
+    learnArrived();
     settle(reason);
     maybePanelTour();
     return;
