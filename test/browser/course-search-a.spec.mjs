@@ -117,6 +117,23 @@ test('phone: the search field takes the sheet to its full height, and a result f
   assert.equal(await sheet.getAttribute('data-expanded'), 'false');
 });
 
+// Safari moves the page itself, the field to the middle of what the keyboard leaves (measured on iOS 26.2: 389 of 699px, the page 191px up); a sheet
+// that opened as well left the field above the screen (test/ios, a20)
+test('iPhone: the sheet stays as it is, and the name of a result shows under the field, above the keyboard', async (t) => {
+  const page = await visitIn(browser, t, { width: 390, height: 699 }, DONE, '#courses', 'light');
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_2 like Mac OS X)' }));
+  await page.reload();
+  const pick = await ready(page), input = page.locator('#courseQuery');
+  const top = (await input.boundingBox()).y;
+  await input.tap();
+  await input.pressSequentially(pick.id);
+  assert.equal(await page.locator('#panel').getAttribute('data-expanded'), 'false');
+  const field = await input.boundingBox(), row = await page.locator(`#side [data-course-id="${pick.id}"]`).boundingBox();
+  assert.equal(Math.round(field.y), Math.round(top), 'the field stays under the finger');
+  const name = row.y + 60; // the end of the row's name and credits
+  assert.ok(name - (field.y + field.height / 2) <= 389 / 2, `the name ends ${name - field.y}px under the field's top`);
+});
+
 // issue 106: a passed course is not in the list, and "אין קורס כזה" said it does not exist
 test('a course already passed is named as passed, by code and by name; a query that finds both kinds says both', async (t) => {
   const page = await visit(t, 'phone');

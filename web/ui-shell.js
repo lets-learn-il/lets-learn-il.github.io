@@ -16,6 +16,7 @@ import { LEGAL_SHORT } from './ui-text.js';
 import { sheetExpandHtml, sheetScrollY } from './phone-sheet.js';
 import { resetScreenTour } from './tour.js';
 import { whenReleased } from './press.js';
+import { devicePlatform } from './install.js';
 
 export { viewOf, routeA, stageOf, panelOf, TOOLS };
 
@@ -264,9 +265,10 @@ export function expandPhoneSheet(button) {
 }
 
 // The phone's keyboard covers the lower half of the screen, and the sheet with it (issue 103): the course search opens the sheet to its full height
-// and puts its field at the top, so the results show between the field and the keyboard.
+// and puts its field at the top, so the results show between the field and the keyboard. Not on an iPhone: Safari moves the page itself so that the field
+// is in the middle of what the keyboard leaves, with the results under it, and a field that moved up as well ended above the screen.
 function roomToType(field) {
-  if (!phoneSheetKey?.startsWith('panel:') || document.activeElement !== field) return;
+  if (devicePlatform() === 'ios' || !phoneSheetKey?.startsWith('panel:') || document.activeElement !== field) return;
   if (!ui.sheetExpanded.panel) {
     ui.sheetExpanded.panel = true;
     applyShell();
