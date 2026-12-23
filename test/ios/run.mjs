@@ -277,6 +277,12 @@ const MEASURE = () => {
     focused: focus ? focus.dataset.k || focus.id || focus.tagName : null,
     // the focused field in the visible area: the frame its box came in, null when it is not (under the keyboard, above the top)
     focusFrame: !focus || !inside(focus) ? null : Math.abs(shiftY) > 1 || Math.abs(shiftX) > 1 ? 'visual' : 'layout',
+    // the first course that the search left, its name's line: above the keyboard (issues 102, 103)
+    resultSeen: ((e) => {
+      if (!e) return null;
+      const r = e.getBoundingClientRect(), y = v.offsetTop - shiftY;
+      return r.top >= y - 1 && r.top + 24 <= y + v.height;
+    })([...document.querySelectorAll('#side [data-course-id]')].find(seen)),
     frameShift: `${Math.round(shiftX)},${Math.round(shiftY)}`,
     alt: document.getElementById('altLabel')?.textContent.trim() ?? null,
     vvTop: Math.round(v.offsetTop), // with the semester switcher's top: run 4 once showed it under the clock right after the keyboard closed
@@ -353,7 +359,7 @@ async function walk(d, site, dir, report) {
     await d.tap('#courseQuery');
     r.typed = await d.type('30112', 'חיפוש קורס'); // a course code: digits are on every layout, also for key events (the simulator's is Hebrew)
     await d.until((all) => document.getElementById('courseQueryStatus')?.textContent.trim() !== all, 'the search count', 15000, all);
-    r.expect = fieldOk;
+    r.expect = (m) => [...fieldOk(m), !m.resultSeen && 'the first result is under the keyboard or outside the screen'];
   });
   await step('a20-search-cleared', async (r) => {
     await d.clearTyped();

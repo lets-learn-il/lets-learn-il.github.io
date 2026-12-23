@@ -66,11 +66,19 @@ export function planStudy(input) {
     lockCounts[i]++;
   }
   const original = edf(courses, slots.filter(t => !locked.has(t.index)), remaining.map((v, i) => v - lockCounts[i]));
-  // Latest legal periods on the actual exam-minus-one date, with shared spares.
+  // Latest legal periods on the last study day before the exam, with shared spares. That is the day before it, or an earlier one when
+  // the day before has no hours at all: a Saturday without study, another exam, a day the student closed (issue 101). A day whose hours
+  // were already used counts as a study day, so marking a review as done does not reserve another one before it.
+  const studyDates = new Set([...slots, ...history].map(b => b.date)), known = new Set(days.map(d => d.date));
+  const lastStudyDate = c => {
+    let date = add(c.exam.date, -1);
+    while (known.has(date) && !studyDates.has(date)) date = add(date, -1);
+    return date;
+  };
   // Sticky inherited unguarded prep in the spike. Use the spike's guarded test:
   // an automatic reservation must preserve the optimum under user commitments.
   for (const i of courses.map((_, i) => i).sort((a, b) => order(courses[a], courses[b]))) {
-    const c = courses[i], prepDate = add(c.exam.date, -1);
+    const c = courses[i], prepDate = lastStudyDate(c);
     const existingPrep = history.filter(b => b.course === c.id && b.date === prepDate && b.kind === 'pre-exam').length
       + slots.filter(t => t.date === prepDate && locked.get(t.index)?.i === i
         && locked.get(t.index)?.kind === 'pre-exam').length;

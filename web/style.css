@@ -2541,7 +2541,7 @@ body.gated .tour-btn { display:none; }
   :root:root .edit-stage[data-sheet="closed"] .edit-tool,
   :root:root .learn-stage[data-sheet="closed"] .learn-tool { display:none; }
   :root:root .edit-tool .edit-sheet-x,
-  :root:root .learn-tool .learn-sheet-x { display:flex; position:static; flex:none; align-self:flex-end; margin:0; }
+  :root:root .learn-tool .learn-sheet-x { display:flex; position:static; flex:none; align-self:flex-end; min-width:44px; min-height:44px; margin:0; }
   :root:root .edit-tool-in,
   :root:root .learn-tool-in { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; padding-bottom:16px; }
 }
@@ -2900,8 +2900,6 @@ body.gated .tour-btn { display:none; }
   }
   :root:root body[data-view="edit"] .dock,
   :root:root body[data-view="learn"] .dock { grid-template-columns:1fr; grid-template-rows:repeat(3, 1fr); }
-  :root:root body[data-view="edit"] .edit-sheet-x,
-  :root:root body[data-view="learn"] .learn-sheet-x { display:none; }
   :root:root body[data-view="edit"]:not(.gated) .a-panel:not([hidden]) {
     top:0;
     inset-inline:76px auto;
@@ -3324,6 +3322,8 @@ body.gated .tour-btn { display:none; }
     max-height:var(--a-sheet-max);
   }
   :root:root :is(.a-panel, .edit-tool, .learn-tool)[data-expanded="true"] { height:var(--a-sheet-max); }
+  /* the course search takes the whole sheet, its field at the top (ui-shell.js roomToType): a short list of results must not pull it down again */
+  :root:root .a-panel[data-expanded="true"] #side { min-height:calc(var(--a-sheet-max) - 100px); }
   :root:root .a-sheet-expand:not([hidden]) {
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--sp-1);
     min-width:44px; min-height:44px; margin-inline:auto; padding:var(--sp-1) var(--sp-3);
@@ -4122,10 +4122,10 @@ body.gated .tour-btn { display:none; }
 :root:root #me .me-acts { display:flex; gap:var(--sp-2); }
 :root:root #me .me-acts .btn { flex:1 1 0; min-width:0; }
 :root:root #me #gradeMsg:empty, :root:root #me #gradeAvg:empty { display:none; }
-/* the course search: the count sits inside the field */
+/* the course search: the count sits inside the field (44px, so its middle is at 22), and what the list leaves out is said under it */
 :root:root #courses .a-course-search { position:relative; margin-bottom:var(--sp-2); }
 :root:root #courses .a-course-search input { width:100%; padding-inline-end:96px; }
-:root:root #courses #courseQueryStatus { position:absolute; inset-inline-end:12px; top:50%; margin:0; transform:translateY(-50%); pointer-events:none; }
+:root:root #courses #courseQueryStatus { position:absolute; inset-inline-end:12px; top:22px; margin:0; transform:translateY(-50%); pointer-events:none; }
 /* the weights: one table, the scale named once above the columns */
 :root:root #prefs .prio-scale {
   display:grid; grid-template-columns:minmax(0, 1fr) repeat(4, 48px); align-items:center; min-inline-size:0;
