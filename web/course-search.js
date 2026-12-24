@@ -12,13 +12,11 @@
 //     fit: 'fits' (no part clashes with the week, the course itself left out) | 'clash' (names in `clash`) | 'full' (a part is full)
 //   empty: nothing was asked (no text, day, hour, fit, noExtraDay or kind): no list, the caller says how to ask.
 import { buildOptions, meetingsMask, merge, overlaps, sittingKeys } from './solver-core.js';
-import { NO_HOURS_TEXT, specLists, studyYear, validSpecs } from './rules.js';
+import { NO_HOURS_TEXT, listRole, listYear, listYears, specLists, studyYear, validSpecs } from './rules.js';
 
 export const MAX_RESULTS = 30;
 const DAY = ['', 'א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
 const OPEN = ['retake', 'available', 'afterA', 'conditional']; // the statuses a course can be taken in (rules.js classify)
-const YEAR_NUM = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5 };
-const YEAR_LIST_RE = /חובה שנה ([א-ה])['׳]/;
 
 // A lecturer's name without its title ("ד״ר", "גב׳", "מר", "פרופ׳"): the titles do not count in a search.
 export const stripTitle = (name) => (name ?? '').replace(/^(?:(?:ד["״]ר|גב['׳]|מר|פרופ(?:['׳.]|סור)?)\.?\s+)+/, '').trim();
@@ -149,23 +147,17 @@ export function courseLists(data, profile = {}) {
   const relevant = new Set(), currentOrEarlier = new Set(), nextYear = new Set();
   const humanities = new Set(), english = new Set();
   const addTo = (set, ids) => { for (const id of ids ?? []) if (courses[id]) set.add(id); };
-  let maxListYear = 0;
-  for (const l of lists) {
-    const m = (l.name ?? '').match(YEAR_LIST_RE);
-    if (m) maxListYear = Math.max(maxListYear, YEAR_NUM[m[1]]);
-  }
+  const maxListYear = listYears(lists);
   const maxYear = maxListYear >= 2 ? maxListYear : 4;
   const rawYear = data ? studyYear(data, { profile }) : NaN;
   const year = Number.isInteger(rawYear) && rawYear >= 1 ? Math.min(maxYear, rawYear) : null;
   const nextYearNum = year && year < maxYear ? year + 1 : null;
   for (const l of lists) {
-    const name = l.name ?? '';
     if (!sp.all.has(l.code)) addTo(relevant, l.courses);
-    if (name.includes('לימודי חברה ורוח')) addTo(humanities, l.courses);
-    if (name.includes('לימודי אנגלית')) addTo(english, l.courses);
-    const m = name.match(YEAR_LIST_RE);
-    if (m && year) {
-      const ly = YEAR_NUM[m[1]];
+    if (listRole(l) === 'humanities') addTo(humanities, l.courses);
+    if (listRole(l) === 'english') addTo(english, l.courses);
+    const ly = listYear(l);
+    if (ly && year) {
       if (ly <= year) addTo(currentOrEarlier, l.courses);
       else if (ly === nextYearNum) addTo(nextYear, l.courses);
     }

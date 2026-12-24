@@ -538,6 +538,7 @@ export async function run({
         populations: u.cfg.populations,
         knownPopulations: Object.values(programs).flatMap((p) => p.populations ?? []),
         creditOverrides: u.cfg.creditOverrides,
+        listRoles: u.cfg.listRoles,
         lists: u.lists,
         raw,
         exams: [...examsOf.get(u.cfg.dept), ...pageExams, ...pulledExams], // the first of a kind wins: official, then the page, then the pull

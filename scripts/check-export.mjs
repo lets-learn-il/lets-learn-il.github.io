@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { validate, compareToPrevious } from './build.mjs';
+import { LIST_ROLES } from '../web/rules.js';
 
 const SEMESTERS = [
   [1, 'א', true],
@@ -23,6 +24,7 @@ const TYPES = {
   date: (x) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}/.test(x) && !Number.isNaN(Date.parse(x)),
   day: (x) => Number.isInteger(x) && x >= 1 && x <= 6,
   seats: (x) => Number.isInteger(x) && x >= 0,
+  role: (x) => LIST_ROLES.includes(x),
   years: (x) => Number.isInteger(x) && x >= 2 && x <= 5,
 };
 // field: [type, required]. Unknown fields are never an error.
@@ -41,7 +43,7 @@ const FIELDS = {
     specRule: ['obj'],
     verified: ['bool']
   },
-  list: { code: ['int', 1], name: ['str', 1], minCredits: ['num', 1], courses: ['arr', 1] },
+  list: { code: ['int', 1], name: ['str', 1], role: ['role'], minCredits: ['num', 1], courses: ['arr', 1] },
   course: {
     name: ['str', 1],
     credits: ['num', 1],

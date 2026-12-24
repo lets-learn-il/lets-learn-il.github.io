@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { progressInfo } from '../web/map-layout.js';
+import { listYear } from '../web/rules.js';
 import { officialFrom } from './programs.mjs';
 import PROGRAMS from './programs.json' with { type: 'json' };
 
@@ -15,7 +16,7 @@ export function auditCohort(sems, studyYear = 1) {
     all = Object.values(sems);
   const offered = (id) => all.some((d) => d.courses[id]?.offered);
   const first = all[0],
-    mandatory = first.lists.filter((l) => ' אבגדה'.indexOf(l.name.match(/חובה שנה (\S)'/)?.[1] ?? ' ') >= studyYear);
+    mandatory = first.lists.filter((l) => listYear(l) >= studyYear);
   for (const l of mandatory) {
     const missing = l.courses.filter((id) => !first.courses[id] || !offered(id));
     if (missing.length)

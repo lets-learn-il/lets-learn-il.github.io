@@ -133,6 +133,15 @@ const rowsKept = (populations, rows, same = false) => {
   return { kept: same ? names : names.map((n) => Number(n.split(' ')[1])), warnings: warnings.filter((w) => w.includes('population')) };
 };
 
+test('a list whose name says nothing carries its role from the config', () => {
+  const { lists } = buildDataset({ ...base(), listRoles: { 30002: 'humanities' } });
+  assert.deepEqual(
+    lists.map((l) => l.role),
+    [undefined, 'humanities']
+  );
+  assert.equal(Object.hasOwn(lists[0], 'role'), false);
+});
+
 test('credits of a course with no page this year come from the plan, and the file says so', () => {
   const input = base(),
     warnings = [];

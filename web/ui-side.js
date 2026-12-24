@@ -1,6 +1,6 @@
 // The courses tool ("קורסים"): the course list and a one-line summary of what is planned.
 import { app, esc, candidateMode, planningCls, summerPinned } from './app.js';
-import { englishOptions, specLists, NO_HOURS_TEXT } from './rules.js';
+import { englishOptions, listRole, listYear, specLists, NO_HOURS_TEXT } from './rules.js';
 import { unlockCounts } from './solver-core.js';
 import { icon, isPair, resCourses, placedIn } from './ui-grid.js';
 import { notFitReason, courseCount, splitReason, panelTourBtn } from './ui-text.js';
@@ -60,7 +60,7 @@ function card(id, res, unlocks, musts) {
     out = res && !inAlt && mode !== 'no' && !inSummer;
   const why = out ? outReason(id) : '';
   const required =
-    data.lists.some((l) => l.name.startsWith('קורסי חובה') && l.courses.includes(id)) ||
+    data.lists.some((l) => (listYear(l) || listRole(l) === 'english') && l.courses.includes(id)) ||
     specLists(data, app.state.profile.specs).mandatory.has(id);
   const noRes = !!ui.last && !ui.last.results.some((r) => resCourses(r).length);
   const dropped = mode === 'must' && (out || noRes); // wanted for sure, but the found plan (or the search) left it out

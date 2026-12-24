@@ -1,6 +1,8 @@
 // What a study program is, read from scripts/programs.json: nothing here (or in any other script) knows a program by its number.
 // The optional fields, and what each one means, are in docs/OPERATIONS.md ("הוספת תוכנית").
 
+import { LIST_ROLES } from '../web/rules.js';
+
 const RULES = ['degree', 'specRule', 'specializations']; // what one cohort may have different from the others
 
 // The program's settings for the students who started in `start`. A rule replaces the whole field, never a part of it.
@@ -23,6 +25,10 @@ export function validatePrograms(programs) {
     for (const [y, rule] of Object.entries(p.cohortRules ?? {})) {
       if (!cohorts.includes(Number(y))) bad(`a rule for ${y}, which is not a cohort`);
       for (const k of Object.keys(rule)) if (!RULES.includes(k)) bad(`the rule of cohort ${y} changes ${k}`);
+    }
+    for (const [code, role] of Object.entries(p.listRoles ?? {})) {
+      if (!cohorts.some((y) => listsOf(p, y)?.includes(Number(code)))) bad(`a role for list ${code}, which it does not have`);
+      if (!LIST_ROLES.includes(role)) bad(`list ${code} has an unknown role "${role}"`);
     }
     for (const [course, o] of Object.entries(p.creditOverrides ?? {})) {
       if (!(o.credits > 0)) bad(`the credits written for ${course} are not a number above 0`);

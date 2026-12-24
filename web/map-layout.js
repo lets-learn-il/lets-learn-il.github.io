@@ -1,17 +1,16 @@
 // Progress map, pure part: which courses to draw, the band/column layout, the neural-style geometry and the viewport
 // math. No DOM, unit-tested (test/ui-map.test.mjs).
-import { classify, specLists } from './rules.js';
+import { classify, listRequired, listYear, specLists } from './rules.js';
 
 // ---------- layout (pure) ----------
 export const YEAR_LETTERS = 'אבגדה';
-const yearOf = (l) => l.name.match(/חובה שנה (\S)'/)?.[1];
 const bandName = (y) => (y ? `שנה ${YEAR_LETTERS[y - 1]}׳` : 'חובה כללית ובחירה'); // English, final project and chosen electives
 
 // Which courses to draw: "remaining" hides done + exempt; "year" keeps only the student's study-year list.
 export function makeKeep(mode, data, statuses, year) {
   if (mode === 'remaining') return (id) => !['done', 'exempt'].includes(statuses[id]?.status);
   if (mode === 'year') {
-    const l = data.lists.find((x) => yearOf(x) === YEAR_LETTERS[year - 1]);
+    const l = data.lists.find((x) => listYear(x) === year);
     if (l) {
       const ids = new Set(l.courses);
       return (id) => ids.has(id);
@@ -24,23 +23,22 @@ export function makeKeep(mode, data, statuses, year) {
 export function courseYears(data) {
   const m = new Map();
   for (const l of data.lists) {
-    const y = YEAR_LETTERS.indexOf(yearOf(l) ?? '?');
-    if (y >= 0)
+    const y = listYear(l);
+    if (y)
       l.courses.forEach((id) => {
-        if (data.courses[id] && !m.has(id)) m.set(id, y + 1);
+        if (data.courses[id] && !m.has(id)) m.set(id, y);
       });
   }
   return m;
 }
 // Electives the student has no stake in stay off the map: in no required list (a year, English, the final project…),
 // not chosen "חובה"/"אולי", not passed or being retaken.
-const REQUIRED = /חובה|פרויקט גמר/;
 // Specialization lists never count by their name: only the chosen areas' mandatory courses are required, and their
 // electives are the student's pool (not aside).
 export const asideIds = (data, statuses, choices = {}, specs = []) => {
   const sp = specLists(data, specs);
   const req = new Set([
-    ...data.lists.filter((l) => REQUIRED.test(l.name) && !sp.all.has(l.code)).flatMap((l) => l.courses),
+    ...data.lists.filter((l) => listRequired(l) && !sp.all.has(l.code)).flatMap((l) => l.courses),
     ...sp.mandatory
   ]);
   return Object.keys(data.courses).filter(

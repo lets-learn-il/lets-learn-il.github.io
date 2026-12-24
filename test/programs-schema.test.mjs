@@ -55,6 +55,13 @@ test('a cohort without lists, and a status that does not exist, are errors', () 
   assert.match(validatePrograms({ 1: { ...base, status: 'drfat' } })[0], /1.*status/);
 });
 
+test('a list role names a list of the program and a role the site knows', () => {
+  const roles = (r) => validatePrograms({ 1: { ...base, listRoles: r } });
+  assert.deepEqual(roles({ 1: 'humanities' }), []);
+  assert.match(roles({ 9: 'humanities' })[0], /1.*list 9/);
+  assert.match(roles({ 1: 'humanitys' })[0], /1.*humanitys/);
+});
+
 test('credits written by hand name the curriculum they come from', () => {
   const over = (o) => validatePrograms({ 1: { ...base, creditOverrides: { 20124: o } } });
   assert.deepEqual(over({ credits: 5, source: '2027' }), []);

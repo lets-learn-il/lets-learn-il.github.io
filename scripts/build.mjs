@@ -45,6 +45,7 @@ export function buildDataset({
   populations = [],
   knownPopulations = populations,
   creditOverrides = {},
+  listRoles = {},
   lists,
   raw,
   exams,
@@ -144,6 +145,7 @@ export function buildDataset({
     lists: lists.map((l) => ({
       code: l.code,
       name: l.name,
+      ...(listRoles[l.code] && { role: listRoles[l.code] }),
       minCredits: l.minCredits,
       courses: [...new Set(l.courses.map((c) => c.id))]
     })),
