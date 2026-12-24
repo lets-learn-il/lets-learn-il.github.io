@@ -85,7 +85,8 @@ test('programs.json is valid', () => assert.deepEqual(validatePrograms(P), []));
 
 // The table as it stood in scripts/audit.mjs, before it moved into programs.json.
 test('the official numbers are the ones checked on 3.10.2026', () => {
-  const got = officialFrom(P, 2027);
+  const then = [10, 11, 12, 19, 20, 22, 30, 32, 40, 42, 50, 112]; // the programs of that day: one that joins later does not move these
+  const got = officialFrom(Object.fromEntries(then.map((id) => [id, P[id]])), 2027);
   assert.deepEqual(got.years, [2024, 2025, 2026, 2027]);
   assert.deepEqual(got.spec, {
     30: [21.5, 27, 27, 27],
@@ -111,8 +112,24 @@ test('the official numbers are of one academic year: another year has none', () 
   assert.deepEqual([none.spec, none.full], [{}, []]);
 });
 
+test('a draft has no file to compare yet, so its numbers wait', () => {
+  const draft = { ...base, status: 'draft', official: { year: 2027, specCredits: { 2027: 20 }, full: [2027] } };
+  assert.deepEqual(officialFrom({ 1: draft }, 2027), { years: [], spec: {}, full: [] });
+});
+
 test('a program that opened later has no number for the earlier cohorts', () => {
   const late = { ...base, official: { year: 2027, specCredits: { 2027: 20 } } };
   const old = { ...base, official: { year: 2027, specCredits: { 2026: 21, 2027: 22 } } };
   assert.deepEqual(officialFrom({ 1: old, 2: late }, 2027), { years: [2026, 2027], spec: { 1: [21, 22], 2: [null, 20] }, full: [] });
+});
+
+test('the drafts are ready to be tried: sources for every cohort, and the names of both parent programs in a double major', () => {
+  const drafts = Object.entries(P).filter(([, p]) => p.status === 'draft');
+  assert.deepEqual(
+    validatePrograms(Object.fromEntries(drafts.map(([id, p]) => [id, { ...p, status: 'live', verified: true }]))),
+    [],
+    'only a human check against the curriculum is missing'
+  );
+  const known = new Set(Object.values(P).filter((p) => p.status !== 'draft').flatMap((p) => p.populations));
+  for (const [id, p] of drafts) if (p.populations.length > 1) for (const n of p.populations) assert.ok(known.has(n), `${id}: ${n}`);
 });

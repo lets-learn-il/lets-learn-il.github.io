@@ -45,7 +45,10 @@ export const SPEC_IDS = {
   17: 'cyber',
   18: 'ml',
   53: 'medinfo',
-  54: 'physio'
+  54: 'physio',
+  463: 'ismgmt',
+  464: 'iscyber',
+  465: 'isdata'
 };
 
 // { dept: { year: [{ code, name, lists: [{ code, name }] }] } } for the tracks the site shows.

@@ -51,7 +51,7 @@ export function validatePrograms(programs) {
 // The numbers a human compared with the curricula, in the shape officialDrift (audit.mjs) checks. They are of one academic year: official.year.
 // specCredits: the specialization credits per cohort. full: the cohorts that reach their degree total with every course passed.
 export function officialFrom(programs, year) {
-  const mine = Object.entries(programs).filter(([, p]) => p.official?.year === year);
+  const mine = Object.entries(programs).filter(([, p]) => p.official?.year === year && p.status !== 'draft');
   const years = [...new Set(mine.flatMap(([, p]) => Object.keys(p.official.specCredits ?? {}).map(Number)))].sort();
   return {
     years,
