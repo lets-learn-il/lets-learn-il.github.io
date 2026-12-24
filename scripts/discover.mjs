@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Read-only helper: walks the yedion's track pages and prints a DRAFT of scripts/programs.json (nothing is written to the repo).
-// The draft is reviewed by hand: deptName (the prerequisite "population" word), anchor course and the verified flags are not on the site.
+// The draft is reviewed by hand: deptName, populations (whose prerequisite rows are its own), anchor course and the verified flags are not on the site.
 //   node scripts/discover.mjs [--cache DIR] [--offline] [--years 2024,2025,2026,2027] [--depts 20,30] > draft.json
 import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';

@@ -9,6 +9,7 @@ const base = {
   name: 'x',
   dept: 1,
   deptName: 'x',
+  populations: ['x'],
   degree: { total: 160 },
   lists: { 2027: [1], 2028: [1] },
   cohorts: [2027, 2028],
@@ -52,6 +53,11 @@ test('a cohort rule must name a cohort of the program and a field a rule may cha
 test('a cohort without lists, and a status that does not exist, are errors', () => {
   assert.match(validatePrograms({ 1: { ...base, lists: { 2027: [1] } } })[0], /1.*2028.*list/);
   assert.match(validatePrograms({ 1: { ...base, status: 'drfat' } })[0], /1.*status/);
+});
+
+test('every program, a draft too, says which populations of the requirement table are its own', () => {
+  assert.match(validatePrograms({ 1: { ...base, populations: undefined } })[0], /1.*populations/);
+  assert.match(validatePrograms({ 1: { ...base, status: 'draft', populations: [] } })[0], /1.*populations/);
 });
 
 test('a draft needs no source yet, is never part of the full scrape, and can be tried alone', () => {

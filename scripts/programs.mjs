@@ -18,6 +18,7 @@ export function validatePrograms(programs) {
     const bad = (m) => out.push(`program ${id}: ${m}`),
       cohorts = p.cohorts ?? [];
     if (!['draft', 'live', undefined].includes(p.status)) bad(`unknown status "${p.status}"`);
+    if (!p.populations?.length) bad('no populations (whose rows of the requirement table are its own)');
     for (const y of cohorts) if (!listsOf(p, y)?.length) bad(`cohort ${y} has no lists`);
     for (const [y, rule] of Object.entries(p.cohortRules ?? {})) {
       if (!cohorts.includes(Number(y))) bad(`a rule for ${y}, which is not a cohort`);
