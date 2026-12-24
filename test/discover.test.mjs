@@ -72,13 +72,26 @@ test('draftPrograms: a program per main track, the specializations shared by day
     ]
   );
   assert.deepEqual(
-    [p[20].dept, p[20].deptName, p[20].specRule, p[20].degree],
-    [20, 'חשמל', { pick: 2, alone: ['power'] }, { total: 160 }]
+    [p[20].dept, p[20].deptName, p[20].populations, p[20].specRule, p[20].degree],
+    [20, 'חשמל', ['הנדסת חשמל'], { pick: 2, alone: ['power'] }, { total: 160 }]
   );
   assert.deepEqual(p[30].specializations, [
     { id: 'vehicle', name: 'מערכות רכב', mandatory: 30121, elective: 30122, aloneExtra: 30127 }
   ]);
   assert.equal(p[30].anchor, null, 'the anchor course is chosen by hand');
+});
+
+test('draftPrograms: a department the config does not have yet starts as an empty draft, named without the word for the day track', () => {
+  const p = draftPrograms({ 51: { 2028: [{ code: 51, name: 'הנדסת חומרים יום', lists: [L(51001, "קורסי חובה שנה א'")] }] } });
+  assert.deepEqual(p[51], {
+    name: 'הנדסת חומרים',
+    status: 'draft',
+    dept: 51,
+    lists: { 2028: [51001] },
+    cohorts: [2028],
+    anchor: null,
+    verified: false
+  });
 });
 
 test('draftPrograms: several mandatory or elective lists of one area become arrays, a plain area list or a seminar is mandatory', () => {

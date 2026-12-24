@@ -6,20 +6,18 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { parseTracks, parseTrackLists } from './parse.mjs';
 import { makeRequester, cachedRequester } from './scrape.mjs';
+import PROGRAMS from './programs.json' with { type: 'json' };
+import KNOWN from './tracks-known.json' with { type: 'json' };
 
-export const DEPTS = [10, 11, 19, 20, 30, 40, 50]; // bachelor's departments only (61 and 65 are master's programs)
+// The departments that are, or will be, on the site (scripts/scan-programs.mjs finds new ones)
+const DEPTS = [...new Set(KNOWN.tracks.filter((t) => ['supported', 'planned'].includes(t.status)).map((t) => t.dept))];
 
-// What the site does not say, from the current curricula (תכנית לימודים, page 2; docs/superpowers/plans/2026-10-04-program-config-vs-afeka.md).
-// Specialization credits are not set: the app derives them per cohort from the lists' minCredits. Industrial engineering's draft still lists the
-// secondary ("משנית") tracks as areas: programs.json folds them into each area's electives.
-const RULES = {
-  10: { deptName: 'תוכנה', specRule: { pick: 1 }, degree: { total: 160 } },
-  11: { deptName: 'מדעי המחשב', degree: { total: 120 } },
-  19: { deptName: 'מדעי הנתונים', degree: { total: 120 } },
-  20: { deptName: 'חשמל', specRule: { pick: 2, alone: ['power'] }, degree: { total: 160 } },
-  30: { deptName: 'מכנית', specRule: { pick: 2, alone: ['vehicle'] }, degree: { total: 160 } },
-  40: { deptName: 'תעשייה וניהול', specRule: { pick: 1 }, degree: { total: 160 } },
-  50: { deptName: 'רפואית', specRule: { pick: 1 }, degree: { total: 160 } },
+// What the yedion does not say comes from a program of the same department that is already in scripts/programs.json (an evening track next to its day track).
+// A department with none starts empty: a human fills it in from the curriculum. Specialization credits are never set: the app derives them per cohort from the
+// lists' minCredits. Industrial engineering's draft still lists the secondary ("משנית") tracks as areas: programs.json folds them into each area's electives.
+const rulesOf = (dept) => {
+  const p = Object.values(PROGRAMS).find((x) => x.dept === dept);
+  return p ? Object.fromEntries(['deptName', 'populations', 'specRule', 'degree'].filter((k) => p[k]).map((k) => [k, p[k]])) : {};
 };
 // Specialization track code -> the id stored in users' saved state (never change one that has shipped).
 export const SPEC_IDS = {
@@ -90,7 +88,7 @@ const isSpec = (t) => t.name.startsWith('התמחות');
 const listKind = (name) => (/לבד/.test(name) ? 'alone' : /בחירה/.test(name) ? 'elective' : 'mandatory');
 
 // The track name as the picker shows it: the day track is the plain name, the evening track gets a suffix.
-const trackName = (name) => name.replace(/\s*מסלול יום$/, '').replace(/\s*מסלול ערב$/, ' (ערב)');
+const trackName = (name) => name.replace(/\s*(מסלול )?יום$/, '').replace(/\s*מסלול ערב$/, ' (ערב)');
 
 // One program per main track (day, evening, or the department's only track); specialization tracks of the department are shared by all of them.
 export function draftPrograms(found) {
@@ -129,12 +127,14 @@ export function draftPrograms(found) {
       });
       out[code] = {
         name,
+        status: 'draft',
         dept,
-        ...RULES[dept],
+        ...rulesOf(dept),
         lists,
         cohorts,
         ...(specializations.length && { specializations }),
-        anchor: null
+        anchor: null,
+        verified: false
       };
     }
   }
