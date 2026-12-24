@@ -508,6 +508,52 @@ test('run: programs that share lists and courses fetch each once; exams once per
   );
 });
 
+// The yedion answers one list page with no courses at all (`empty`: list codes); every other list is the usual one.
+const NO_COURSES = '<html><body><h3>רשימה</h3></body></html>';
+const withEmpty = (...empty) => {
+  const real = site();
+  return async (query, form) => (empty.some((c) => query?.startsWith('prgname=S_SHOW_PROGS') && query.endsWith(`-N${c}`)) ? NO_COURSES : real(query, form));
+};
+const trio = () => ({ 77: cfg(), 78: cfg({ lists: [30001, 78001] }), 79: cfg({ lists: [79001], cohorts: [2025, 2026] }) });
+
+test('run: an empty list leaves its program as it was, and the others are written', async () => {
+  const root = join(dirs().status, '..'),
+    file = join(root, '2027-1', '78-2026.json'),
+    logs = [];
+  const go = (request, now, log = () => {}) => run({ opt: multi, request, programs: trio(), dataDir: root, log, check: noErrors, now: () => now });
+  await go(site(), 'first');
+  const before = readFileSync(file, 'utf8'),
+    catalog = json(join(root, 'catalog.json'));
+  await go(withEmpty(78001), 'second', (m) => logs.push(m));
+  assert.equal(readFileSync(file, 'utf8'), before);
+  assert.deepEqual(json(join(root, 'catalog.json')), catalog, 'its cohort and years stay in the catalog');
+  assert.ok(logs.includes('WARN list 78001 (2026) returned no courses; kept the previous file of 78-2026'), logs.filter((l) => /78001/.test(l)).join());
+  const status = json(join(root, 'status.json'));
+  assert.equal(status.semesters['2027-1/77-2026'].checkedAt, 'second');
+  assert.equal(status.semesters['2027-1/78-2026'].checkedAt, 'first');
+  assert.equal(status.groupsAt['90903'], 'first', 'the kept file still shows the older seats of the course');
+});
+
+test('run: a new program with an empty list is neither written nor listed', async () => {
+  const root = join(dirs().status, '..'),
+    logs = [];
+  await run({ opt: multi, request: withEmpty(78001), programs: trio(), dataDir: root, log: (m) => logs.push(m), check: noErrors });
+  assert.deepEqual(readdirSync(join(root, '2027-1')).sort(), ['77-2026.json', '79-2025.json', '79-2026.json']);
+  assert.deepEqual(
+    json(join(root, 'catalog.json')).programs.map((p) => p.id),
+    [77, 79]
+  );
+  assert.ok(logs.includes('WARN list 78001 (2026) returned no courses; 78-2026 has no previous file and is not written'));
+});
+
+test('run: empty lists in more than two programs, or in all there is to build, are a broken source: nothing is written', async () => {
+  const root = join(dirs().status, '..');
+  const go = (o, request) => run({ opt: o, request, programs: trio(), dataDir: root, log: () => {}, check: noErrors });
+  await assert.rejects(go(multi, withEmpty(30001, 78001, 79001)), /3 programs.*30001/);
+  await assert.rejects(go({ ...opt, program: '78' }, withEmpty(78001)), /78001/);
+  assert.deepEqual(readdirSync(root), []);
+});
+
 test('run: a course that no list marks נלמד costs no group or details request; one offered in any list is fetched', async () => {
   const notTaught = fx('prog-30001.html').replace('>נלמד<', '>לא נלמד<'); // the first course becomes unoffered
   const first = parseProgram(notTaught).courses[0],
