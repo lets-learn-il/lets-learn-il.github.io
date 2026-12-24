@@ -26,6 +26,7 @@ const LABEL = {
   available: 'זמין',
   conditional: 'זמין בתנאי',
   afterA: 'בב׳ אחרי…',
+  taking: 'לומדים עכשיו',
   blocked: 'חסום',
   noHours: NO_HOURS_TEXT,
   notOffered: 'לא נלמד'
@@ -86,6 +87,7 @@ const GLYPH = {
   retake: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
   blocked: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   afterA: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  taking: '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>',
   conditional: '<path d="M12 7v6"/><path d="M12 17h.01"/>',
   noHours: '<circle cx="12" cy="12" r="9"/><path d="M12 8v.01M12 11v5"/>',
 };
@@ -103,6 +105,7 @@ export const LEGEND = [
   ['conditional', 'זמין בתנאי'],
   ['retake', 'חזרה (נכשלתי)'],
   ['afterA', 'בב׳ אחרי…'],
+  ['taking', 'לומדים עכשיו (סמסטר א׳)'],
   ['blocked', 'חסום, חסר קדם'],
   ['noHours', NO_HOURS_TEXT],
   ['notOffered', 'לא נלמד בסמסטר']

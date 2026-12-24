@@ -6,6 +6,14 @@ import { launch, visit as visitIn, passFirstRun, frNext, openStep, DONE, STUDENT
 let browser;
 before(async () => { browser = await launch(); });
 after(() => browser?.close());
+// "רק ב׳" asks what is being taken in א׳ first (taking.spec.mjs); after א׳, also what was passed
+const takingAll = async (page, over = false) => {
+  const dlg = page.locator('dialog.a-fr-dlg');
+  await dlg.locator('[data-tk="all"]').click();
+  await dlg.locator('[data-tk="ok"]').click();
+  if (over) await dlg.getByRole('button', { name: 'שמירה' }).click();
+  await dlg.waitFor({ state: 'detached' });
+};
 const scope = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('afeka-sched-v1')).scope ?? 'year');
 const on = async (t, day, size, seed) => {
   const page = await visitIn(browser, t, size, seed);
@@ -26,8 +34,9 @@ for (const [day, says] of [['2026-12-22', 'סמסטר א׳ כבר התחיל, ב
     const b = note.getByRole('button', { name: 'לתכנן רק את ב׳' });
     assert.ok((await b.boundingBox()).height >= 44);
     await b.click();
+    await takingAll(page, day > '2027-01');
     assert.equal(await scope(page), 'ב');
-    assert.equal(await note.count(), 0);
+    assert.equal(await page.locator('#prefs .scope-note [data-act="planB"]').count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), 'scope-ב');
     await page.locator('[data-k="scope-year"]').check({ force: true }); // the way back is the same control
     await note.waitFor();
@@ -52,6 +61,7 @@ test('the first run says it too, with the year still chosen', async (t) => {
   assert.equal(await card.locator('[data-k="fr-scope-year"]').isChecked(), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await card.getByRole('button', { name: 'לתכנן רק את ב׳' }).click();
+  await takingAll(page);
   assert.equal(await card.locator('[data-k="fr-scope-ב"]').isChecked(), true);
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), 'fr-scope-ב');
 });

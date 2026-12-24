@@ -34,6 +34,7 @@ export function advisorBlocks({ state, data, res, cls, catalog, now = new Date()
   const passed = state.passed.filter((id) => data.courses[id]);
   // failed and not passed again: what the advisor most needs to see (bot report #6)
   const failed = Object.keys(state.failed ?? {}).filter((id) => !state.passed.includes(id) && data.courses[id]);
+  const taking = (state.taking ?? []).filter((id) => data.courses[id]);
   const li = (t) => ({ k: 'li', t });
 
   const me = [
@@ -43,6 +44,7 @@ export function advisorBlocks({ state, data, res, cls, catalog, now = new Date()
     creditsGoal(prog.earned, prog.required, year),
     avg !== null && `ממוצע: ${avg.toFixed(1)}`,
     `קורסים שעברתי: ${passed.length ? passed.map(name).join(', ') : 'אין'}`,
+    taking.length && `קורסים שאני לומד/ת עכשיו, בסמסטר א׳: ${taking.map(name).join(', ')}`,
     failed.length && `קורסים שנכשלתי בהם ועוד לא עברתי: ${failed.map(name).join(', ')}`,
     `קורסי חובה משנים קודמות שחסרים: ${missing.length ? missing.map(name).join(', ') : 'אין'}`,
   ]
