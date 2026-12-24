@@ -41,7 +41,8 @@ export async function probeTracks({ request, years, from = 1, to = 99, log = () 
 
 const keyOf = (t) => `${t.dept}/${t.track}`;
 
-// known: scripts/tracks-known.json. fresh: not in it, once each, in its first year. renamed / gone: about the tracks that are not ignored.
+// known: scripts/tracks-known.json. fresh: not in it, once each, in its first year.
+// opened: known tracks in a year after known.year, the last one the site was prepared for. renamed / gone: about the tracks that are not ignored.
 export function diffTracks(known, found) {
   const was = new Map(known.tracks.map((t) => [keyOf(t), t])),
     now = new Map();
@@ -49,6 +50,7 @@ export function diffTracks(known, found) {
   const watched = known.tracks.filter((t) => t.status !== 'ignored');
   return {
     fresh: [...now.values()].filter((t) => !was.has(keyOf(t))),
+    opened: found.filter((t) => t.year > known.year && watched.some((k) => keyOf(k) === keyOf(t))),
     renamed: watched.flatMap((t) => {
       const n = now.get(keyOf(t));
       return n && n.name !== t.name ? [{ ...n, was: t.name }] : [];
@@ -95,6 +97,7 @@ const link = (path) => SITE + encodeURI(path);
 export function report({ tracks, signals }) {
   const lines = [
     ...table('מסלולים חדשים בידיעון', ['מחלקה/מסלול', 'שם', 'מחזור ראשון'], tracks.fresh.map((t) => [keyOf(t), t.name, t.year])),
+    ...table('נפתח מחזור חדש למסלול מוכר', ['מחלקה/מסלול', 'שם', 'מחזור'], tracks.opened.map((t) => [keyOf(t), t.name, `מחזור ${t.year}`])),
     ...table('מסלולים ששמם השתנה', ['מחלקה/מסלול', 'שם קודם', 'שם חדש'], tracks.renamed.map((t) => [keyOf(t), t.was, t.name])),
     ...table('מסלולים שנעלמו', ['מחלקה/מסלול', 'שם'], tracks.gone.map((t) => [keyOf(t), t.name])),
     ...table('עמודי תואר חדשים באתר אפקה', ['עמוד'], signals.filter((s) => s.kind === 'page').map((s) => [link(s.path)])),
@@ -129,7 +132,7 @@ async function main() {
   });
   const tracks =
     o.only === 'site'
-      ? { fresh: [], renamed: [], gone: [] }
+      ? { fresh: [], opened: [], renamed: [], gone: [] }
       : diffTracks(known, await probeTracks({ request: makeRequester({ delay: Number(o.delay) }), years: o.years.split(',').map(Number), to: Number(o.to), log: console.error }));
   const sources = Object.values(programs).flatMap((p) => Object.values(p.sources ?? {}).map((s) => s.url));
   const signals = o.only === 'yedion' ? [] : await siteSignals({ fetchText, known, sources });

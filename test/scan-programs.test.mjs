@@ -42,7 +42,7 @@ test('when the control question fails the scan fails: it never says "nothing new
 });
 
 test('nothing changed: a next year with no tracks yet is not a change', () => {
-  assert.deepEqual(diffTracks(KNOWN, all), { fresh: [], renamed: [], gone: [] });
+  assert.deepEqual(diffTracks(KNOWN, all), { fresh: [], opened: [], renamed: [], gone: [] });
 });
 
 test('a new track is reported once, with its name and the first year it is in; a renamed or missing one too', () => {
@@ -54,10 +54,18 @@ test('a new track is reported once, with its name and the first year it is in; a
   assert.deepEqual(d.gone.map((t) => t.track), [19]);
 });
 
+test('the first tracks of a year nobody prepared for are reported: that is when the next cohort can be read', () => {
+  const next = { year: KNOWN.year + 1, dept: 10, track: 10, name: 'הנדסת תוכנה מסלול יום' };
+  const master = { year: KNOWN.year + 1, dept: 61, track: 61, name: 'הנדסת מערכות' };
+  assert.deepEqual(diffTracks(KNOWN, [...all, next, master]).opened, [next], 'a master\'s degree opens earlier and is not ours');
+  assert.deepEqual(diffTracks({ ...KNOWN, year: KNOWN.year + 1 }, [...all, next]).opened, [], 'once the year is marked as known it is quiet');
+  assert.match(report({ tracks: diffTracks(KNOWN, [...all, next]), signals: [] }), /מחזור 2028/);
+});
+
 test('an ignored track (a master\'s degree) is never reported, also when its name changes or it closes', () => {
   const ignored = new Set(KNOWN.tracks.filter((t) => t.status === 'ignored').map((t) => t.track));
   assert.ok(ignored.size);
-  assert.deepEqual(diffTracks(KNOWN, all.filter((t) => !ignored.has(t.track))), { fresh: [], renamed: [], gone: [] });
+  assert.deepEqual(diffTracks(KNOWN, all.filter((t) => !ignored.has(t.track))), { fresh: [], opened: [], renamed: [], gone: [] });
   assert.deepEqual(diffTracks(KNOWN, all.map((t) => (ignored.has(t.track) ? { ...t, name: 'אחר' } : t))).renamed, []);
 });
 
@@ -86,7 +94,7 @@ test('the college site changed shape: no degree pages, or no curriculum file at 
 });
 
 test('the report says what is new and what to do with it, or that nothing is', () => {
-  const none = { fresh: [], renamed: [], gone: [] };
+  const none = { fresh: [], opened: [], renamed: [], gone: [] };
   assert.match(report({ tracks: none, signals: [] }), /אין חדש/);
   const text = report({ tracks: { ...none, fresh: [{ year: 2028, dept: 51, track: 510, name: 'תוכנית | חדשה' }] }, signals: [{ kind: 'page', path: `${BSC}new/` }] });
   assert.match(text, /51\/510/);
