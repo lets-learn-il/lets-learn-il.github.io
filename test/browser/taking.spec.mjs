@@ -14,6 +14,8 @@ const on = async (t, day, size, over = {}, more = {}) => {
   return page;
 };
 const card = (page) => page.locator('dialog.a-fr-dlg');
+// Clicked by its label, which waits to be on screen: the control is already drawn in the closed panel, which opens a moment after the dock is pressed.
+const pickB = (page) => page.locator('label:has([data-k="scope-ב"])').click();
 const statusOf = (page, id) => page.evaluate(async (x) => (await import('/app.js')).app.cls.statuses[x]?.status, id);
 const NOW = '2026-12-24', AFTER = '2027-02-10';
 
@@ -21,7 +23,7 @@ for (const size of ['phone', 'desktop'])
   test(`${size}: picking "רק ב׳" asks; what is ticked leaves ב׳, and the panel can change it`, async (t) => {
     const page = await on(t, NOW, size, { scope: 'year' });
     await openStep(page, 'prefs');
-    await page.locator('[data-k="scope-ב"]').check({ force: true });
+    await pickB(page);
     const dlg = card(page);
     await dlg.getByRole('heading', { name: 'מה לומדים עכשיו בסמסטר א׳?' }).waitFor();
     assert.equal(await dlg.locator('input:checked').count(), 0); // nothing is filled in silently
@@ -49,7 +51,7 @@ test('"ביטול" and Escape change nothing: the scope stays the year', async (
   const page = await on(t, NOW, 'phone', { scope: 'year' });
   await openStep(page, 'prefs');
   for (const leave of [() => card(page).locator('[data-tk="cancel"]').click(), () => page.keyboard.press('Escape')]) {
-    await page.locator('[data-k="scope-ב"]').check({ force: true });
+    await pickB(page);
     await card(page).waitFor();
     await leave();
     await card(page).waitFor({ state: 'detached' });
@@ -61,7 +63,7 @@ test('"ביטול" and Escape change nothing: the scope stays the year', async (
 test('nothing ticked is asked once more, and "חזרה לסימון" keeps the card', async (t) => {
   const page = await on(t, NOW, 'phone', { scope: 'year' });
   await openStep(page, 'prefs');
-  await page.locator('[data-k="scope-ב"]').check({ force: true });
+  await pickB(page);
   await card(page).locator('[data-tk="ok"]').click();
   await page.getByRole('button', { name: 'חזרה לסימון' }).click();
   assert.equal(await card(page).count(), 1);
@@ -113,7 +115,7 @@ test('after א׳: the results; failed comes back to ב׳, no grade yet stays', a
 test('before א׳ begins nothing is asked', async (t) => {
   const page = await on(t, '2026-10-20', 'phone', { scope: 'year' });
   await openStep(page, 'prefs');
-  await page.locator('[data-k="scope-ב"]').check({ force: true });
+  await pickB(page);
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('afeka-sched-v1')).scope === 'ב');
   assert.equal(await card(page).count(), 0);
   assert.equal(await page.locator('.scope-taking').count(), 0);
