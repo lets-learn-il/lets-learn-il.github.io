@@ -4,7 +4,7 @@
 //   searchCourses(ctx, query) -> { list, more, empty } (empty) | { list, more, empty: false, grouped, nextYear }
 //     ctx   = { data: { [sem]: dataset }  the student's program, every loaded semester
 //               foreign: { [sem]: dataset } | null  another program's files (read only)
-//               sem: the record's semester, week: the shown week's lessons, inSchedule: Set of course ids in it, statuses: classify() of `data[sem]`,
+//               sem: the record's semester, week: the shown week's lessons, inSchedule: Set of course ids in it, statuses: statusesNow() of `data[sem]`,
 //               registered, owned: the groups of the registered schedule, split: the build page's option, profile: optional student profile }
 //     query = { text, day, hour, sem, program, fit, noExtraDay, kind }   program: 'mine' (default) or the foreign program's id
 //   list: [{ id, name, code, credits, noHours, open, why, needs, readOnly, readOnlyWhy, inSchedule, group, examClash,
@@ -67,6 +67,7 @@ export const matches = (course, query) => textHits(String(course.code ?? course.
 function reasonOf(status, data) {
   if (!status) return '';
   if (status.status === 'done') return 'עברת את הקורס';
+  if (['taking', 'afterA'].includes(status.status)) return status.reasons[0]; // taken now in א׳, or open once such a course is passed
   if (status.status === 'exempt') return status.reasons?.[0] ?? 'פטור';
   if (status.status === 'noHours') return NO_HOURS_TEXT;
   if (status.status === 'notOffered') return status.reasons?.[0] ?? 'הקורס לא נלמד';
@@ -312,7 +313,7 @@ export function searchCourses(ctx, query = {}) {
         rank, subRank,
         row: {
           id, name: c.name, code: id, credits: c.credits, noHours: false, open: true, inSchedule: false,
-          why: '', withIds: [], needs: '', readOnly: false, readOnlyWhy: '', group, examClash, options
+          why: reasonOf(status, data), withIds: [], needs: '', readOnly: false, readOnlyWhy: '', group, examClash, options
         }
       });
       continue;
@@ -337,7 +338,7 @@ export function searchCourses(ctx, query = {}) {
     rows.push({
       id, name: c.name, code: id, credits: c.credits, noHours: !!c.noHours, open: open && !stuck.length, inSchedule,
       // what is already in the schedule needs no "passed" or "blocked" label: it is there
-      why: mine && sameSem && !inSchedule ? (open ? parallelWhy : reasonOf(status, data)) : c.noHours ? NO_HOURS_TEXT : '',
+      why: mine && sameSem && !inSchedule ? ((open && parallelWhy) || reasonOf(status, data)) : c.noHours ? NO_HOURS_TEXT : '',
       withIds, needs: needsText(withIds, data),
       readOnly: !(mine && sameSem),
       readOnlyWhy: !mine ? 'לא בתוכנית שלך' : !sameSem ? `בסמסטר ${sem}׳` : '',
