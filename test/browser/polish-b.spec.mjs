@@ -81,6 +81,8 @@ test('320x640: the first-run foot follows the card and does not cover a focused 
   assert.ok(top.footTop > top.innerHeight, `at the top of a tall card the foot is below the window: ${JSON.stringify(top)}`);
 
   await inputs.last().focus();
+  // WebKit scrolls to the focus a frame or more later; a page that never scrolls fails the checks below
+  await page.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 3000 }).catch(() => {});
   const after = await page.evaluate(() => {
     const foot = document.querySelector('#firstRun .a-fr-foot');
     const all = document.querySelectorAll('#firstRun .a-pass-row input');
