@@ -131,5 +131,13 @@ test('the drafts are ready to be tried: sources for every cohort, and the names 
     'only a human check against the curriculum is missing'
   );
   const known = new Set(Object.values(P).filter((p) => p.status !== 'draft').flatMap((p) => p.populations));
-  for (const [id, p] of drafts) if (p.populations.length > 1) for (const n of p.populations) assert.ok(known.has(n), `${id}: ${n}`);
+  for (const [id, p] of drafts) if (p.populations.length > 1) assert.equal(p.populations.filter((n) => known.has(n)).length, 2, id);
+});
+
+// Read from every course page of the full scrape of 24.12.2026 (12 programs) and of the four drafts.
+test('every population the requirement tables name belongs to a program', () => {
+  const seen = ['הנדסת תוכנה', 'מדעי המחשב', 'מדעי הנתונים', 'הנדסת חשמל', 'הנדסת חשמל ומדעי מחשב', 'הנדסה מכנית', 'הנדסת תעשייה וניהול', 'הנדסה רפואית', 'הנדסת מערכות מידע'];
+  const known = new Set(Object.values(P).flatMap((p) => p.populations));
+  assert.deepEqual(seen.filter((n) => !known.has(n)), []);
+  assert.deepEqual(P[210].populations.includes('הנדסת חשמל ומדעי מחשב'), true, 'the double major has rows of its own');
 });

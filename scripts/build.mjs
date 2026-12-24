@@ -18,7 +18,7 @@ export const populationName = (text = '') =>
     .replace(/\s+/g, ' ')
     .trim();
 
-// The rows of the requirement table that are for a program with these populations (a double major has two). A row for a population no program has is kept:
+// The rows of the requirement table that are for a program with these populations (a double major has its two parents', and may have rows of its own). A row for a population no program has is kept:
 // a requirement too many is seen and asked about, one too few is not.
 function requirementsFor(rows, populations, known, warn) {
   const from = new Map(); // requirement -> the population that brought it: two of the program's own populations may ask for the same thing
