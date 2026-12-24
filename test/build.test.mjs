@@ -133,6 +133,22 @@ const rowsKept = (populations, rows, same = false) => {
   return { kept: same ? names : names.map((n) => Number(n.split(' ')[1])), warnings: warnings.filter((w) => w.includes('population')) };
 };
 
+test('credits of a course with no page this year come from the plan, and the file says so', () => {
+  const input = base(),
+    warnings = [];
+  input.raw['20816'].details = null;
+  const creditOverrides = { 20816: { credits: 5, source: '2026' }, 90903: { credits: 4, source: '2026' } };
+  const { courses } = buildDataset({ ...input, creditOverrides, warnings });
+  assert.equal(courses['20816'].credits, 5);
+  assert.equal(courses['20816'].creditsSource, 'plan');
+  assert.equal(courses['90903'].credits, 5, 'the page of the course wins');
+  assert.equal(Object.hasOwn(courses['90903'], 'creditsSource'), false);
+  assert.deepEqual(
+    warnings.filter((w) => w.includes('override')),
+    ['90903: credit override not needed, the course page says 5 (the plan: 4)']
+  );
+});
+
 test('populationName: the name without the word before it', () => {
   assert.equal(populationName('מחלקה : הנדסת חשמל'), 'הנדסת חשמל');
   assert.equal(populationName(' מחלקה:  הנדסת   חשמל '), 'הנדסת חשמל');

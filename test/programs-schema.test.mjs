@@ -55,6 +55,13 @@ test('a cohort without lists, and a status that does not exist, are errors', () 
   assert.match(validatePrograms({ 1: { ...base, status: 'drfat' } })[0], /1.*status/);
 });
 
+test('credits written by hand name the curriculum they come from', () => {
+  const over = (o) => validatePrograms({ 1: { ...base, creditOverrides: { 20124: o } } });
+  assert.deepEqual(over({ credits: 5, source: '2027' }), []);
+  assert.match(over({ credits: 5, source: '2020' })[0], /1.*20124.*source/);
+  assert.match(over({ credits: 0, source: '2027' })[0], /1.*20124.*above 0/);
+});
+
 test('every program, a draft too, says which populations of the requirement table are its own', () => {
   assert.match(validatePrograms({ 1: { ...base, populations: undefined } })[0], /1.*populations/);
   assert.match(validatePrograms({ 1: { ...base, status: 'draft', populations: [] } })[0], /1.*populations/);

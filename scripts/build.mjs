@@ -44,6 +44,7 @@ export function buildDataset({
   semester,
   populations = [],
   knownPopulations = populations,
+  creditOverrides = {},
   lists,
   raw,
   exams,
@@ -93,9 +94,14 @@ export function buildDataset({
           exams: []
         };
       });
+      // A course nobody teaches this year has no page, so no credits: the ones in the curriculum (programs.json) fill in, until a page appears.
+      const onPage = r.details?.credits || 0,
+        plan = creditOverrides[c.id];
+      if (onPage && plan) warnings.push(`${c.id}: credit override not needed, the course page says ${onPage} (the plan: ${plan.credits})`);
       courses[c.id] = {
         name: c.name,
-        credits: r.details?.credits ?? 0,
+        credits: onPage || (plan?.credits ?? 0),
+        ...(!onPage && plan && { creditsSource: 'plan' }),
         offered: groups.some((g) => g.primary),
         ...(noHours && { noHours: true }),
         prereqs: requirementsFor(r.details?.prereqs ?? [], populations, knownPopulations, (w) => warnings.push(`${c.id}: ${w}`)).map((p) => ({

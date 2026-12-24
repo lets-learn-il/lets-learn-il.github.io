@@ -24,6 +24,10 @@ export function validatePrograms(programs) {
       if (!cohorts.includes(Number(y))) bad(`a rule for ${y}, which is not a cohort`);
       for (const k of Object.keys(rule)) if (!RULES.includes(k)) bad(`the rule of cohort ${y} changes ${k}`);
     }
+    for (const [course, o] of Object.entries(p.creditOverrides ?? {})) {
+      if (!(o.credits > 0)) bad(`the credits written for ${course} are not a number above 0`);
+      if (!p.sources?.[o.source]) bad(`the credits written for ${course} name no source of the program`);
+    }
     if (p.status === 'draft') continue;
     if (p.verified !== true) bad('live but not verified');
     for (const y of cohorts) {
