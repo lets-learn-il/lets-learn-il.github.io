@@ -46,6 +46,7 @@ import {
   copy,
   focusWeek,
   shownTitle,
+  scopeOf,
   $,
   ui
 } from './ui-common.js';
@@ -59,6 +60,7 @@ import { advisorPdfAct } from './ui-advisor-pdf.js';
 import { frNext, frBack, renderFirstRun, toStep, draftOf, askOf } from './ui-first-run.js';
 import { startReady, markOf, nextStep, earlierYearLists } from './first-run.js';
 import { stepTwoIds, askEarlier } from './ui-passed.js';
+import { readyForB, editTaking, tellResults } from './ui-taking.js';
 import { setMode } from './ui-mode.js';
 import { whenReleased } from './press.js';
 import { countUse } from './usage.js';
@@ -614,11 +616,20 @@ export const ACT = {
     refresh();
   },
   // "סמסטר א׳ כבר התחיל": the choice "רק ב׳", from the note under it, which goes with this
-  planB(el) {
+  async planB(el) {
     const { name } = el.dataset;
+    if (!await readyForB()) return; // what is being taken in א׳ comes first; cancelled: the year stays
     app.state.scope = 'ב';
     refresh();
     document.querySelector(`[data-k="${name}-ב"]`)?.focus();
+  },
+  async takingEdit(el) {
+    if (await editTaking()) refresh();
+    backTo(el);
+  },
+  async takingResults(el) {
+    if (await tellResults()) refresh();
+    backTo(el);
   },
   async resetPrefs() {
     if (!await askConfirm('לאפס את ההעדפות לברירת המחדל?', { ok: 'אפס', cancel: 'ביטול' })) return;
@@ -632,6 +643,14 @@ export const ACT = {
     refresh();
     toast('ההעדפות אופסו');
   },
+};
+
+// After a card opened by a button that the redraw replaced or took away: the button that stands in its place, else the scope control or the board.
+const backTo = (el) => {
+  if (el.isConnected) return el.focus({ preventScroll: true });
+  const board = el.dataset.k.startsWith('b-');
+  (document.querySelector(`[data-k="${el.dataset.k}"]`)
+    ?? (board ? $('weekTitle') : document.querySelector('[data-k="takingEdit"], [data-k="fr-scope-ב"], [data-k="scope-ב"]')))?.focus({ preventScroll: true });
 };
 
 // Text-like inputs only save + re-run (re-rendering them mid-typing would reset the caret).
@@ -833,8 +852,15 @@ export const CHG = {
     if (app.state.scope !== 'קיץ') return 'view'; // between א׳ and ב׳: a view switch, no new search
     app.state.scope = 'year';
   },
-  scope: (el) => {
-    app.state.scope = el.value;
+  async scope(el) {
+    const { value, name } = el;
+    if (value !== 'ב' || (await readyForB())) {
+      app.state.scope = value;
+      return;
+    }
+    refresh(); // cancelled: the control goes back to the scope in the record
+    document.querySelector(`[data-k="${name}-${scopeOf(app.state.scope)}"]`)?.focus({ preventScroll: true });
+    return 'none';
   },
   load: (el) => {
     app.state.load = el.value;

@@ -32,6 +32,7 @@ export const DEFAULT = {
   name: '',
   passed: null,
   assumed: null, // the part of `passed` the site marked by itself and the student never confirmed; null: not worked out yet (ensurePassed)
+  taking: null, // what the student said they are taking in this year's א׳, asked when only ב׳ is planned (ui-taking.js); null: not asked
   failed: {},
   grades: {},
   exempt: [],
@@ -155,6 +156,8 @@ export function normalize(raw, catalog = FALLBACK_CATALOG) {
   if (passed) out.passed = [...new Set(passed)];
   const assumed = strs(raw.assumed, 200, 20);
   if (assumed && out.passed) out.assumed = [...new Set(assumed)].filter((id) => out.passed.includes(id));
+  const taking = strs(raw.taking, 60, 20);
+  if (taking) out.taking = [...new Set(taking)].filter((id) => !out.passed?.includes(id));
   if (isObj(raw.failed))
     out.failed = Object.fromEntries(
       Object.entries(raw.failed)
@@ -247,7 +250,7 @@ export function migrateYear(state, fromYear, toYear) {
     const what = [friends && (friends === 1 ? 'חבר אחד' : `${friends} חברים`), pins && (pins === 1 ? 'קורס נעוץ אחד' : `${pins} קורסים נעוצים`)];
     app.hashError ??= `עברנו לשנת הלימודים החדשה: ${what.filter(Boolean).join(' ו-')} מהשנה שעברה הוסרו, כי הקבוצות שלהם לא קיימות יותר.`;
   }
-  Object.assign(state, { pins: [], friends: [], semesterOf: {}, yearIds: [], retakeSeen: [] });
+  Object.assign(state, { pins: [], friends: [], semesterOf: {}, yearIds: [], retakeSeen: [], taking: null });
   if (state.profile.year) state.profile.year = cleanProfile({ year: Math.min(5, state.profile.year + toYear - fromYear) }).year;
   return state;
 }
@@ -641,7 +644,7 @@ function setSemesters(sem) {
 // The personal part of the state (who you are, how you plan) survives a program change; what you passed does not.
 const PERSONAL = ['name', 'friends', 'weights', 'prefsNote', 'constraints', 'load', 'sortBy', 'programSet'];
 // What the student did in the program: kept over a cohort switch of the same program (switchTo), passed apart
-const RECORD = ['failed', 'grades', 'exempt', 'outsideDone', 'choices', 'retakeSeen', 'specDraft'];
+const RECORD = ['taking', 'failed', 'grades', 'exempt', 'outsideDone', 'choices', 'retakeSeen', 'specDraft'];
 const withPersonal = (to, from) => {
   for (const k of PERSONAL) to[k] = structuredClone(from[k]);
   to.scope = 'year';

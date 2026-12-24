@@ -291,6 +291,7 @@ body:has(dialog.pmap[open]) { overflow:hidden; }
   stroke-linejoin:round;
 }
 .pmap .st-done, .pmap .st-exempt { --c:var(--success); --soft:var(--success-soft); }
+.pmap .st-taking { --c:var(--primary); --soft:var(--primary-soft); }
 .pmap .st-conditional, .pmap .st-afterA { --c:var(--warning); --soft:var(--warning-soft); }
 .pmap .st-retake { --c:var(--danger); --soft:var(--danger-soft); }
 .pmap .st-blocked { --c:var(--border-strong); --soft:var(--surface-2); }
@@ -417,6 +418,7 @@ body:has(dialog.pmap[open]) { overflow:hidden; }
 }
 .pmap .pm-list li > p.li-why { color:var(--text); }
 .pmap .pm-list .st-done .li-st, .pmap .pm-list .st-exempt .li-st { --c:var(--success); --soft:var(--success-soft); }
+.pmap .pm-list .st-taking .li-st { --c:var(--primary); --soft:var(--primary-soft); }
 .pmap .pm-list .st-conditional .li-st, .pmap .pm-list .st-afterA .li-st {
   --c:var(--warning);
   --soft:var(--warning-soft);

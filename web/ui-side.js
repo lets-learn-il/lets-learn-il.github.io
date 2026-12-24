@@ -153,7 +153,7 @@ export function renderSide(res) {
   const locked = (s) => ids.filter((id) => st(id) === s);
   // a blocked course offers its outside-program alternatives (J3)
   const rows = (list, ask) => `<ul
-    class="locked">${list.map((id) => `<li data-course-id="${esc(id)}">${icon(st(id) === 'noHours' ? 'info' : 'lock')}<div><b>${nameHtml(app.data.courses[id].name)}</b><p>${
+    class="locked">${list.map((id) => `<li data-course-id="${esc(id)}">${icon(['noHours', 'taking'].includes(st(id)) ? 'info' : 'lock')}<div><b>${nameHtml(app.data.courses[id].name)}</b><p>${
       pc.statuses[id].reasons.map(esc).join('<br>')}</p>${ask ? outsideBoxes(id, `side-${id}`) : ''}</div></li>`).join('')}</ul>`;
   // the search finished without a plan: say so, step 4 says why
   const noPlan = ui.last && !ui.last.results.some((r) => resCourses(r).length);
@@ -180,6 +180,7 @@ export function renderSide(res) {
     )}
     ${listsHtml}
     ${details('specOthers', `התמחויות אחרות (${specN})`, spec.map(({ l, ids }) => `<h4>${esc(listTitle(l))} (${ids.length})</h4>${cards(ids)}`).join(''), specN)}
+    ${details('taking', `לומדים עכשיו בסמסטר א׳ (${locked('taking').length})`, rows(locked('taking')), locked('taking').length)}
     ${details('blocked', `${icon('lock')} חסומים (${locked('blocked').length})`, rows(locked('blocked'), true), locked('blocked').length)}
     ${details('noHours', `${NO_HOURS_TEXT} (${locked('noHours').length})`, rows(locked('noHours')), locked('noHours').length)}
     ${details('notOffered', `לא נלמד בסמסטר (${locked('notOffered').length})`, rows(locked('notOffered')), locked('notOffered').length)}

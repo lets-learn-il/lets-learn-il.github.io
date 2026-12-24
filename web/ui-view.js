@@ -15,6 +15,7 @@ import {
   summerPinned,
   setEditSaveFailed
 } from './app.js';
+import { takingNotice } from './ui-taking.js';
 import { progress, studyYear, passedWarnings, afterANotes, afterAGroups, afterAText, afterAShort } from './rules.js';
 import { approvedOn } from './settings.js';
 import { unlockCounts } from './solver-core.js';
@@ -364,6 +365,7 @@ export function renderView() {
       ? `<p class="notice a-after">${icon('info')}<span>${esc(afterAShort(afterA.length))} <button type="button" class="a-which" data-act="detailsGo"
           data-to="aAfterA" data-k="aWhich">אילו?</button></span></p>`
       : '') +
+    takingNotice() +
     (missing.length ? note('alert', `לא נכנס לאף סמסטר: ${missing.join(', ')}`) : '');
 
   // in the alternatives column and in "פרטים"; with no alternatives to hold them (a search that found nothing) here, so the setting stays reachable

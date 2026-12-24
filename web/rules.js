@@ -278,14 +278,16 @@ export function retakeNotice(data, cls, state, name) {
 
 // Year view, and "רק ב׳" given the א׳ file (dataA): a blocked course offered in ב׳ whose missing prerequisites are
 // candidates in א׳ becomes afterA (second classify pass with those א׳ candidates counted as passed). Pure; searchYear
-// reclassifies ב׳ with the real א׳ result.
+// reclassifies ב׳ with the real א׳ result. "רק ב׳" once the student said what they are taking in א׳ (state.taking, an array): only those count as
+// passed for ב׳, and they are not offered again (status taking); null = never asked, so every א׳ candidate counts.
 export function withAfterA(data, state, cls, dataA = null) {
   const single = data.semester === 'ב' && !!dataA;
   if (data.semester !== 'שנה' && !single) return cls;
   const all = single ? { ...cls.statuses, ...classify(dataA, state).statuses } : cls.statuses; // א׳ decides its candidates
   const inA = (id) => (single ? !!dataA.courses[id]?.offered : data.courses[id].semesters?.includes('א'));
   const inB = (c) => (single ? c.offered : c.semesters?.includes('ב'));
-  const candA = new Set(Object.keys(all)
+  const taking = single && state.taking ? state.taking.filter((id) => cls.statuses[id] && !['done', 'exempt'].includes(cls.statuses[id].status)) : null;
+  const candA = new Set(taking ?? Object.keys(all)
     .filter((id) => ['retake', 'available', 'conditional'].includes(all[id].status) && inA(id)));
   const second = classify(data, { ...state, passed: [...(state.passed ?? []), ...candA] }).statuses;
   const of = (st) => Object.keys(all).filter((id) => all[id].status === st);
@@ -293,7 +295,17 @@ export function withAfterA(data, state, cls, dataA = null) {
   const statuses = { ...cls.statuses };
   for (const [id, s] of Object.entries(cls.statuses)) {
     const c = data.courses[id];
-    if (s.status !== 'blocked'
+    if (taking && candA.has(id)) {
+      statuses[id] = { status: 'taking', reasons: ['לומדים אותו עכשיו, בסמסטר א׳'] };
+      continue;
+    }
+    // a corequisite taken in א׳ is not in the ב׳ plan to go with: what is still owed is what the second pass says
+    const coMet = taking && s.missingParallel && (second[id].missingParallel?.length ?? 0) < s.missingParallel.length;
+    if (coMet && s.status === 'retake') {
+      statuses[id] = second[id];
+      continue;
+    }
+    if (!(s.status === 'blocked' || coMet)
       || !inB(c)
       || !['available', 'conditional'].includes(second[id].status)) continue;
     // a group per open prerequisite: its alternatives that are א׳ candidates (passing any one of them is enough)
@@ -302,7 +314,7 @@ export function withAfterA(data, state, cls, dataA = null) {
       .map((p) => p.anyOf.map((a) => ({ id: a.id, name: a.name, inA: candA.has(a.id) })).filter((a) => all || a.inA))
       .filter((g) => g.some((a) => a.inA));
     const before = waits('קדם');
-    const names = [...new Set(before.flat().map((a) => a.name))];
+    const names = [...new Set((before.length ? before : waits('מקביל')).flat().map((a) => a.name))];
     // a corequisite still owed in ב׳ stays: on a single ב׳ file these statuses go straight to the solver
     const par = second[id].missingParallel;
     statuses[id] = {
@@ -337,7 +349,8 @@ export function afterAGroups(cls, ids) {
     const co = (s.afterCo ?? []).filter((g) => !g.some((a) => ids.includes(a.id))); // no alternative of it is in the plan
     for (const g of [...(s.after ?? []), ...co]) {
       const from = g.filter((a) => a.inA); // the alternatives that א׳ would have to give
-      seen.set(from.map((a) => a.id).join('\0'), from.map((a) => a.name));
+      const names = [...new Set(from.map((a) => a.name))]; // two ids of one course (another department's) are one name
+      seen.set(names.join('\0'), names);
     }
   }
   return [...seen.values()];
@@ -350,6 +363,7 @@ export const afterAShort = (n) => `התכנון של ב׳ מניח שתעברו 
 export function setStatus(state, id, st) {
   const was = state.passed.includes(id) ? 'passed' : state.failed[id] ? 'failed' : 'none';
   if (state.assumed) state.assumed = state.assumed.filter((x) => x !== id); // the student has now said so
+  if (state.taking && st !== 'none') state.taking = state.taking.filter((x) => x !== id); // it has a result: no longer being taken
   // a grade belongs to its outcome: a pass grade is not a failing grade, nor the other way round ("not taken" has none)
   if (st !== was && state.grades) delete state.grades[id];
   state.passed = state.passed.filter((x) => x !== id);

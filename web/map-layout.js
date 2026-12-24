@@ -48,7 +48,7 @@ export const asideIds = (data, statuses, choices = {}, specs = []) => {
       !req.has(id) &&
       !sp.elective.has(id) &&
       !['must', 'optional'].includes(choices[id]) &&
-      !['done', 'exempt', 'retake'].includes(statuses[id]?.status)
+      !['done', 'exempt', 'retake', 'taking'].includes(statuses[id]?.status)
   );
 };
 

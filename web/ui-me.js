@@ -67,6 +67,7 @@ function chipA(id, k, nm, st, n) {
           ? `<label class="check"><input type="checkbox" data-chg="failedBefore" data-id="${esc(id)}" data-k="fb-${esc(k)}"
               aria-label="${esc(`נכשלתי בעבר ב${nm}`)}"${n ? ' checked' : ''}> נכשלתי בעבר בקורס זה</label>` : ''}</div>` : ''}
       ${n ? seg(`fc-${k}`, st === 'passed' ? 'כמה פעמים?' : 'כמה פעמים נכשלתי?', FAILS, n, `data-chg="failCount" data-id="${esc(id)}"`, true) : ''}
+      ${st !== 'passed' && s.taking?.includes(id) ? '<span class="tag">לומדים עכשיו</span>' : ''}
       ${st === 'none' && askOutside.has(id) ? outsideBoxes(id, k) : ''}`;
   return `<div class="crs a-crs c${colors.get(id) ?? 7}" data-st="${exempt ? 'exempt' : st}">${courseRowA(
     `record-more-${k}`, id, c,

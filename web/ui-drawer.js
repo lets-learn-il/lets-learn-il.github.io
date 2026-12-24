@@ -1,6 +1,7 @@
 // The preferences page (step 3: preferences and friends) and the registration drawer.
 import { app, esc, seatsAt, DEFAULT, boardStatus } from './app.js';
 import { SEMESTER_DATES, semesterBegan } from './ics.js';
+import { takingNote } from './ui-taking.js';
 import { advisorBlocks, advisorHtml } from './advisor.js';
 import { advisorPdfButton, advisorPdfNote, dropAdvisorPdf, syncAdvisorPdf } from './ui-advisor-pdf.js';
 import {
@@ -173,7 +174,7 @@ function prefsPanel() {
 export function scopeNote(name = 'scope') {
   const { state, data, sem } = app,
     began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
-  if (!began) return '';
+  if (!began) return takingNote();
   const [, m, d] = began.start.split('-').map(Number);
   return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳.</span>
     <button type="button" class="btn" data-act="planB" data-name="${esc(name)}" data-k="planB">לתכנן רק את ב׳</button></p>`;
