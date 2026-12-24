@@ -89,7 +89,9 @@ const askResults = (ids) =>
     title: 'מה עברתם בסמסטר א׳?',
     line: 'קורס שנכשלתם בו יוצע שוב, אם הוא נלמד בב׳. מה שעוד אין לו ציון אפשר לעדכן אחר כך.',
     ok: 'שמירה',
-    body: `<div class="a-pass-all"><span>מסמנים כל קורס, או:</span><button type="button" class="btn" data-tk="passed">עברתי את כולם</button></div>${ids.map((id) => seg(`tkr-${id}`, nameOf(id), RESULTS, 'wait', `data-id="${esc(id)}"`, true)).join('')}`,
+    body: `<div class="a-pass-all"><span>מסמנים כל קורס, או:</span>
+      <button type="button" class="btn" data-tk="passed">עברתי את כולם</button></div>
+      ${ids.map((id) => seg(`tkr-${id}`, nameOf(id), RESULTS, 'wait', `data-id="${esc(id)}"`, true)).join('')}`,
     read: (dlg) => [...dlg.querySelectorAll('input:checked')].map((i) => [i.dataset.id, i.value])
   });
 

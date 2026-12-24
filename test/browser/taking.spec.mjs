@@ -93,9 +93,11 @@ test('after א׳: the results; failed comes back to ב׳, no grade yet stays', a
     return takingChoices(app.sem['א'], app.state, 2).groups[0].ids.filter((id) => app.sem['ב'].courses[id].offered).slice(0, 3);
   });
   assert.equal(ids.length, 3);
-  await page.evaluate((x) => {
-    const s = JSON.parse(localStorage.getItem('afeka-sched-v1'));
-    localStorage.setItem('afeka-sched-v1', JSON.stringify({ ...s, scope: 'ב', taking: x }));
+  // through the page's own state: its first search may still end and save, over a value written straight to the storage
+  await page.evaluate(async (x) => {
+    const { app, save } = await import('/app.js');
+    Object.assign(app.state, { scope: 'ב', taking: x });
+    save();
   }, ids);
   await page.clock.setFixedTime(new Date(`${AFTER}T12:00:00+02:00`));
   await page.reload();
