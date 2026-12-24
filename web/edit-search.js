@@ -1,5 +1,5 @@
 // The edit page's search (spec: "Search"): the edit state becomes one `search` call. No DOM.
-import { classify } from './rules.js';
+import { statusesNow } from './rules.js';
 import { toMin, searchAll, pinsWithoutSplit, promisedParts } from './solver-core.js';
 import { splitLine, hoursText } from './ui-text.js';
 import { lessonsOf } from './edit-state.js';
@@ -54,7 +54,7 @@ function missingKeys(id, data, statuses) {
   });
 }
 
-const statusesOf = (data, record) => classify(data, record ?? {}).statuses;
+const statusesOf = (data, record) => statusesNow(data, record ?? {});
 
 // Parallel requirements the student's schedule already lacked when loaded (they are registered to it): accepted as met.
 export function acceptedParallel(edit, data, record) {

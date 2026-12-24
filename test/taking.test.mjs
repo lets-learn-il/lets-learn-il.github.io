@@ -1,7 +1,11 @@
 // "מה לומדים עכשיו בסמסטר א׳?" (web/taking.js, rules.js withAfterA with state.taking): a plan of ב׳ alone made while א׳ runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, withAfterA, afterANotes, setStatus, modeFor } from '../web/rules.js';
+import { classify, withAfterA, afterANotes, setStatus, modeFor, statusesNow } from '../web/rules.js';
+import { editQuery } from '../web/edit-search.js';
+import { searchCourses } from '../web/course-search.js';
+import { addableCourses, blockedLines, parallelPrompts } from '../web/ui-edit.js';
+import { readFileSync } from 'node:fs';
 import { takingChoices, registeredInA, takingAsk } from '../web/taking.js';
 import { normalize } from '../web/app.js';
 import { advisorBlocks } from '../web/advisor.js';
@@ -113,4 +117,51 @@ test('the advisor summary names them', () => {
   const lines = (taking) => advisorBlocks({ state: rec({ taking }), data: B, res: null, cls: null, catalog: null }).map((b) => b.t ?? '');
   assert.ok(lines(['INTRO', 'CALC']).includes('קורסים שאני לומד/ת עכשיו, בסמסטר א׳: מבוא, חשבון'));
   assert.ok(!lines([]).some((t) => t.includes('עכשיו')));
+});
+
+// ---------- the improve page: a schedule of ב׳ ----------
+const REAL = (sem) => JSON.parse(readFileSync(new URL(`./fixtures/real/2027-${sem}/30-2026.json`, import.meta.url), 'utf8'));
+const lesson = (course, group = `${course}1`) => ({ course, name: NAME[course], type: 'הרצאה', group, day: 1, start: '09:00', end: '10:50' });
+const edit = (over = {}) => ({
+  registered: false, owned: [], original: [], baseline: [], movable: [], removed: [], added: [], swaps: {}, goal: {}, dataset: { sem: 'ב' }, ...over
+});
+const grp = (id) => ({
+  id: `${id}1`, type: 'הרצאה', primary: true, linked: [], full: false, lecturer: '', exams: [], meetings: [{ day: 1, start: '09:00', end: '10:50', room: '' }]
+});
+const withGroups = (d) => ({ ...d, courses: Object.fromEntries(Object.entries(d.courses).map(([id, c]) => [id, { ...c, groups: c.offered ? [grp(id)] : [] }])) });
+const BG = withGroups(B);
+
+test('improve: what follows a course taken now is open, the course itself is not offered, and never asked changes nothing', () => {
+  const now = rec({ taking: ['INTRO'] }), s = statusesNow(BG, now);
+  assert.deepEqual([s.INTRO.status, s.OOP.status, s.TOOL.status], ['taking', 'afterA', 'blocked']);
+  assert.deepEqual(addableCourses(BG, s, edit()).map((c) => c.id).sort(), ['EXTRA', 'LAB', 'OOP']);
+  assert.deepEqual(blockedLines(edit({ baseline: [lesson('OOP')] }), BG, s), []);
+  for (const taking of [null, []]) assert.deepEqual(statusesNow(BG, rec({ taking })), classify(BG, rec()).statuses);
+  assert.deepEqual(statusesNow(A, now), classify(A, now).statuses); // a schedule of א׳ itself: as the record says
+});
+
+test('improve: the search says why, and a corequisite taken now is not asked for again', () => {
+  const now = rec({ taking: ['INTRO'] });
+  const row = (text) => searchCourses(
+    { data: { 'ב': BG }, sem: 'ב', statuses: statusesNow(BG, now), week: [], inSchedule: new Set(), owned: [] }, { text }
+  ).list[0];
+  assert.deepEqual([row('עצמים').open, row('עצמים').why], [true, 'אפשר בסמסטר ב׳ אחרי מבוא']);
+  assert.deepEqual([row('מבוא').open, row('מבוא').why], [false, 'לומדים אותו עכשיו, בסמסטר א׳']);
+  assert.deepEqual([row('מעבדה').open, row('מעבדה').needs], [true, '']);
+  const added = edit({ added: ['LAB'] });
+  assert.equal(editQuery(added, BG, now).statuses.LAB.missingParallel, undefined);
+  assert.deepEqual(editQuery(added, BG, rec()).statuses.LAB.missingParallel, [['INTRO']]);
+  const both = edit({ baseline: [lesson('INTRO'), lesson('LAB')] });
+  assert.equal(parallelPrompts(both, BG, 'INTRO', now).length, 0);
+  assert.equal(parallelPrompts(both, BG, 'INTRO', rec()).length, 1);
+});
+
+test('improve: on the real files it reads the same as "רק ב׳" does with the א׳ file', () => {
+  const [a, b] = [REAL(1), REAL(2)], base = rec({ profile: { year: 1, amirnet: 134 }, outsideDone: [] });
+  const open = classify(a, base).statuses, first = a.lists.filter((l) => /שנה א/.test(l.name)).flatMap((l) => l.courses);
+  const now = { ...base, taking: first.filter((id) => ['available', 'conditional'].includes(open[id]?.status)) };
+  assert.ok(now.taking.length > 3);
+  const s = statusesNow(b, now), before = classify(b, now).statuses;
+  assert.deepEqual(s, withAfterA(b, now, classify(b, now), a).statuses);
+  assert.ok(Object.keys(s).filter((id) => before[id].status === 'blocked' && s[id].status === 'afterA').length > 5);
 });

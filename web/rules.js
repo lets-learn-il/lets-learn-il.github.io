@@ -331,6 +331,14 @@ export function withAfterA(data, state, cls, dataA = null) {
   return { ...cls, statuses };
 }
 
+// The improve page on a schedule of ב׳: the same courses taken now count there too, once the student said what they are (null = never asked: the
+// record as it is). The page may hold no א׳ file, and with an answer withAfterA reads nothing from one but what is done, so the ב׳ file stands for it.
+export function statusesNow(data, state) {
+  const cls = classify(data, state);
+  return (takenNow(data, state) ? withAfterA(data, state, cls, data) : cls).statuses;
+}
+export const takenNow = (data, state) => (data.semester === 'ב' && state.taking?.length ? state.taking : null);
+
 // The warning of a ב׳ plan that counts on א׳: the year pair (solver-core searchYear) and "רק ב׳" say it in these words.
 // groups: one array of alternative names per prerequisite ("X או Y": passing either is enough).
 export const afterAText = (groups) => `התכנון של ב׳ מניח שעוברים את ${groups.map((g) => g.join(' או ')).join(', ')} בא׳`;

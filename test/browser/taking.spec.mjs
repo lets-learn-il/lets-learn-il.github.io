@@ -137,3 +137,29 @@ test('the first run: a first-year student is asked over the card, and the pass g
   assert.equal(await page.locator('[data-k="fr-scope-ב"]').isChecked(), true);
   assert.equal(await page.locator('.a-fr-card[data-step="prefs"] .scope-taking').count(), 1);
 });
+
+for (const size of ['phone', 'desktop'])
+  test(`${size}: the improve page on a ב׳ schedule opens what follows a course taken now, and can add it`, async (t) => {
+    // 30135 (statics) needs 90901 (calculus 1), which is taken in א׳
+    const own = { course: '90904', name: 'קורס', type: 'הרצאה', group: '', day: 1, start: '08:00', end: '08:50' };
+    const edit = {
+      v: 1, dataset: { year: 2027, sem: 'ב', program: 30, startYear: 2026 }, registered: false, owned: [], original: [own], baseline: [own], movable: [], goal: {}
+    };
+    const run = async (taking) => {
+      const page = await on(t, NOW, size, { passed: [], profile: { ...STUDENT.profile, year: 1 }, taking }, { 'afeka-sched-v1-edit': JSON.stringify(edit) });
+      await page.goto(`${page.url().split('#')[0]}#edit/changes`);
+      await page.locator('[data-ed="openSearch"]').click();
+      await page.locator('#csText').fill('30135');
+      const row = page.locator('.cs-course', { hasText: '30135' });
+      await row.waitFor();
+      return { page, row };
+    };
+    const before = await run(null);
+    assert.match(await before.row.innerText(), /חסרה דרישת קדם/);
+    assert.equal(await before.row.locator('[data-ed="csAdd"]').count(), 0);
+    const { page, row } = await run(['90901']);
+    assert.match(await row.innerText(), /אפשר בסמסטר ב׳ אחרי/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    await row.locator('[data-ed="csAdd"]').first().click();
+    await page.waitForFunction(() => /30135/.test(JSON.stringify(JSON.parse(localStorage.getItem('afeka-sched-v1-edit')))));
+  });

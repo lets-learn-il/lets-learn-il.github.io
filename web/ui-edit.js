@@ -7,7 +7,7 @@ import { askConfirm } from './ui-dialog.js';
 import { whenReleased } from './press.js';
 import { countUse, countBuild } from './usage.js';
 import { tidyExams } from './exams.js';
-import { classify } from './rules.js';
+import { statusesNow, takenNow } from './rules.js';
 import { kinds, overlaps, displayData, summaryLine, changeText, splitOnlySwaps, FIXED } from './edit-search.js';
 import { reqContext, reqMet } from './rules.js';
 import { groupNumber, lecturerText, ago, YEDION_HINT, SPLIT_NOTE, SPLIT_TAG, splitLine, courseCount, shareText, heb, panelTourBtn } from './ui-text.js';
@@ -137,7 +137,7 @@ function searchCtx(st) {
   return {
     // the week the board shows (a proposal, the original, or the schedule with its pending changes): the tags must agree with what is on screen
     data: app.sem, foreign: V.s.foreign, sem, week: pr ? pr.lessons : zero ? st.baseline : effectiveLessons(st, data), inSchedule,
-    statuses: classify(data, app.state).statuses,
+    statuses: statusesNow(data, app.state),
     registered: st.registered, owned: st.owned, split: !!app.state.constraints.split, profile: app.state.profile
   };
 }
@@ -299,7 +299,8 @@ export function overlapMessage(edit, lessons, data) {
 // Removing `course` while another baseline course needs it in parallel: one question per such course (yes removes both).
 export function parallelPrompts(edit, data, course, record = null) {
   const gone = new Set(edit.removed), ids = [...new Set(edit.baseline.map((l) => l.course))];
-  const ctx = record && reqContext(record);
+  // a course taken now, in א׳, meets it for a schedule of ב׳
+  const ctx = record && reqContext({ ...record, passed: [...(record.passed ?? []), ...(takenNow(data, record) ?? [])] });
   // the requirement fails once `course` goes: no other alternative in the schedule, none passed already
   const needs = (p) =>
     p.kind === 'מקביל' && p.anyOf.some((a) => a.id === course) && !(ctx && reqMet(p, ctx)) &&
@@ -676,7 +677,7 @@ function stepTwoBase(st) {
   const data = dataOf(st.dataset.sem), props = V.result?.proposals ?? [];
   V.i = Math.min(V.i, props.length);
   const pr = V.i > 0 ? props[V.i - 1] : null, zero = !pr && props.length > 0; // 0: the baseline as it is, no pending edits drawn
-  return { data, props, pr, zero, statuses: classify(data, app.state).statuses };
+  return { data, props, pr, zero, statuses: statusesNow(data, app.state) };
 }
 
 // Design A, step 2: the controls and the answer are the tool, the week is the board. The proposals stay with the controls (no "week first" order).
@@ -740,7 +741,7 @@ function refreshOneA() {
 function boardOne(st) {
   const now = loadedNow(st);
   if (!now) return '<p class="hint edit-empty">המערכת שתטענו תופיע כאן, שבוע אחד על הלוח.</p>';
-  const { week, days } = weekOf(now.st, now.data, null, now.zero, classify(now.data, app.state).statuses);
+  const { week, days } = weekOf(now.st, now.data, null, now.zero, statusesNow(now.data, app.state));
   return `<h3 id="editWeekTitle" class="sr" tabindex="-1">השבוע שלי</h3>
     <div class="daysel" id="editDays" role="group" aria-label="בחירת יום">${days}</div>
     <div id="editWeek" class="edit-week" inert>${week}</div>`;
