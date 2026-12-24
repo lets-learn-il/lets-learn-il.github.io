@@ -607,7 +607,6 @@
  },
  "46": {
   "name": "הנדסת מערכות מידע",
-  "status": "draft",
   "dept": 46,
   "deptName": "הנדסת מערכות מידע",
   "populations": ["הנדסת מערכות מידע"],
@@ -630,11 +629,10 @@
    "2027": { "url": "https://www.afeka.ac.il/media/mpeb3ve0/תכנית-לימודים-תשפז-הנדסת-ממידע-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
   },
   "official": { "year": 2027, "specCredits": { "2026": 20.5, "2027": 20.5 } },
-  "verified": false
+  "verified": true
  },
  "210": {
   "name": "הנדסת חשמל ומדעי המחשב",
-  "status": "draft",
   "dept": 21,
   "deptName": "הנדסת חשמל ומדעי המחשב",
   "populations": ["הנדסת חשמל ומדעי מחשב", "הנדסת חשמל", "מדעי המחשב"],
@@ -652,11 +650,10 @@
   "sources": {
    "2027": { "url": "https://www.afeka.ac.il/media/mmtlyxtf/חשמל-ומדמח-דו-חוגי-2026-03-03.pdf", "date": "2026-03-03" }
   },
-  "verified": false
+  "verified": true
  },
  "310": {
   "name": "הנדסה מכנית ומדעי המחשב",
-  "status": "draft",
   "dept": 31,
   "deptName": "הנדסה מכנית ומדעי המחשב",
   "populations": ["הנדסה מכנית", "מדעי המחשב"],
@@ -670,11 +667,10 @@
    "2027": { "url": "https://www.afeka.ac.il/media/qk3ltndh/מכנית-ומדמח-דו-חוגי-2026-03-03-נגיש.pdf", "date": "2026-03-03" }
   },
   "official": { "year": 2027, "full": [2027] },
-  "verified": false
+  "verified": true
  },
  "410": {
   "name": "הנדסת תעשייה וניהול ומדעי המחשב",
-  "status": "draft",
   "dept": 41,
   "deptName": "הנדסת תעשייה וניהול ומדעי המחשב",
   "populations": ["הנדסת תעשייה וניהול", "מדעי המחשב"],
@@ -688,6 +684,6 @@
    "2027": { "url": "https://www.afeka.ac.il/media/d3qllani/תוכנית-לימודים-תשפז-תעונ-ומדמח-דו-חוגי-2026-03-03-נגיש.pdf", "date": "2026-03-03" }
   },
   "official": { "year": 2027, "full": [2027] },
-  "verified": false
+  "verified": true
  }
 }
