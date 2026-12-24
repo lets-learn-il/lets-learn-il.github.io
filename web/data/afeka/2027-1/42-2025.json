@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T03:12:10.498Z",
+ "fetchedAt": "2026-12-24T13:05:10.966Z",
  "year": 2027,
  "startYear": 2025,
  "program": 42,
@@ -3586,7 +3586,7 @@
      "type": "סופי-מעבדה",
      "primary": true,
      "lecturer": "מר רוש גרגורי",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [],
      "meetings": [
