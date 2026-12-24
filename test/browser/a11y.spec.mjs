@@ -226,6 +226,7 @@ test('keyboard: Escape returns the focus to the opener, a focused map node shows
   await item.focus();
   await page.keyboard.press('Enter');
   await page.locator('#pmap[open]').waitFor();
+  await page.locator('#pmap .pm-svg.ready').waitFor({ timeout: 30000 }); // the map is hidden until its zoom library loads: Tab passes over it before that
   let onNode = false;
   for (let i = 0; i < 60 && !onNode; i++) {
     await page.keyboard.press('Tab');
