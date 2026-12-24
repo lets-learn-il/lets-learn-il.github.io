@@ -7,8 +7,15 @@ let browser;
 before(async () => { browser = await launch(); });
 after(() => browser?.close());
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('afeka-sched-v1')));
+// Before a reload: the first search has drawn the week, so the load of its engine (solver-worker.js) is not cut short, which WebKit reports as a
+// script error ("due to access control checks").
+const settled = async (page) => {
+  await page.locator('#week .blk').first().waitFor();
+  await page.waitForLoadState('networkidle');
+};
 const on = async (t, day, size, over = {}, more = {}) => {
   const page = await visitIn(browser, t, size, over && { ...DONE, 'afeka-sched-v1': JSON.stringify({ ...STUDENT, ...over }), ...more });
+  if (over) await settled(page); // a first visit has no week yet
   await page.clock.setFixedTime(new Date(`${day}T12:00:00+02:00`));
   await page.reload();
   return page;
@@ -86,7 +93,7 @@ test('a save already on "רק ב׳" is told on the board, and can answer there',
 test('after א׳: the results; failed comes back to ב׳, no grade yet stays', async (t) => {
   // three mandatory courses of year ב׳ that both semesters offer, from the frozen data
   const page = await on(t, NOW, 'desktop', { scope: 'year' });
-  await page.waitForFunction(async () => !!(await import('/app.js')).app.cls);
+  await settled(page);
   const ids = await page.evaluate(async () => {
     const { app } = await import('/app.js');
     const { takingChoices } = await import('/taking.js');
@@ -99,6 +106,7 @@ test('after א׳: the results; failed comes back to ב׳, no grade yet stays', a
     Object.assign(app.state, { scope: 'ב', taking: x });
     save();
   }, ids);
+  await settled(page);
   await page.clock.setFixedTime(new Date(`${AFTER}T12:00:00+02:00`));
   await page.reload();
   await page.locator('#semnote [data-act="takingResults"]').click();
