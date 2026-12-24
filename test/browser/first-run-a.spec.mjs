@@ -858,6 +858,8 @@ for (const size of ['phone', { width: 1920, height: 400 }])
     assert.ok(reach.ctlBottom <= reach.footTop + 1, `the last control (${reach.ctlBottom}) comes before the foot (${reach.footTop})`);
     await page.evaluate(() => scrollTo(0, 0));
     await page.evaluate(() => document.getElementById('lastCtl').focus());
+    // WebKit scrolls to the focus a frame or more later; a page that never scrolls fails the check below
+    await page.waitForFunction(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }, null, { timeout: 3000 }).catch(() => {});
     const focused = await page.evaluate(() => {
       const c = document.getElementById('lastCtl').getBoundingClientRect();
       return c.top >= 0 && c.bottom <= innerHeight;
