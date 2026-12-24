@@ -47,6 +47,13 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/dsuecwms/תכנית-לימודים-תשפז-תוכנה-יום-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 20, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "11": {
@@ -68,6 +75,13 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/pdvfu3gr/תכנית-לימודים-תשפז-מדעי-המחשב-יום-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "full": [2027] },
   "verified": true
  },
  "12": {
@@ -118,6 +132,13 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2025": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2026": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2027": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 15, "2025": 20, "2026": 22, "2027": 23 } },
   "verified": true
  },
  "19": {
@@ -139,6 +160,13 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09" },
+   "2027": { "url": "https://www.afeka.ac.il/media/vwnbbxm4/2026-04-30-תכנית-לימודים-תשפז-מדעי-הנתונים-יום-נגיש.pdf", "date": "2026-04-30" }
+  },
+  "official": { "year": 2027, "full": [2027] },
   "verified": true
  },
  "20": {
@@ -193,6 +221,13 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/xppj5rt2/תכנית-לימודים-תשפז-חשמל-יום-2026-11-24.pdf", "date": "2026-11-24" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 22.5, "2025": 23, "2026": 24, "2027": 24 } },
   "verified": true
  },
  "22": {
@@ -252,6 +287,13 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/54bpmkh0/תכנית-לימודים-תשפז-חשמל-ערב-2026-11-24.pdf", "date": "2026-11-24" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 21, "2025": 24, "2026": 19, "2027": 19 } },
   "verified": true
  },
  "30": {
@@ -312,6 +354,13 @@
    "minPrimaryGroups": 3
   },
   "cohorts": [2024, 2025, 2026, 2027],
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/k0hmlcki/תכנית-לימודים-תשפז-מכנית-יום-2026-11-25.pdf", "date": "2026-11-25" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 21.5, "2025": 27, "2026": 27, "2027": 27 } },
   "verified": true
  },
  "32": {
@@ -360,6 +409,13 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27" },
+   "2027": { "url": "https://www.afeka.ac.il/media/jejiahpe/תכנית-לימודים-תשפז-מכנית-ערב-2026-11-25.pdf", "date": "2026-11-25" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 29.5, "2026": 27, "2027": 27 } },
   "verified": true
  },
  "40": {
@@ -404,6 +460,13 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22" },
+   "2027": { "url": "https://www.afeka.ac.il/media/j5ejepmc/תכנית-לימודים-תשפז-תעונ-יום-2026-09-28.pdf", "date": "2026-09-28" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 21.5, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "42": {
@@ -448,6 +511,13 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22" },
+   "2027": { "url": "https://www.afeka.ac.il/media/ah5lv0vf/תכנית-לימודים-תשפז-תעונ-ערב-2026-09-28.pdf", "date": "2026-09-28" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 28, "2025": 21.5, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "50": {
@@ -486,6 +556,13 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03" },
+   "2027": { "url": "https://www.afeka.ac.il/media/iaxf3bjy/תכנית-לימודים-תשפז-הנדסה-רפואית-יום-2026-09-17.pdf", "date": "2026-09-17" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 17, "2025": 14.5, "2026": 17, "2027": 17 } },
   "verified": true
  },
  "112": {
@@ -507,6 +584,13 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/o1xn33vb/תכנית-לימודים-תשפז-מדעי-המחשב-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "full": [2026, 2027] },
   "verified": true
  }
 }

@@ -10,7 +10,8 @@ import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseProgram, parseGroups, parseDetails, parseExams, parseCourseExams, detailsSemester } from './parse.mjs';
 import { buildDataset, validate, compareToPrevious } from './build.mjs';
-import { officialDrift, OFFICIAL } from './audit.mjs';
+import { officialDrift } from './audit.mjs';
+import { cohortConfig, officialFrom, validatePrograms } from './programs.mjs';
 import { dataRules } from './check-real.mjs';
 import { listYears } from '../web/rules.js';
 import PROGRAMS from './programs.json' with { type: 'json' };
@@ -176,12 +177,13 @@ export async function writeResults({ results, statusFile, now, groupsAt }) {
 }
 
 // Program x cohort pairs to build. One pair (--program, --start), or with --all-programs every configured program and cohort (--programs 20,30 narrows it).
+// A draft is built only when it is named with --program: it never reaches the site by itself.
 export function unitsOf(opt, programs) {
   const wanted = opt.programs ? opt.programs.split(',').map(Number) : null;
   const ids = opt['all-programs']
     ? Object.keys(programs)
         .map(Number)
-        .filter((id) => !wanted || wanted.includes(id))
+        .filter((id) => (!wanted || wanted.includes(id)) && programs[id].status !== 'draft')
     : [Number(opt.program)];
   return ids.flatMap((program) => {
     const cfg = programs[program];
@@ -190,7 +192,7 @@ export function unitsOf(opt, programs) {
     return starts.map((start) => {
       const codes = Array.isArray(cfg.lists) ? cfg.lists : cfg.lists[start];
       if (!codes) throw new Error(`no list codes configured for program ${program} cohort ${start}`);
-      return { program, start, cfg, codes };
+      return { program, start, cfg: cohortConfig(cfg, start), codes };
     });
   });
 }
@@ -374,7 +376,7 @@ export async function writeCatalog(file, units, programs, year) {
       ...(years >= 2 ? { years } : {})
     });
   }
-  const next = catalogOrder([...old.filter((p) => !mine.has(p.id) && programs[p.id]), ...mine.values()]);
+  const next = catalogOrder([...old.filter((p) => !mine.has(p.id) && programs[p.id] && programs[p.id].status !== 'draft'), ...mine.values()]);
   const out = { ...(Number.isInteger(year) ? { year } : {}), programs: next }; // the site takes the academic year from here
   if (JSON.stringify(was) !== JSON.stringify(out)) {
     await mkdir(dirname(file), { recursive: true });
@@ -576,12 +578,14 @@ export async function run({
   if (opt['all-programs']) await writeCatalog(`${dataDir}/catalog.json`, units, programs, Number(opt.year));
   // Curriculum numbers that moved: a hint for a human, never a failed run (the deploy must not wait on it)
   const read = (p, y) => JSON.parse(readFileSync(`${dataDir}/${opt.year}-1/${p}-${y}.json`, 'utf8')); // written just above
-  if (opt['all-programs'] && Number(opt.year) === OFFICIAL.year)
-    officialDrift(read).forEach((w) => log(`WARN official ${w}`)); // the table is one year's curricula
+  if (opt['all-programs'])
+    officialDrift(read, officialFrom(programs, Number(opt.year))).forEach((w) => log(`WARN official ${w}`)); // empty in a year nobody compared yet
   return summary;
 }
 
 async function main() {
+  const invalid = validatePrograms(PROGRAMS);
+  if (invalid.length) throw new Error(`scripts/programs.json:\n${invalid.join('\n')}`);
   const { values: opt } = parseArgs({
     options: {
       year: { type: 'string', default: '2027' },

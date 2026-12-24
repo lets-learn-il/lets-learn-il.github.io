@@ -572,6 +572,12 @@ test('writeCatalog: lists the cohorts of the run, keeps programs that were not i
     [20],
     'a program taken out of the config leaves the catalog (61, 65)'
   );
+  await writeCatalog(file, [{ program: 30, start: 2026 }], { 20: { ...programs[20], status: 'draft' }, 30: programs[30] });
+  assert.deepEqual(
+    json(file).programs.map((p) => p.id),
+    [30],
+    'a program put back to draft leaves it too'
+  );
 });
 
 test('writeCatalog: takes the maximum list year across cohorts, omits partial years, keeps old years and skips unchanged writes', async () => {
