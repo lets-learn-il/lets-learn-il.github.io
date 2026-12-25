@@ -2,6 +2,25 @@
 import { TURN_ID_MAX } from './settings.js';
 const YEAR_LETTERS = { 'א': 1, 'ב': 2, 'ג': 3, 'ד': 4, 'ה': 5 }; // evening programs run five years
 
+// What a list is. The data says so in `role` when the program's config does (scripts/programs.json, listRoles); else its yedion name does, as the names
+// have been in every program so far. This is the only place that reads a list's name: 'year1'…'year5' | 'english' | 'humanities' | 'project' | null.
+export const LIST_ROLES = ['year1', 'year2', 'year3', 'year4', 'year5', 'english', 'humanities', 'project'];
+export function listRole(l) {
+  if (l.role) return l.role;
+  const name = l.name ?? '',
+    year = name.match(/שנה ([א-ה])['׳]/)?.[1];
+  if (year) return `year${YEAR_LETTERS[year]}`;
+  if (/אנגלית/.test(name)) return 'english';
+  if (/חברה ורוח/.test(name)) return 'humanities';
+  return /^פרויקט גמר/.test(name) ? 'project' : null;
+}
+export const listYear = (l) => Number(listRole(l)?.match(/^year(\d)$/)?.[1] ?? 0);
+// Every student of the program answers for it ("נושא חובה נוסף" has no role, only the word). A specialization's lists are the caller's to leave out.
+export const listRequired = (l) => {
+  const role = listRole(l);
+  return role ? role !== 'humanities' : /חובה/.test(l.name ?? '');
+};
+
 // Afeka english clearance (checked 2026-10-01): an English score of 85/100/120/134 exempts the first 1/2/3/4 courses;
 // Amirnet and the psychometric English section share one 50-150 scale (NITE Amirnet FAQ, 2026-08-12), so one field holds either.
 // exemption gives no credits.
@@ -99,8 +118,7 @@ export function summerOnly(statuses, summer, on) {
 // ponytail: profile.year only overrides the label; a real different cohort needs its own data file (data.startYear).
 // How many study years the program has: its last mandatory year list ("שנה ב'" in a two-year program). No program is
 // one year long, so fewer than two = partial data: four.
-export const listYears = (lists) => Math.max(0, ...(lists ?? [])
-  .map((l) => ' אבגדה'.indexOf(l.name.match(/שנה ([א-ה])'/)?.[1] ?? ' ')));
+export const listYears = (lists) => Math.max(0, ...(lists ?? []).map(listYear));
 export const yearsOf = (data) => {
   const n = listYears(data.lists);
   return n >= 2 ? n : 4;
@@ -385,10 +403,7 @@ export function setStatus(state, id, st) {
 // lists counts once).
 function earlierTally(data, state) {
   const passed = new Set(state.passed), year = studyYear(data, state), seen = new Set();
-  return (data.lists ?? []).filter((l) => {
-    const m = l.name.match(/חובה שנה (\S)'/);
-    return m && YEAR_LETTERS[m[1]] < year;
-  }).map((l) => ({
+  return (data.lists ?? []).filter((l) => listYear(l) && listYear(l) < year).map((l) => ({
     l,
     // seen.add returns the set (truthy): a course counts in the first list that has it
     got: l.courses.filter((id) => passed.has(id) && !seen.has(id) && seen.add(id))

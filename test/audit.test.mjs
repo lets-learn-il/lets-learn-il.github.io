@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { auditCohort, officialDrift, OFFICIAL } from '../scripts/audit.mjs';
+import { auditCohort, officialDrift } from '../scripts/audit.mjs';
 
 const course = (credits, offered = true, extra = {}) => ({
   name: 'c',
@@ -64,5 +64,9 @@ test('officialDrift: nothing while the cohorts match the curricula, one line per
     )[0],
     /30-2027.*ENOENT/
   );
-  assert.ok(OFFICIAL.spec[30].length === 4 && OFFICIAL.full.length > 0, 'the real table ships with the script');
+  assert.deepEqual(
+    officialDrift(() => mech(135), { spec: { 30: [null] }, years, full: [] }),
+    [],
+    'a cohort the program did not have is not checked'
+  );
 });

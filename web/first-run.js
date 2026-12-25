@@ -1,5 +1,7 @@
 // Design A's first-run pass (spec "Phase 3, first run"): its steps, pure, no DOM. The mark kept in storage (ui-common.js firstRun) names the step reached
 // by its number here (1..5); a first-year student has no "מה עברתי" step (nothing earlier to pass), so the number is not the position shown.
+import { listYear } from './rules.js';
+
 export const STEPS = ['start', 'passed', 'courses', 'prefs', 'friends'];
 export const STEP_NAME = { start: 'תנאים', passed: 'מה עברתי', courses: 'קורסים', prefs: 'מה חשוב לי', friends: 'חברים' };
 
@@ -44,7 +46,7 @@ export const yearsFor = (program, loaded = null) => loaded ?? (
 export const startReady = (draft, ask) => !!draft.t && (!ask.track || draft.p != null) && (!ask.year || draft.y != null);
 
 // ---- step 2 and the year change: the earlier years' mandatory courses, by year ----
-// The lists named "... שנה X'" for the years from `from` up to, not including, `to` (year numbers, 1 = א׳): [{ year, name, ids }], a course once, years with none left out.
+// The year lists (rules.js listYear) for the years from `from` up to, not including, `to` (year numbers, 1 = א׳): [{ year, name, ids }], a course once, years with none left out.
 // The student ticks what they passed in them (no silent filling in: spec "Phase 3").
 export function earlierYearLists(data, from, to) {
   const out = [],
@@ -52,7 +54,7 @@ export function earlierYearLists(data, from, to) {
   for (let y = Math.max(1, from); y < to; y++) {
     const name = ' אבגדה'[y];
     if (!name) break;
-    const ids = [...new Set((data.lists ?? []).filter((l) => l.name.includes(`שנה ${name}'`)).flatMap((l) => l.courses))].filter((id) => !seen.has(id));
+    const ids = [...new Set((data.lists ?? []).filter((l) => listYear(l) === y).flatMap((l) => l.courses))].filter((id) => !seen.has(id));
     ids.forEach((id) => seen.add(id));
     if (ids.length) out.push({ year: y, name, ids });
   }

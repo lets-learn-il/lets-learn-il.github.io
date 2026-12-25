@@ -5,6 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { progressInfo } from '../web/map-layout.js';
+import { listYear } from '../web/rules.js';
+import { officialFrom } from './programs.mjs';
+import PROGRAMS from './programs.json' with { type: 'json' };
 
 // One cohort: its datasets by semester ({ 'א': data, 'ב': data }) and its study year in the dataset's year. Returns finding strings.
 // Only the lists of the current study year and later: the earlier years' courses are rightly no longer offered to this cohort.
@@ -13,7 +16,7 @@ export function auditCohort(sems, studyYear = 1) {
     all = Object.values(sems);
   const offered = (id) => all.some((d) => d.courses[id]?.offered);
   const first = all[0],
-    mandatory = first.lists.filter((l) => ' אבגדה'.indexOf(l.name.match(/חובה שנה (\S)'/)?.[1] ?? ' ') >= studyYear);
+    mandatory = first.lists.filter((l) => listYear(l) >= studyYear);
   for (const l of mandatory) {
     const missing = l.courses.filter((id) => !first.courses[id] || !offered(id));
     if (missing.length)
@@ -49,33 +52,13 @@ export function auditCohort(sems, studyYear = 1) {
   return out;
 }
 
-// Values from Afeka's current curricula (תכנית לימודים תשפ״ז, page 2) and the yedion, as compared on 3.10.2026 (docs/superpowers/plans/2026-10-04-program-config-vs-afeka.md).
-// They depend on the scraped lists, so a yedion change is a warning in the nightly scrape, not a failing test that blocks the deploy.
-// spec: specialization credits per cohort (OFFICIAL.years), 160 minus the minCredits of the lists outside the specializations, every area at once.
-// full: cohorts whose electives list has minCredits 0, which still reach their degree total with every course passed.
-export const OFFICIAL = {
-  year: 2027, // the academic year these curricula are for: another year's scrape skips the check
-  years: [2024, 2025, 2026, 2027],
-  spec: {
-    30: [21.5, 27, 27, 27],
-    32: [23, 29.5, 27, 27],
-    20: [22.5, 23, 24, 24],
-    22: [21, 24, 19, 19],
-    10: [23, 20, 23, 23],
-    12: [15, 20, 22, 23],
-    40: [23, 21.5, 23, 23],
-    42: [28, 21.5, 23, 23],
-    50: [17, 14.5, 17, 17]
-  },
-  full: [
-    [11, 2027, 120],
-    [112, 2026, 120],
-    [112, 2027, 120],
-    [19, 2027, 120]
-  ],
-};
+// The values themselves are in scripts/programs.json (`official`): Afeka's current curricula (page 2) and the yedion, as compared on 3.10.2026
+// (docs/superpowers/plans/2026-10-04-program-config-vs-afeka.md). They depend on the scraped lists, so a yedion change is a warning in the nightly scrape,
+// not a failing test that blocks the deploy.
+// spec: specialization credits per cohort (in the order of `years`, null when the program had no such cohort), 160 minus the minCredits of the lists outside
+// the specializations, every area at once. full: cohorts whose electives list has minCredits 0, which still reach their degree total with every course passed.
 // read(program, startYear) -> dataset. Returns one line per cohort whose number moved (or whose file could not be read).
-export function officialDrift(read, { spec, years, full } = OFFICIAL) {
+export function officialDrift(read, { spec, years, full }) {
   const out = [],
     each = (label, fn) => {
       try {
@@ -86,7 +69,8 @@ export function officialDrift(read, { spec, years, full } = OFFICIAL) {
       }
     };
   for (const [id, want] of Object.entries(spec))
-    years.forEach((y, i) =>
+    years.forEach((y, i) => {
+      if (want[i] === null) return;
       each(`${id}-${y}`, () => {
         const d = read(Number(id), y),
           got = progressInfo(
@@ -96,8 +80,8 @@ export function officialDrift(read, { spec, years, full } = OFFICIAL) {
             d.specializations.map((s) => s.id)
           ).specLeft;
         return got === want[i] ? null : `נ״ז התמחות ${want[i]} בתוכנית הלימודים, ${got} מהידיעון`;
-      })
-    );
+      });
+    });
   for (const [id, y, total] of full)
     each(`${id}-${y}`, () => {
       const d = read(id, y),
@@ -123,10 +107,11 @@ function main() {
     }
     console.log(`## ${p.name} (${p.id})\n\n${rows.join('\n') || 'אין ממצאים.'}\n`);
   }
+  const official = officialFrom(PROGRAMS, year);
   const drift =
-    year === OFFICIAL.year
-      ? officialDrift((p, y) => read(1, p, y))
-      : [`הטבלה היא של ${OFFICIAL.year}, הנתונים של ${year}: לא נבדק.`];
+    official.years.length || official.full.length
+      ? officialDrift((p, y) => read(1, p, y), official)
+      : [`אין ב-programs.json מספרים רשמיים לשנת ${year}: לא נבדק.`];
   console.log(`## מול תוכניות הלימודים הרשמיות\n\n${drift.map((x) => `- ${x}`).join('\n') || 'הכל תואם.'}\n`);
 }
 

@@ -67,13 +67,13 @@ test('a program missing from programs.json is skipped, not a crash', () => {
 test('the shipped settings: every section-21 conflict fills plan, yedion and tool; one sheet per department', () => {
   const st = cleanSettings(JSON.parse(readFileSync(new URL('../web/settings.json', import.meta.url), 'utf8')));
   const progs = JSON.parse(readFileSync(new URL('../scripts/programs.json', import.meta.url), 'utf8'));
-  for (const id of [22, 20, 32, 12, 11, 112, 19]) {
+  for (const id of Object.keys(st.programs)) {
     for (const c of st.programs[id].conflicts)
       for (const k of ['plan', 'yedion', 'tool']) assert.ok(c[k], `${id} has ${k}`);
   }
   assert.deepEqual(
     sheets(st, progs).map((s) => s.dept),
-    [10, 11, 19, 20, 30]
+    [10, 11, 19, 20, 21, 30, 31, 41, 46]
   );
 });
 

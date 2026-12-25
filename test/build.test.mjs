@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildDataset, validate, normLecturer, compareToPrevious } from '../scripts/build.mjs';
+import { buildDataset, validate, normLecturer, compareToPrevious, populationName } from '../scripts/build.mjs';
 
 const g = (id, extra = {}) => ({
   id,
@@ -19,7 +19,8 @@ const base = () => ({
   startYear: 2026,
   program: 30,
   semester: 'א',
-  department: 'מכנית',
+  populations: ['הנדסה מכנית'],
+  knownPopulations: ['הנדסה מכנית', 'הנדסת חשמל'],
   fetchedAt: '2026-10-01T00:00:00Z',
   lists: [
     {
@@ -119,6 +120,71 @@ test('buildDataset: a group that falls out is named in the warnings, and one of 
   assert.match(text, /90903: group\(s\) without meetings dropped.*w1/);
   assert.match(text, /90903: group\(s\) with meetings in two semesters dropped.*w2/);
   assert.doesNotMatch(text, /w3/);
+});
+
+// Builds one course whose requirement rows carry `rows` (each its own requirement, unless `same`), for a program of `populations`: which rows stay, and the warnings.
+const rowsKept = (populations, rows, same = false) => {
+  const input = base(),
+    warnings = [];
+  input.raw['90903'].details.prereqs = rows.map((population, i) => ({ kind: 'קדם', population, names: [same ? 'דרישה' : `דרישה ${i}`] }));
+  const known = ['הנדסת חשמל', 'מדעי המחשב', 'מדעי הנתונים', 'הנדסת תוכנה', 'הנדסת תעשייה וניהול', 'הנדסת תעשייה וניהול ומדעי מחשב'];
+  const d = buildDataset({ ...input, populations, knownPopulations: known, warnings });
+  const names = d.courses['90903'].prereqs.map((p) => p.anyOf[0].name);
+  return { kept: same ? names : names.map((n) => Number(n.split(' ')[1])), warnings: warnings.filter((w) => w.includes('population')) };
+};
+
+test('a list whose name says nothing carries its role from the config', () => {
+  const { lists } = buildDataset({ ...base(), listRoles: { 30002: 'humanities' } });
+  assert.deepEqual(
+    lists.map((l) => l.role),
+    [undefined, 'humanities']
+  );
+  assert.equal(Object.hasOwn(lists[0], 'role'), false);
+});
+
+test('credits of a course with no page this year come from the plan, and the file says so', () => {
+  const input = base(),
+    warnings = [];
+  input.raw['20816'].details = null;
+  const creditOverrides = { 20816: { credits: 5, source: '2026' }, 90903: { credits: 4, source: '2026' } };
+  const { courses } = buildDataset({ ...input, creditOverrides, warnings });
+  assert.equal(courses['20816'].credits, 5);
+  assert.equal(courses['20816'].creditsSource, 'plan');
+  assert.equal(courses['90903'].credits, 5, 'the page of the course wins');
+  assert.equal(Object.hasOwn(courses['90903'], 'creditsSource'), false);
+  assert.deepEqual(
+    warnings.filter((w) => w.includes('override')),
+    ['90903: credit override not needed, the course page says 5 (the plan: 4)']
+  );
+});
+
+test('populationName: the name without the word before it', () => {
+  assert.equal(populationName('מחלקה : הנדסת חשמל'), 'הנדסת חשמל');
+  assert.equal(populationName(' מחלקה:  הנדסת   חשמל '), 'הנדסת חשמל');
+  assert.equal(populationName('מסלול : משהו חדש'), 'מסלול : משהו חדש', 'another kind of row keeps its whole text');
+  assert.equal(populationName(''), '');
+});
+
+test('populations match exactly, not as a part of a longer name', () => {
+  assert.deepEqual(
+    rowsKept(['הנדסת תעשייה וניהול'], ['מחלקה : הנדסת תעשייה וניהול ומדעי מחשב', 'מחלקה : הנדסת תעשייה וניהול']),
+    { kept: [1], warnings: [] }
+  );
+});
+
+test('a double major gets the rows of both programs, and the rows for everyone', () => {
+  assert.deepEqual(rowsKept(['הנדסת חשמל', 'מדעי המחשב'], ['מחלקה : מדעי המחשב', '', 'מחלקה : מדעי הנתונים']).kept, [0, 1]);
+});
+
+test('an unknown population is kept and warned about: a requirement never disappears quietly', () => {
+  const { kept, warnings } = rowsKept(['הנדסת חשמל'], ['מסלול : משהו חדש']);
+  assert.deepEqual(kept, [0]);
+  assert.match(warnings[0], /90903.*unknown population.*משהו חדש/);
+});
+
+test('the same requirement from two populations of the program appears once', () => {
+  assert.equal(rowsKept(['הנדסת תוכנה', 'מדעי המחשב'], ['מחלקה : הנדסת תוכנה', 'מחלקה : מדעי המחשב'], true).kept.length, 1);
+  assert.equal(rowsKept(['הנדסת תוכנה'], ['מחלקה : הנדסת תוכנה', 'מחלקה : הנדסת תוכנה'], true).kept.length, 2, 'a row the yedion repeats stays as it is today');
 });
 
 test('buildDataset resolves prereq names to ids, keeps unknown names as id:null, filters other departments', () => {
@@ -726,7 +792,7 @@ test('real exam page: the build attaches exams to a real data file, and the solv
     details: { credits: c.credits, prereqs: c.prereqs.map((p) => ({ kind: p.kind, population: '', names: p.anyOf.map((a) => a.name) })) }
   }]));
   const lists = real.lists.map((l) => ({ ...l, courses: l.courses.map((id) => ({ id, name: real.courses[id]?.name ?? id, offered: true })) }));
-  const d = buildDataset({ ...real, department: 'מכנית', lists, raw, exams });
+  const d = buildDataset({ ...real, populations: ['הנדסה מכנית'], lists, raw, exams });
   assert.equal(d.examsPublished, true);
   const withExam = Object.entries(d.courses).filter(([, c]) => c.groups.some((g) => g.primary && g.exams.some((e) => e.moed === 1)));
   assert.ok(withExam.length >= 5, `courses with a moed א exam: ${withExam.length}`);

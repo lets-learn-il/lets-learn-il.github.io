@@ -81,6 +81,23 @@ test('a present seatsLeft must be a non-negative integer', () => {
   assert.match(errors.join(), /seatsLeft/);
 });
 
+test("a list's role is optional and must be one the site knows", () => {
+  const role = (v) => check({ '2027-1/30-2026.json': (d) => ({ ...d, lists: [{ ...d.lists[0], role: v }, ...d.lists.slice(1)] }) }).errors;
+  assert.deepEqual(role('year1'), []);
+  assert.match(role('first year').join(), /role/);
+});
+
+test("a course's creditsSource is optional and must be text", () => {
+  const source = (v) => check({
+    '2027-1/30-2026.json': (d) => {
+      const id = Object.keys(d.courses)[0];
+      return { ...d, courses: { ...d.courses, [id]: { ...d.courses[id], creditsSource: v } } };
+    }
+  }).errors;
+  assert.deepEqual(source('plan'), []);
+  assert.match(source(5).join(), /creditsSource/);
+});
+
 test('a course\'s noHours is optional and must be a boolean', () => {
   const noHours = (v) => check({
     [FILE]: (d) => {

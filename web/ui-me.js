@@ -1,6 +1,6 @@
 // The status page (#me): profile, specialization form, course lists with their states, grade-sheet import.
 import { app, esc, refresh } from './app.js';
-import { progress, studyYear, yearsOf, gradeAverage, specLists, specRule, validSpecs, recordWarnings } from './rules.js';
+import { listRole, listYear, progress, studyYear, yearsOf, gradeAverage, specLists, specRule, validSpecs, recordWarnings } from './rules.js';
 import { icon } from './ui-grid.js';
 import { progressInfo } from './map-layout.js';
 import { askRows } from './ui-dialog.js';
@@ -242,10 +242,7 @@ export function renderMe() {
   recWarn = cls ? recordWarnings(data, state) : {};
   const upTo = studyYear(data, state);
   askOutside = new Set(data.lists
-    .filter((l) => {
-      const y = ' אבגדה'.indexOf(l.name.match(/חובה שנה (\S)'/)?.[1] ?? ' ');
-      return (y > 0 && y <= upTo) || /חובה.*אנגלית/.test(l.name);
-    })
+    .filter((l) => (listYear(l) > 0 && listYear(l) <= upTo) || listRole(l) === 'english')
     .flatMap((l) => l.courses));
   if (gated()) {
     // design A's first-run card draws the gate itself (ui-first-run.js): this container, hidden behind it, stays empty
@@ -267,7 +264,7 @@ export function renderMe() {
   // Years already studied are open; later years and the other lists sit in a collapsed section.
   // A chosen year opens its own list too (and the earlier ones); without a choice only the earlier years are open.
   const open = state.profile.year ?? studyYear(data, state) - 1;
-  const lists = data.lists.map((l, i) => ({ ...l, i, year: l.name.match(/חובה שנה (\S)'/)?.[1] }));
+  const lists = data.lists.map((l, i) => ({ ...l, i, year: 'אבגדה'[listYear(l) - 1] }));
   const past = (l) => l.year && ' אבגדה'.indexOf(l.year) <= open;
   const group = (l) =>
     `<div class="year"><div class="year-head"><h3>${l.year ? `שנה ${esc(l.year)}׳` : esc(heb(listTitle(l)))} <span>${
@@ -280,7 +277,7 @@ export function renderMe() {
     }</div><div class="chips a-crs-list">${l.courses.map((id) => chip(id, l.i)).join('')}</div></div>`;
   const sp = specLists(data, state.profile.specs),
     isSpec = (l) => sp.all.has(l.code),
-    anyYear = (l) => !isSpec(l) && /חברה ורוח/.test(l.name); // taken in any year: open right after the studied years, not folded among the later lists
+    anyYear = (l) => !isSpec(l) && listRole(l) === 'humanities'; // taken in any year: open right after the studied years, not folded among the later lists
   // #side uses 'specOthers'; #me keeps its own fold key
   const others = lists.filter((l) => !past(l) && !isSpec(l) && !anyYear(l)),
     specOthers = lists.filter((l) => isSpec(l) && !sp.chosen.has(l.code));
