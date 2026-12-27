@@ -28,5 +28,5 @@ test('every quiz in the calendar file is on the page, and none starts at 07:59',
   const [file] = await Promise.all([page.waitForEvent('download'), page.locator('#out [data-act="ics"]').click()]);
   const ics = readFileSync(await file.path(), 'utf8').replace(/\r\n /g, '');
   assert.equal((ics.match(/SUMMARY:בוחן אמצע/g) ?? []).length, listed);
-  assert.ok(!ics.includes('T0759'));
+  assert.ok(!/^DT(START|END).*T0759/m.test(ics)); // not DTSTAMP: that is the minute the file was made, and it can be 07:59 UTC
 });

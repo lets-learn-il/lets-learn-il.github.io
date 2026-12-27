@@ -11,12 +11,41 @@ export const normLecturer = (s) => normName(s).replace(/^(דר|פרופ|מר|ג�
 // (161 such groups in the data on 2026-11-20, none linked, none missing anything).
 const promisesPart = (type = '') => /\+(תרגול|מעבדה)/.test(type);
 
+// The requirement table of a course page names who each row is for: "מחלקה : הנדסת חשמל", or nothing when it is for everyone.
+export const populationName = (text = '') =>
+  text
+    .replace(/^\s*מחלקה\s*:/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+// The rows of the requirement table that are for a program with these populations (a double major has its two parents', and may have rows of its own). A row for a population no program has is kept:
+// a requirement too many is seen and asked about, one too few is not.
+function requirementsFor(rows, populations, known, warn) {
+  const from = new Map(); // requirement -> the population that brought it: two of the program's own populations may ask for the same thing
+  return rows.filter((p) => {
+    if (!p.names.length) return false;
+    const who = populationName(p.population);
+    if (!who) return true;
+    if (!populations.includes(who)) {
+      if (known.includes(who)) return false;
+      warn(`unknown population "${who}", its requirement is kept`);
+      return true;
+    }
+    const key = JSON.stringify([p.kind, p.names]);
+    if (!from.has(key)) from.set(key, who);
+    return from.get(key) === who;
+  });
+}
+
 export function buildDataset({
   year,
   startYear,
   program,
   semester,
-  department,
+  populations = [],
+  knownPopulations = populations,
+  creditOverrides = {},
+  listRoles = {},
   lists,
   raw,
   exams,
@@ -66,18 +95,20 @@ export function buildDataset({
           exams: []
         };
       });
+      // A course nobody teaches this year has no page, so no credits: the ones in the curriculum (programs.json) fill in, until a page appears.
+      const onPage = r.details?.credits || 0,
+        plan = creditOverrides[c.id];
+      if (onPage && plan) warnings.push(`${c.id}: credit override not needed, the course page says ${onPage} (the plan: ${plan.credits})`);
       courses[c.id] = {
         name: c.name,
-        credits: r.details?.credits ?? 0,
+        credits: onPage || (plan?.credits ?? 0),
+        ...(!onPage && plan && { creditsSource: 'plan' }),
         offered: groups.some((g) => g.primary),
         ...(noHours && { noHours: true }),
-        prereqs: (r.details?.prereqs ?? [])
-          .filter((p) => p.names.length > 0)
-          .filter((p) => !p.population || p.population.includes(department))
-          .map((p) => ({
-            kind: p.kind,
-            anyOf: p.names.map((name) => ({ id: idByName.get(normName(name)) ?? null, name }))
-          })),
+        prereqs: requirementsFor(r.details?.prereqs ?? [], populations, knownPopulations, (w) => warnings.push(`${c.id}: ${w}`)).map((p) => ({
+          kind: p.kind,
+          anyOf: p.names.map((name) => ({ id: idByName.get(normName(name)) ?? null, name }))
+        })),
         groups,
       };
     }
@@ -114,6 +145,7 @@ export function buildDataset({
     lists: lists.map((l) => ({
       code: l.code,
       name: l.name,
+      ...(listRoles[l.code] && { role: listRoles[l.code] }),
       minCredits: l.minCredits,
       courses: [...new Set(l.courses.map((c) => c.id))]
     })),

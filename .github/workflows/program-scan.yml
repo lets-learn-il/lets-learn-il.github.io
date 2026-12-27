@@ -1,0 +1,45 @@
+# Looks for study programs before they open (scripts/scan-programs.mjs): on the 1st of every month, and every Monday from July to October, when the next year's
+# tracks and curricula appear. Fails, and so mails, when something is new; the report is in the run's summary. What to do with it: docs/OPERATIONS.md, "גילוי מסלולים".
+# GitHub mails a failed scheduled run to whoever last edited the cron line, if Actions notifications are on in that account.
+name: program-scan
+
+on:
+  schedule:
+    - cron: '17 2 1 * *'
+    - cron: '17 2 * 7-10 1'
+  workflow_dispatch:
+    inputs:
+      years:
+        description: Cohorts to ask about, e.g. 2027,2028 (empty = this year and the next)
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: program-scan
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --no-audit --no-fund --ignore-scripts
+      # Two steps, so a college site that does not answer GitHub does not hide what the yedion says.
+      - name: The college's site
+        id: site
+        continue-on-error: true
+        shell: bash
+        run: node scripts/scan-programs.mjs --only site | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The yedion
+        shell: bash
+        env:
+          YEARS: ${{ inputs.years }}
+        run: node scripts/scan-programs.mjs --only yedion ${YEARS:+--years "$YEARS"} | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Fail when the college's site had news or did not answer
+        if: always() && steps.site.outcome == 'failure'
+        run: exit 1

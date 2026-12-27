@@ -3,6 +3,7 @@
   "name": "הנדסת תוכנה",
   "dept": 10,
   "deptName": "תוכנה",
+  "populations": ["הנדסת תוכנה"],
   "specRule": {
    "pick": 1
   },
@@ -47,12 +48,20 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/apollo0k/1758229321_תכנית_לימודים_תשפ_ו_תוכנה_יום_2025_09_11.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/dsuecwms/תכנית-לימודים-תשפז-תוכנה-יום-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 20, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "11": {
   "name": "מדעי המחשב",
   "dept": 11,
   "deptName": "מדעי המחשב",
+  "populations": ["מדעי המחשב"],
   "degree": {
    "total": 120
   },
@@ -68,12 +77,20 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/2cln55dh/1758707095_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_יום.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/pdvfu3gr/תכנית-לימודים-תשפז-מדעי-המחשב-יום-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "full": [2027] },
   "verified": true
  },
  "12": {
   "name": "הנדסת תוכנה (ערב)",
   "dept": 10,
   "deptName": "תוכנה",
+  "populations": ["הנדסת תוכנה"],
   "specRule": {
    "pick": 1
   },
@@ -118,12 +135,20 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2025": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2026": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23", "appliesFrom": 2027 },
+   "2027": { "url": "https://www.afeka.ac.il/media/y0alvlom/תכנית-לימודים-תשפז-תוכנה-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 15, "2025": 20, "2026": 22, "2027": 23 } },
   "verified": true
  },
  "19": {
   "name": "מדעי הנתונים",
   "dept": 19,
   "deptName": "מדעי הנתונים",
+  "populations": ["מדעי הנתונים"],
   "degree": {
    "total": 120
   },
@@ -139,12 +164,20 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/qe0mno0w/1758708161_2025_09_09_מדעי_הנתונים_יום_תשפ_ו.pdf", "date": "2025-09-09" },
+   "2027": { "url": "https://www.afeka.ac.il/media/vwnbbxm4/2026-04-30-תכנית-לימודים-תשפז-מדעי-הנתונים-יום-נגיש.pdf", "date": "2026-04-30" }
+  },
+  "official": { "year": 2027, "full": [2027] },
   "verified": true
  },
  "20": {
   "name": "הנדסת חשמל",
   "dept": 20,
   "deptName": "חשמל",
+  "populations": ["הנדסת חשמל"],
   "specRule": {
    "pick": 2,
    "alone": [
@@ -193,12 +226,20 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/jyvgh2au/1763364118_תכנית_לימודים_תשפ_039_039_ו_חשמל_יום_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/xppj5rt2/תכנית-לימודים-תשפז-חשמל-יום-2026-11-24.pdf", "date": "2026-11-24" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 22.5, "2025": 23, "2026": 24, "2027": 24 } },
   "verified": true
  },
  "22": {
   "name": "הנדסת חשמל (ערב)",
   "dept": 20,
   "deptName": "חשמל",
+  "populations": ["הנדסת חשמל"],
   "specRule": {
    "pick": 2,
    "alone": [
@@ -252,12 +293,20 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/wheholbj/1763364100_תכנית_לימודים_תשפ_039_039_ו_חשמל_ערב_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/54bpmkh0/תכנית-לימודים-תשפז-חשמל-ערב-2026-11-24.pdf", "date": "2026-11-24" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 21, "2025": 24, "2026": 19, "2027": 19 } },
   "verified": true
  },
  "30": {
   "name": "הנדסה מכנית",
   "dept": 30,
   "deptName": "מכנית",
+  "populations": ["הנדסה מכנית"],
   "lists": {
    "2024": [30001, 30002, 30003, 30004, 30007, 30010, 30031, 30901, 60004, 30115, 30116, 30117, 30118, 30119, 30120, 30121, 30122, 30123, 30124, 30125, 30126, 30127],
    "2025": [30001, 30002, 30003, 30004, 30007, 30010, 30031, 30901, 60004, 30115, 30116, 30117, 30118, 30119, 30120, 30121, 30122, 30123, 30124, 30125, 30126, 30127],
@@ -312,12 +361,20 @@
    "minPrimaryGroups": 3
   },
   "cohorts": [2024, 2025, 2026, 2027],
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/5njnut2g/1763291180_תכנית_לימודים_תשפ_039_039_ו_מכנית_יום_2025_11_16.pdf", "date": "2025-11-16" },
+   "2027": { "url": "https://www.afeka.ac.il/media/k0hmlcki/תכנית-לימודים-תשפז-מכנית-יום-2026-11-25.pdf", "date": "2026-11-25" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 21.5, "2025": 27, "2026": 27, "2027": 27 } },
   "verified": true
  },
  "32": {
   "name": "הנדסה מכנית (ערב)",
   "dept": 30,
   "deptName": "מכנית",
+  "populations": ["הנדסה מכנית"],
   "specRule": {
    "pick": 2,
    "alone": [
@@ -360,12 +417,20 @@
    "name": "פיזיקה-מכניקה",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/xxbhddyi/1763293429_תכנית_לימודים_תשפ_039_039_ו_מכנית_ערב_2025_10_27.pdf", "date": "2025-10-27" },
+   "2027": { "url": "https://www.afeka.ac.il/media/jejiahpe/תכנית-לימודים-תשפז-מכנית-ערב-2026-11-25.pdf", "date": "2026-11-25" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 29.5, "2026": 27, "2027": 27 } },
   "verified": true
  },
  "40": {
   "name": "הנדסת תעשייה וניהול",
   "dept": 40,
   "deptName": "תעשייה וניהול",
+  "populations": ["הנדסת תעשייה וניהול"],
   "specRule": {
    "pick": 1
   },
@@ -404,12 +469,20 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/dn2al3m3/1769189337_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_יום_2212026.pdf", "date": "2026-01-22" },
+   "2027": { "url": "https://www.afeka.ac.il/media/j5ejepmc/תכנית-לימודים-תשפז-תעונ-יום-2026-09-28.pdf", "date": "2026-09-28" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 23, "2025": 21.5, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "42": {
   "name": "הנדסת תעשייה וניהול (ערב)",
   "dept": 40,
   "deptName": "תעשייה וניהול",
+  "populations": ["הנדסת תעשייה וניהול"],
   "specRule": {
    "pick": 1
   },
@@ -448,12 +521,20 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/kgschcbi/1769245745_תכנית_לימודים_תשפ_039_039_ו_תעו_039_039_נ_ערב_2212026.pdf", "date": "2026-01-22" },
+   "2027": { "url": "https://www.afeka.ac.il/media/ah5lv0vf/תכנית-לימודים-תשפז-תעונ-ערב-2026-09-28.pdf", "date": "2026-09-28" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 28, "2025": 21.5, "2026": 23, "2027": 23 } },
   "verified": true
  },
  "50": {
   "name": "הנדסה רפואית",
   "dept": 50,
   "deptName": "רפואית",
+  "populations": ["הנדסה רפואית"],
   "specRule": {
    "pick": 1
   },
@@ -486,12 +567,20 @@
    "name": "מבוא להסתברות",
    "minPrimaryGroups": 5
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/qeabq3yk/1762270618_תואר_ראשון_ברפואית_תשפ_039_039_ו_2025_11_03.pdf", "date": "2025-11-03" },
+   "2027": { "url": "https://www.afeka.ac.il/media/iaxf3bjy/תכנית-לימודים-תשפז-הנדסה-רפואית-יום-2026-09-17.pdf", "date": "2026-09-17" }
+  },
+  "official": { "year": 2027, "specCredits": { "2024": 17, "2025": 14.5, "2026": 17, "2027": 17 } },
   "verified": true
  },
  "112": {
   "name": "מדעי המחשב (ערב)",
   "dept": 11,
   "deptName": "מדעי המחשב",
+  "populations": ["מדעי המחשב"],
   "degree": {
    "total": 120
   },
@@ -507,6 +596,94 @@
    "name": "מבוא למדעי המחשב",
    "minPrimaryGroups": 3
   },
+  "sources": {
+   "2024": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2025": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11", "appliesFrom": 2026 },
+   "2026": { "url": "https://www.afeka.ac.il/media/xxyftz0o/1758705303_2025_09_11_תכנית_לימודים_תשפ_ו_מדמ_ח_ערב.pdf", "date": "2025-09-11" },
+   "2027": { "url": "https://www.afeka.ac.il/media/o1xn33vb/תכנית-לימודים-תשפז-מדעי-המחשב-ערב-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "full": [2026, 2027] },
+  "verified": true
+ },
+ "46": {
+  "name": "הנדסת מערכות מידע",
+  "dept": 46,
+  "deptName": "הנדסת מערכות מידע",
+  "populations": ["הנדסת מערכות מידע"],
+  "specRule": { "pick": 1 },
+  "degree": { "total": 160 },
+  "lists": {
+   "2026": [46001, 46002, 46003, 46004, 46007, 46009, 46010, 46031, 46901, 60022, 46101, 46102, 46103],
+   "2027": [46001, 46002, 46003, 46004, 46007, 46009, 46010, 46031, 46901, 60022, 46101, 46102, 46103]
+  },
+  "listRoles": { "46901": "humanities" },
+  "cohorts": [2026, 2027],
+  "specializations": [
+   { "id": "ismgmt", "name": "ניהול, כלכלה ואתיקה", "elective": [46101, 46031] },
+   { "id": "iscyber", "name": "טכנולוגיות מערכות מידע וסייבר", "elective": [46102, 46031] },
+   { "id": "isdata", "name": "מדעים, נתונים ובינה מלאכותית", "elective": [46103, 46031] }
+  ],
+  "anchor": { "course": "10016", "name": "מבוא למדעי המחשב", "minPrimaryGroups": 3 },
+  "sources": {
+   "2026": { "url": "https://www.afeka.ac.il/media/eennkbql/1758705961_תכנית_לימודים_תשפ_ו_הנדסת_ממידע_2025_09_09.pdf", "date": "2025-09-09" },
+   "2027": { "url": "https://www.afeka.ac.il/media/mpeb3ve0/תכנית-לימודים-תשפז-הנדסת-ממידע-2026-08-23-נגיש.pdf", "date": "2026-08-23" }
+  },
+  "official": { "year": 2027, "specCredits": { "2026": 20.5, "2027": 20.5 } },
+  "verified": true
+ },
+ "210": {
+  "name": "הנדסת חשמל ומדעי המחשב",
+  "dept": 21,
+  "deptName": "הנדסת חשמל ומדעי המחשב",
+  "populations": ["הנדסת חשמל ומדעי מחשב", "הנדסת חשמל", "מדעי המחשב"],
+  "degree": { "total": 160 },
+  "lists": {
+   "2027": [21001, 21002, 21003, 21004, 21007, 21009, 21031, 60017]
+  },
+  "creditOverrides": {
+   "20151": { "credits": 5, "source": "2027" },
+   "20152": { "credits": 3.5, "source": "2027" },
+   "20153": { "credits": 2.5, "source": "2027" }
+  },
+  "cohorts": [2027],
+  "anchor": { "course": "10016", "name": "מבוא למדעי המחשב", "minPrimaryGroups": 3 },
+  "sources": {
+   "2027": { "url": "https://www.afeka.ac.il/media/mmtlyxtf/חשמל-ומדמח-דו-חוגי-2026-03-03.pdf", "date": "2026-03-03" }
+  },
+  "verified": true
+ },
+ "310": {
+  "name": "הנדסה מכנית ומדעי המחשב",
+  "dept": 31,
+  "deptName": "הנדסה מכנית ומדעי המחשב",
+  "populations": ["הנדסה מכנית", "מדעי המחשב"],
+  "degree": { "total": 160 },
+  "lists": {
+   "2027": [31001, 31002, 31003, 31004, 31007, 31009, 31031, 60018, 11009, 30116, 30118, 30120, 30122, 30124, 30126]
+  },
+  "cohorts": [2027],
+  "anchor": { "course": "10016", "name": "מבוא למדעי המחשב", "minPrimaryGroups": 3 },
+  "sources": {
+   "2027": { "url": "https://www.afeka.ac.il/media/qk3ltndh/מכנית-ומדמח-דו-חוגי-2026-03-03-נגיש.pdf", "date": "2026-03-03" }
+  },
+  "official": { "year": 2027, "full": [2027] },
+  "verified": true
+ },
+ "410": {
+  "name": "הנדסת תעשייה וניהול ומדעי המחשב",
+  "dept": 41,
+  "deptName": "הנדסת תעשייה וניהול ומדעי המחשב",
+  "populations": ["הנדסת תעשייה וניהול", "מדעי המחשב"],
+  "degree": { "total": 160 },
+  "lists": {
+   "2027": [41001, 41002, 41003, 41004, 41007, 41008, 41009, 41010, 41031, 60019, 11009, 40122, 40125, 40128]
+  },
+  "cohorts": [2027],
+  "anchor": { "course": "10016", "name": "מבוא למדעי המחשב", "minPrimaryGroups": 3 },
+  "sources": {
+   "2027": { "url": "https://www.afeka.ac.il/media/d3qllani/תוכנית-לימודים-תשפז-תעונ-ומדמח-דו-חוגי-2026-03-03-נגיש.pdf", "date": "2026-03-03" }
+  },
+  "official": { "year": 2027, "full": [2027] },
   "verified": true
  }
 }

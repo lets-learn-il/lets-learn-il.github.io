@@ -46,7 +46,7 @@ test('parseGroups: no-meeting projects retain primary and semester arguments', (
 test('buildDataset: no-hours status is semester-specific', () => {
   const primary = fixture('40422')[0];
   const build = (groups, semester) => buildDataset({
-    ...dataset({}), department: 'מכנית', semester,
+    ...dataset({}), populations: ['הנדסה מכנית'], semester,
     lists: [{ code: 1, name: 'פרויקטים', courses: [{ id: '40422', name: 'פרויקט גמר' }] }],
     raw: { '40422': { groups, details: { credits: 3, prereqs: [] } } }, exams: []
   }).courses['40422'];
@@ -76,7 +76,7 @@ test('buildDataset: no-hours status is semester-specific', () => {
 
 // The live cases of 2026-11-27 (fixtures trimmed from the cached yedion pages of that night).
 const buildLive = (id, semester) => buildDataset({
-  ...dataset({}), department: 'מכנית', semester,
+  ...dataset({}), populations: ['הנדסה מכנית'], semester,
   lists: [{ code: 1, name: 'חובה', courses: [{ id, name: id }] }],
   raw: { [id]: { groups: fixture(id), details: { credits: 1, prereqs: [] } } }, exams: []
 }).courses[id];

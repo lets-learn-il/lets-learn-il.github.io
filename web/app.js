@@ -2,6 +2,8 @@ import {
   classify,
   withAfterA,
   cleanProfile,
+  listRole,
+  listYear,
   studyYear,
   yearsOf,
   modeFor,
@@ -482,12 +484,8 @@ const dataPath = (s, sem = s.semester) => `data/afeka/${s.year}-${SEM_CODE[sem]}
 // First time: the earlier years' mandatory lists are assumed passed (a year-3 student starts with years א and ב), except a course on file as failed;
 // a first-year student has passed nothing.
 const earlierYears = () => {
-  const before = 'אבגדה'.slice(0, studyYear(app.data, app.state) - 1);
-  return [
-    ...new Set(
-      app.data.lists.filter((l) => [...before].some((y) => l.name.includes(`שנה ${y}'`))).flatMap((l) => l.courses)
-    )
-  ];
+  const now = studyYear(app.data, app.state);
+  return [...new Set(app.data.lists.filter((l) => listYear(l) && listYear(l) < now).flatMap((l) => l.courses))];
 };
 export function ensurePassed() {
   const s = app.state,
@@ -518,16 +516,16 @@ export function waitingOnEarlier() {
 // programs keep it apart from the year lists; its prerequisites still decide when a part opens: bot report 1.2).
 export function yearCourses() {
   const y = studyYear(app.data, app.state),
-    list = app.data.lists.find((l) => l.name.includes(`שנה ${' אבגדה'[y]}'`))?.courses ?? [];
+    list = app.data.lists.find((l) => listYear(l) === y)?.courses ?? [];
   if (y < 3) return list;
   const sp = specLists(app.data, app.state.profile.specs),
-    project = app.data.lists.filter((l) => /^פרויקט גמר/.test(l.name)).flatMap((l) => l.courses);
+    project = app.data.lists.filter((l) => listRole(l) === 'project').flatMap((l) => l.courses);
   return [...new Set([...list, ...project, ...sp.mandatory, ...sp.elective])];
 }
 // Required courses through the study year, including anything still owed from earlier years.
 export function requiredCourses() {
   return [...new Set(Array.from({ length: studyYear(app.data, app.state) }, (_, i) =>
-    app.data.lists.find((l) => l.name === `קורסי חובה שנה ${'אבגדה'[i]}'`)?.courses ?? []
+    app.data.lists.find((l) => listYear(l) === i + 1)?.courses ?? []
   ).flat())];
 }
 // The classification a plan is built on: the summer assumption in summer, else the record.

@@ -34,7 +34,7 @@ test('planExams: the groups of the plan only, each sitting once, quizzes include
 
 test('a quiz without an hour is an all-day event, and no event starts at 07:59', () => {
   const out = ics(make([QUIZ, FINAL]));
-  assert.ok(!out.includes('T0759'));
+  assert.ok(!/^DT(START|END).*T0759/m.test(out)); // not DTSTAMP, the minute the file was made
   assert.match(out, /DTSTART;VALUE=DATE:20261210\r\nSUMMARY:בוחן אמצע: חוזק חומרים 1/);
 });
 

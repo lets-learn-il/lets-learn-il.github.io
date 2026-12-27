@@ -359,6 +359,18 @@ async function walk(d, site, dir, report) {
     await d.tap('#courseQuery');
     r.typed = await d.type('30112', 'חיפוש קורס'); // a course code: digits are on every layout, also for key events (the simulator's is Hebrew)
     await d.until((all) => document.getElementById('courseQueryStatus')?.textContent.trim() !== all, 'the search count', 15000, all);
+    // Safari moves the page up for the keyboard, and scrollY tells the end of that move before the visible frame gets there (a slow simulator was measured
+    // at vvTop 2 with scrollY 187; both are the same once it is done). Not reached: the step is measured as it is, and the checks below fail.
+    const moved = () => d.js(() => Math.abs(visualViewport.offsetTop - scrollY) <= 2);
+    const start = Date.now();
+    let done = await moved();
+    if (!done) {
+      while (!done && Date.now() - start < 10000) {
+        await sleep(300);
+        done = await moved();
+      }
+      r.note = done ? `Safari's move for the keyboard ended after ${Date.now() - start} ms` : "Safari's move for the keyboard did not end within 10 s";
+    }
     r.expect = (m) => [...fieldOk(m), !m.resultSeen && 'the first result is under the keyboard or outside the screen'];
   });
   await step('a20-search-cleared', async (r) => {

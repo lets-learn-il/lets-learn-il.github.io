@@ -6,8 +6,9 @@ import { specRule, validSpecs } from '../web/rules.js';
 // Values from Afeka's current curricula (תכנית לימודים תשפ״ז, page 2) and the yedion, as compared on 3.10.2026 (docs/superpowers/plans/2026-10-04-program-config-vs-afeka.md).
 // Cohort Y started in year Y. Specialization credits exclude the final project: 160 minus the minCredits of the lists outside the specializations.
 const P = JSON.parse(readFileSync('scripts/programs.json', 'utf8'));
+const live = Object.fromEntries(Object.entries(P).filter(([, p]) => p.status !== 'draft'));
 const data = (id, y) => JSON.parse(readFileSync(`web/data/afeka/2027-1/${id}-${y}.json`, 'utf8'));
-// The numbers that depend on the scraped lists (specialization credits per cohort, computer science reaching 120) live in scripts/audit.mjs (officialDrift):
+// The numbers that depend on the scraped lists (specialization credits per cohort, computer science reaching 120) are checked by scripts/audit.mjs (officialDrift):
 // a yedion change warns in the nightly scrape instead of failing this suite and holding back the deploy.
 test('degree totals: data science is 120', () => assert.equal(P[19].degree.total, 120));
 
@@ -41,14 +42,14 @@ test('master\'s programs 61 and 65 are out of the config, the catalog and the da
   }
   assert.deepEqual(
     catalog.sort((a, b) => a - b),
-    Object.keys(P)
+    Object.keys(live)
       .map(Number)
       .sort((a, b) => a - b)
   );
 });
 
 test('every program is checked against its official curriculum', () => {
-  for (const [id, p] of Object.entries(P)) {
+  for (const [id, p] of Object.entries(live)) {
     assert.equal(p.verified, true, id);
     assert.equal(p.degree.specCredits, undefined, `${id}: specialization credits come from the cohort's lists`);
     assert.equal(p.specRule?.verified, undefined, id);

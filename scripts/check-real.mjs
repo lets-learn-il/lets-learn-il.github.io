@@ -5,16 +5,15 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { classify, modeFor, amirnetExempt, yearsOf } from '../web/rules.js';
+import { classify, listYear, modeFor, amirnetExempt, yearsOf } from '../web/rules.js';
 import { search, searchYear, buildOptions, overlaps } from '../web/solver-core.js';
 import { DEFAULT } from '../web/app.js';
 
 const DIR = 'web/data/afeka';
-const YEAR = /חובה שנה (\S)'/;
 const yearOf = (data) => {
   const out = {};
   for (const l of data.lists ?? []) {
-    const y = ' אבגדה'.indexOf(l.name.match(YEAR)?.[1] ?? ' ');
+    const y = listYear(l);
     if (y > 0) for (const id of l.courses) out[id] = Math.min(out[id] ?? 9, y);
   }
   return out;

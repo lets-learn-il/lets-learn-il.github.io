@@ -67,7 +67,7 @@ test('a linked id that is not in the course counts as no tutorial', () => {
 
 test('buildDataset then buildOptions: the build drops the tutorial and its link, the lecture is not offered', () => {
   const dataset = (groups) => buildDataset({
-    year: 2027, startYear: 2026, program: 30, semester: 'א', department: 'מכנית', fetchedAt: '2026-10-01T00:00:00Z',
+    year: 2027, startYear: 2026, program: 30, semester: 'א', populations: ['הנדסה מכנית'], fetchedAt: '2026-10-01T00:00:00Z',
     lists: [{ code: 1, name: 'חובה', minCredits: 1, courses: [{ id: 'X', name: 'קורס', offered: true }] }],
     raw: { X: { groups, details: { credits: 3, prereqs: [] } } },
     exams: [], warnings: []
