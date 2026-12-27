@@ -683,6 +683,7 @@ export function renderAltColumn() {
     box.innerHTML = `<div class="alt-rail"><button type="button" class="rail-btn" data-act="altsFold" data-k="alts-fold" aria-expanded="false" aria-controls="alts"
       aria-label="הצגת ${results.length} החלופות">${icon('chevron-right')}<b>${results.length}</b></button><ol class="rail-list">${rail.join('')}</ol></div>`;
   }
-  if (wasIn && (!wasK || !box.querySelector(`[data-k="${CSS.escape(wasK)}"]`))) strand(); // a control with no key (the sort hint's link) cannot be found again either
+  // a control with no key (the sort hint's link) cannot be found again either, nor one in a column that a narrower window has just hidden
+  if (wasIn && (!wasK || !box.checkVisibility?.() || !box.querySelector(`[data-k="${CSS.escape(wasK)}"]`))) strand();
 }
 

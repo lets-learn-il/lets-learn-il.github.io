@@ -303,6 +303,22 @@ test('1440px: a focused rail button that a resize below 1080px hides hands the f
   await page.setViewportSize({ width: 900, height: 900 });
   await page.waitForFunction(() => !!document.activeElement?.closest('#switcher') || document.activeElement?.id === 'switcher');
 });
+test('1440px: a redraw between that resize and its event hands the focus to the switcher as well', async (t) => {
+  const page = await visit(t, { width: 1440, height: 900 }, DONE);
+  await page.locator('#alts .rail-n').first().waitFor({ state: 'visible' });
+  await page.waitForFunction(() => document.getElementById('board')?.getAttribute('aria-busy') === 'false', null, { timeout: 30000 });
+  // a search result can be drawn when the column is hidden already and the page has not been told of the new width yet
+  const where = await page.evaluate(async () => {
+    const { renderView } = await import('./ui-view.js');
+    const { keepFocus } = await import('./app.js');
+    document.querySelectorAll('#alts .rail-n')[1].focus();
+    const hide = Object.assign(document.createElement('style'), { textContent: '#alts { display: none !important }' });
+    document.head.append(hide);
+    keepFocus(renderView);
+    return { id: document.activeElement?.id, inSwitcher: !!document.activeElement?.closest('#switcher') };
+  });
+  assert.ok(where.inSwitcher || where.id === 'switcher', `the focus is on the switcher: ${JSON.stringify(where)}`);
+});
 
 // ---- phase 1 Task 6: the block above the week. A clash is one warning line, a search that ran out of time is a small button beside the switcher, and
 // the cap probe and the hours outside the wished ones are lines of "פרטים" (docs/superpowers/plans/2026-11-22-design-a-system.md) ----
