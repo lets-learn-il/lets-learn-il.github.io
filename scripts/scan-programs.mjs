@@ -60,7 +60,7 @@ export function diffTracks(known, found) {
 }
 
 const plain = (text) => {
-  const s = text.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+  const s = text.replace(/&quot;/g, '"').replace(/&amp;/g, '&'); // &amp; last: decoded first, "&amp;quot;" would be decoded twice
   try {
     return decodeURI(s);
   } catch {
@@ -90,7 +90,7 @@ export async function siteSignals({ fetchText, known, sources }) {
   return out;
 }
 
-const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/[<>]/g, '');
+const cell = (s) => String(s).replace(/[\\|]/g, '\\$&').replace(/[<>]/g, '');
 const table = (title, head, rows) => (rows.length ? [`### ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---|').join('')}`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`), ''] : []);
 const link = (path) => SITE + encodeURI(path);
 

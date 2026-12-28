@@ -88,6 +88,12 @@ test('the college site: a new degree page and a new curriculum file are signals;
   ]);
 });
 
+test('an address is decoded once: the text "&quot;" in it, written "&amp;quot;", does not become a quote that cuts it', async () => {
+  const goals = `${BSC}old/curriculum-goals/`;
+  const html = '<a href="/media/c/a&amp;b.pdf"></a><a href="/media/c/a&amp;quot;b.pdf"></a>';
+  assert.deepEqual((await siteSignals({ fetchText: site([`${BSC}old/`, goals], { [goals]: html }), known, sources })).map((s) => s.path), ['/media/c/a&b.pdf', '/media/c/a&quot;b.pdf']);
+});
+
 test('the college site changed shape: no degree pages, or no curriculum file at all, fails the scan', async () => {
   await assert.rejects(siteSignals({ fetchText: site(['/']), known, sources }), /degree page/);
   await assert.rejects(siteSignals({ fetchText: site([`${BSC}old/`, `${BSC}old/curriculum-goals/`]), known, sources }), /curriculum/);
@@ -99,6 +105,8 @@ test('the report says what is new and what to do with it, or that nothing is', (
   const text = report({ tracks: { ...none, fresh: [{ year: 2028, dept: 51, track: 510, name: 'תוכנית | חדשה' }] }, signals: [{ kind: 'page', path: `${BSC}new/` }] });
   assert.match(text, /51\/510/);
   assert.match(text, /תוכנית \\\| חדשה/, 'a name cannot break the table');
+  const slash = report({ tracks: { ...none, fresh: [{ year: 2028, dept: 51, track: 510, name: 'א\\|ב' }] }, signals: [] });
+  assert.ok(slash.includes('| א\\\\\\|ב |'), 'nor a name with a backslash before the bar');
   assert.match(text, /bsc\/new\//);
   assert.match(text, /tracks-known\.json/);
 });
