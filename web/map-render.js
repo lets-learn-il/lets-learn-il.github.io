@@ -31,6 +31,10 @@ const LABEL = {
   noHours: NO_HOURS_TEXT,
   notOffered: 'לא נלמד'
 };
+// A plan of summer alone counts on this year's courses, where "רק ב׳" counts on א׳: these two states say so.
+const SUMMER_LABEL = { afterA: 'בקיץ אחרי…', taking: 'לומדים השנה' };
+const labelOf = (c, s) => (c.data.semester === 'קיץ' && SUMMER_LABEL[s]) || LABEL[s];
+export const legendFor = (semester) => (semester === 'קיץ' ? LEGEND.map(([k, t]) => [k, SUMMER_LABEL[k] ?? t]) : LEGEND);
 const uniq = (a) => [...new Set(a)];
 const requires = (data, id) =>
   data.courses[id].prereqs.map(
@@ -51,7 +55,7 @@ const nodeLabel = (c, id, yr) => {
   const why = ['blocked', 'notOffered', 'afterA', 'conditional'].includes(s) ? c.st[id].reasons : [];
   return [
     co.name,
-    LABEL[s],
+    labelOf(c, s),
     `${co.credits} נ״ז`,
     yearTag(yr),
     requires(c.data, id).length && `דורש: ${requires(c.data, id).join('; ')}`,
@@ -220,7 +224,7 @@ export function listHtml(c) {
                   s = statusOf(c, id),
                   req = requires(c.data, id),
                   o = c.unlocks[id] ?? 0;
-                return `<li class="st-${s}"><div class="li-top"><b>${esc(co.name)}</b><span class="li-st">${LABEL[s]}</span>${
+                return `<li class="st-${s}"><div class="li-top"><b>${esc(co.name)}</b><span class="li-st">${labelOf(c, s)}</span>${
                   inPlan(c, id) ? '<span class="li-st li-plan">בתכנון</span>' : ''
                 }<span class="li-cr"><bdi>${esc(co.credits)}</bdi> נ״ז</span>
       <a class="li-link" href="${yedion(id)}" target="_blank" rel="noopener" aria-label="${esc(co.name)} בידיעון (חלון חדש)">${icon('external-link')}</a></div>
@@ -249,7 +253,7 @@ export function cardHtml(c, id) {
     opens = opensDirect(c.data, id),
     r = c.st[id]?.reasons ?? [];
   const yr = c.L.nodes.find((n) => n.key === id)?.year;
-  return `<div class="card-top"><span class="chip st-${s}">${LABEL[s]}</span><button type="button" class="pm-ibtn" data-pm="clear" data-k="pm-clear"
+  return `<div class="card-top"><span class="chip st-${s}">${labelOf(c, s)}</span><button type="button" class="pm-ibtn" data-pm="clear" data-k="pm-clear"
     aria-label="סגור את כרטיס הקורס">${icon('x')}</button></div>
     <h3>${esc(co.name)}</h3><p class="card-meta"><bdi>${esc(id)}</bdi> · <bdi>${esc(co.credits)}</bdi> נ״ז${yr ? ` · ${yearTag(yr)}` : ''}</p>
     ${r.length ? `<p class="card-why">${r.map(esc).join('<br>')}</p>` : ''}

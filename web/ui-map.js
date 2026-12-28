@@ -1,7 +1,7 @@
 // Interactive progress map ("הראה התקדמות"): every course and its prerequisites as a neural-network style graph (round nodes, curved edges),
 // arranged by study year (one band per year, right to left, two semester columns each, electives last) and coloured by the student's real status
 // (app.cls.statuses, from rules.js). Layout and geometry are pure functions so they can be unit-tested.
-import { app, esc, keepFocus, summerScope } from './app.js';
+import { app, esc, keepFocus, summerScope, summerAlone } from './app.js';
 import { icon, resCourses } from './ui-grid.js';
 import { ui, current, colors } from './ui-common.js';
 import { showAlt } from './ui-view.js';
@@ -26,7 +26,7 @@ import {
   svg,
   ICONS,
   MODES,
-  LEGEND,
+  legendFor,
   mapSvg,
   legendSw,
   legendEdge,
@@ -83,12 +83,13 @@ export function setMapFocus(on) {
   }
 }
 // A: the four main samples stay visible; the less common states and shapes wait in a native fold.
-export function legendA(focused) {
-  const main = [['plan', 'במערכת שלי'], ...LEGEND.filter(([k]) => ['done', 'available', 'blocked'].includes(k))];
+export function legendA(focused, semester = app.data?.semester) {
+  const legend = legendFor(semester);
+  const main = [['plan', 'במערכת שלי'], ...legend.filter(([k]) => ['done', 'available', 'blocked'].includes(k))];
   const samples = (rows) => rows.map(([k, t]) => `<span class="lg-i">${legendSw(k)}${t}</span>`).join('');
   return `<div class="pm-legend" id="pmLegend"><div class="lg pm-legend-main">${samples(main)}
     <button type="button" class="pm-btn" role="switch" aria-checked="${focused}" data-pm="focus" data-k="pm-focus">הדגשת המערכת</button></div>
-    <details class="pm-legend-more"><summary>עוד במקרא</summary><div class="lg">${samples(LEGEND.filter(([k]) => !main.some(([s]) => s === k)))}
+    <details class="pm-legend-more"><summary>עוד במקרא</summary><div class="lg">${samples(legend.filter(([k]) => !main.some(([s]) => s === k)))}
     <span class="lg-i"><svg class="lg-sw" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><g class="sw st-available"><circle class="mine-halo"
       cx="13" cy="13" r="12"/><circle class="ring" cx="13" cy="13" r="8"/></g></svg>השנה שלך</span>
     <span class="lg-i">${legendEdge('k')}קדם</span><span class="lg-i">${legendEdge('p')}מקביל (יחד עם)</span>
@@ -206,7 +207,7 @@ function render(ctx = ctxOf(M.mode)) {
         })
       : '';
   dlg.innerHTML = `<header class="pm-head"><h2 id="pmTitle" class="pm-title">המסע שלי בתואר</h2>
-      ${altBarHtml({ k: ui.cur, n: alts().length, running: ui.running, summer: summerScope() })}
+      ${altBarHtml({ k: ui.cur, n: alts().length, running: ui.running, summer: summerScope() || summerAlone() })}
       <button type="button" class="pm-ibtn pm-close" data-pm="close" data-k="pm-close" aria-label="סגור את המפה">${icon('x')}</button></header>
     <p class="pm-band">עברתם או קיבלתם פטור ב-<b><bdi>${done}</bdi></b> מתוך <b><bdi>${total}</bdi></b> קורסים. לחצו על קורס כדי לראות מה צריך כדי להגיע אליו ומה הוא פותח.</p>
     ${progressHtml(c)}
@@ -382,7 +383,7 @@ function restyle(c) {
     i.style.width = now[k];
   });
   keepFocus(() => {
-    q('.pm-alt').outerHTML = altBarHtml({ k: ui.cur, n: alts().length, running: ui.running, summer: summerScope() });
+    q('.pm-alt').outerHTML = altBarHtml({ k: ui.cur, n: alts().length, running: ui.running, summer: summerScope() || summerAlone() });
   });
   mini.outerHTML = miniHtml({
     raw: current(),

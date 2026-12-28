@@ -1,7 +1,7 @@
 // Full-screen editor for a friend's timetable: pick groups (course search, paste, PDF, image) and see them on a week grid.
 // Draft state lives only here until Save. Events are handled on the <dialog> itself and stopped there, so ui-plan.js's
 // document-level click / change / submit / keydown handlers (data-act, data-chg, Escape closes the drawer) never see them.
-import { app, esc, yearView, semOfGroup, summerOn } from './app.js';
+import { app, esc, yearView, semOfGroup, summerOn, summerAlone } from './app.js';
 import { DAYS, icon, typeLabel, groupIndex, hourRange, renderWeek, assignColors } from './ui-grid.js';
 import { askConfirm } from './ui-dialog.js';
 import { groupsFromText, placeGroup, findCourse, clashIds } from './friend-import.js';
@@ -26,11 +26,12 @@ const phone = matchMedia('(max-width:599px)');
 let ed = null; // the open editor: { mode, friend, onSave, returnFocusId, draft, rows, sem, day, sel, cid, busy, colors }
 const $ = (id) => dlg.querySelector(`#${id}`);
 const semData = () => app.sem[ed.sem];
+const hasSummer = () => summerOn() || summerAlone();
 // The edit variant (mode 'edit') also works in summer, when the student plans it; the friend editor knows only א and ב.
 const sems = () =>
-  (ed.mode === 'edit' ? ['א', 'ב', 'קיץ'] : ['א', 'ב']).filter((s) => app.sem[s] && (s !== 'קיץ' || summerOn()));
+  (ed.mode === 'edit' ? ['א', 'ב', 'קיץ'] : ['א', 'ב']).filter((s) => app.sem[s] && (s !== 'קיץ' || hasSummer()));
 const semOf = (gid, edit = ed?.mode === 'edit') =>
-  semOfGroup(gid) ?? (edit && summerOn() && groupIndex(app.sem['קיץ']).has(gid) ? 'קיץ' : null);
+  semOfGroup(gid) ?? (edit && hasSummer() && groupIndex(app.sem['קיץ']).has(gid) ? 'קיץ' : null);
 const offered = (sem) =>
   Object.fromEntries(Object.entries(app.sem[sem]?.courses ?? {}).filter(([, c]) => c.groups.length));
 const meetingsOf = (gid) => groupIndex(semData()).get(gid)?.g.meetings ?? [];
@@ -393,7 +394,7 @@ const status = (html) => {
   $('feImpStatus').innerHTML = html;
 };
 const baseData = () => (app.sem['ב'] ? yearView(app.sem['א'], app.sem['ב']) : app.sem['א']);
-const allData = () => (ed.mode === 'edit' && summerOn() ? yearView(baseData(), app.sem['קיץ']) : baseData());
+const allData = () => (ed.mode === 'edit' && hasSummer() ? yearView(baseData(), app.sem['קיץ']) : baseData());
 // A review row for a group nobody read from a file (picked by hand, or named by its id): there is nothing to check.
 const sureRow = (gid) => {
   const { cid, c, g } = groupIndex(allData()).get(gid);

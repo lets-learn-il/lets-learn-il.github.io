@@ -35,6 +35,7 @@ export function advisorBlocks({ state, data, res, cls, catalog, now = new Date()
   // failed and not passed again: what the advisor most needs to see (bot report #6)
   const failed = Object.keys(state.failed ?? {}).filter((id) => !state.passed.includes(id) && data.courses[id]);
   const taking = (state.taking ?? []).filter((id) => data.courses[id]);
+  const takingYear = (state.takingYear ?? []).filter((id) => data.courses[id]);
   const li = (t) => ({ k: 'li', t });
 
   const me = [
@@ -45,6 +46,7 @@ export function advisorBlocks({ state, data, res, cls, catalog, now = new Date()
     avg !== null && `ממוצע: ${avg.toFixed(1)}`,
     `קורסים שעברתי: ${passed.length ? passed.map(name).join(', ') : 'אין'}`,
     taking.length && `קורסים שאני לומד/ת עכשיו, בסמסטר א׳: ${taking.map(name).join(', ')}`,
+    takingYear.length && `קורסים ${taking.length ? 'נוספים ' : ''}שאני לומד/ת השנה: ${takingYear.map(name).join(', ')}`,
     failed.length && `קורסים שנכשלתי בהם ועוד לא עברתי: ${failed.map(name).join(', ')}`,
     `קורסי חובה משנים קודמות שחסרים: ${missing.length ? missing.map(name).join(', ') : 'אין'}`,
   ]
@@ -86,7 +88,7 @@ export function advisorBlocks({ state, data, res, cls, catalog, now = new Date()
     ...conflicts.map(conflictLine),
     ...passedWarnings(data, state).flatMap(([id, texts]) => texts.map((t) => `${name(id)}: ${t}`)),
     ...(cls?.warnings ?? []),
-    ...(res && 'a' in res ? res.warnings ?? [] : afterANotes(cls, res?.courses ?? [])),
+    ...(res && 'a' in res ? res.warnings ?? [] : afterANotes(cls, res?.courses ?? [], data.semester)),
     // the year view says so on screen (ui-view.js): mandatory courses this year plan could not place in either semester
     ...(res && 'a' in res && res.missing?.length ? [`קורסי חובה שביקשת ולא נכנסו לאף סמסטר: ${res.missing.map(name).join(', ')}`] : []),
     ...(split.length ? [SPLIT_NOTE, splitLine(split.map(name))] : []),

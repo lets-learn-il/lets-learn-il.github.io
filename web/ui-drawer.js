@@ -1,5 +1,5 @@
 // The preferences page (step 3: preferences and friends) and the registration drawer.
-import { app, esc, seatsAt, DEFAULT, boardStatus } from './app.js';
+import { app, esc, seatsAt, DEFAULT, boardStatus, SUMMER_ONLY } from './app.js';
 import { SEMESTER_DATES, semesterBegan } from './ics.js';
 import { takingNote } from './ui-taking.js';
 import { advisorBlocks, advisorHtml } from './advisor.js';
@@ -51,6 +51,7 @@ import {
   SEMS,
   SCOPE,
   scopeOf,
+  withSummer,
   colors,
   LOAD,
   HARD,
@@ -156,7 +157,7 @@ function prefsPanel() {
     ${
       app.sem['ב']
         ? `<section class="dr-sec prefs-plan">
-      ${seg('scope', 'תקופה', PANEL_SCOPE, scopeOf(state.scope), 'data-chg="scope"', true)}
+      ${seg('scope', 'תקופה', withSummer(PANEL_SCOPE, 'קיץ'), scopeOf(state.scope), 'data-chg="scope"', true)}
       ${scopeNote()}
       ${scopeOf(state.scope) === 'year' ? seg('load', 'עומס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
         : ''
@@ -170,10 +171,15 @@ function prefsPanel() {
     ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
 }
 
-// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76). The default stays the year.
+// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76), and once ב׳ is over too, summer
+// alone. The default stays the year.
 export function scopeNote(name = 'scope') {
-  const { state, data, sem } = app,
-    began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
+  const { state, data, sem } = app;
+  if (state.scope === SUMMER_ONLY) return takingNote();
+  if (sem['קיץ'] && semesterBegan(data.year, 'ב')?.over && !semesterBegan(data.year, 'קיץ')?.over)
+    return `<p class="scope-note"><span>סמסטר ב׳ כבר הסתיים. אפשר לתכנן רק את סמסטר הקיץ.</span>
+    <button type="button" class="btn" data-act="planSummer" data-name="${esc(name)}" data-k="planSummer">לתכנן רק את הקיץ</button></p>`;
+  const began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
   if (!began) return takingNote();
   const [, m, d] = began.start.split('-').map(Number);
   return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳.</span>

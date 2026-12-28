@@ -2592,7 +2592,8 @@ body.gated .tour-btn { display:none; }
 :root:root .out-actions .btn { flex:1 1 auto; min-height:var(--tap); }
 :root:root .out-sec .hint { margin:0; }
 :root:root .a-first-list { display:grid; gap:8px; margin:10px 0 0; padding:0; list-style:none; }
-:root:root .a-first-list .btn { width:100%; justify-content:flex-start; min-height:var(--tap); text-align:start; }
+:root:root .a-first > div { min-width:0; } /* at 320px a long button wraps instead of leaving the card */
+:root:root .a-first-list .btn { width:100%; justify-content:flex-start; min-height:var(--tap); text-align:start; white-space:normal; }
 :root:root .a-menu { display:grid; gap:0; margin:0; padding:0; list-style:none; }
 :root:root .a-menu-item {
   justify-content:flex-start; gap:12px; width:100%; min-height:48px; padding:10px 12px;
