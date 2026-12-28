@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T13:05:10.966Z",
+ "fetchedAt": "2026-12-28T13:05:19.222Z",
  "year": 2027,
  "startYear": 2027,
  "program": 30,
@@ -11258,7 +11258,7 @@
      "id": "279091401/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר מינקין אלכסנדר",
+     "lecturer": "גב' נמירובסקי אירינה",
      "full": false,
      "semester": "ב",
      "linked": [],
@@ -11384,16 +11384,16 @@
      "id": "279091411/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר מינקין אלכסנדר",
+     "lecturer": "גב' נמירובסקי אירינה",
      "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [
       {
-       "day": 5,
-       "start": "16:00",
-       "end": "16:50",
-       "room": "202 פיקוס"
+       "day": 3,
+       "start": "08:00",
+       "end": "08:50",
+       "room": "101 פיקוס"
       }
      ],
      "exams": []
@@ -12847,7 +12847,7 @@
      "id": "279092502/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר מינקין אלכסנדר",
+     "lecturer": "גב' זלקמן סמירין אולגה",
      "full": false,
      "semester": "ב",
      "linked": [],
@@ -12937,7 +12937,7 @@
      "id": "279092507/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "מר מינקין אלכסנדר",
+     "lecturer": "גב' נמירובסקי אירינה",
      "full": true,
      "semester": "ב",
      "linked": [],
