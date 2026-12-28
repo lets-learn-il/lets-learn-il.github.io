@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-17T16:09:56.340Z",
+ "fetchedAt": "2026-12-28T03:13:46.975Z",
  "year": 2027,
  "startYear": 2025,
  "program": 22,
@@ -1642,19 +1642,6 @@
    "credits": 2.5,
    "offered": false,
    "prereqs": [
-    {
-     "kind": "קדם",
-     "anyOf": [
-      {
-       "id": "10826",
-       "name": "מבוא לתכנות"
-      },
-      {
-       "id": null,
-       "name": "מבוא למדעי המחשב"
-      }
-     ]
-    },
     {
      "kind": "קדם",
      "anyOf": [
