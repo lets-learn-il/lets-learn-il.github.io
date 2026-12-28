@@ -1,5 +1,5 @@
 // Shared by the ui-*.js modules: the mutable UI state (one object, since an imported `let` cannot be assigned), constants and small view helpers.
-import { app, esc, candidateMode, summerOn, savedExists, isEditHash } from './app.js';
+import { app, esc, candidateMode, summerOn, savedExists, isEditHash, SUMMER_ONLY } from './app.js';
 import { icon, groupIndex, summary, isPair, semResult, nameHtml } from './ui-grid.js';
 import { showText } from './ui-dialog.js';
 import { specCodes, reqContext, reqMet } from './rules.js';
@@ -50,6 +50,9 @@ export const SCOPE = [
   ['א', 'רק א׳'],
   ['ב', 'רק ב׳']
 ];
+// "רק קיץ" is offered when the summer file is there (and stays while it is the choice, so there is a way to see and leave it).
+export const withSummer = (opts, label) =>
+  (app.sem?.['קיץ'] || app.state.scope === SUMMER_ONLY ? [...opts, [SUMMER_ONLY, label]] : opts);
 // Summer belongs to the year: a third tab next to א׳ and ב׳ when the profile plans one (issue 10). Its scope ('קיץ') still reads "שנה" in the "לתכנן" choice.
 export const semTabs = () => (summerOn() ? [...SEMS, ['קיץ', 'קיץ']] : SEMS);
 export const scopeOf = (s) => (s === 'קיץ' ? 'year' : s);

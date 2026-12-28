@@ -1,5 +1,5 @@
 // The courses tool ("קורסים"): the course list and a one-line summary of what is planned.
-import { app, esc, candidateMode, planningCls, summerPinned } from './app.js';
+import { app, esc, candidateMode, planningCls, summerPinned, summerAlone } from './app.js';
 import { englishOptions, listRole, listYear, specLists, NO_HOURS_TEXT } from './rules.js';
 import { unlockCounts } from './solver-core.js';
 import { icon, isPair, resCourses, placedIn } from './ui-grid.js';
@@ -180,7 +180,7 @@ export function renderSide(res) {
     )}
     ${listsHtml}
     ${details('specOthers', `התמחויות אחרות (${specN})`, spec.map(({ l, ids }) => `<h4>${esc(listTitle(l))} (${ids.length})</h4>${cards(ids)}`).join(''), specN)}
-    ${details('taking', `לומדים עכשיו בסמסטר א׳ (${locked('taking').length})`, rows(locked('taking')), locked('taking').length)}
+    ${details('taking', `${summerAlone() ? 'לומדים השנה' : 'לומדים עכשיו בסמסטר א׳'} (${locked('taking').length})`, rows(locked('taking')), locked('taking').length)}
     ${details('blocked', `${icon('lock')} חסומים (${locked('blocked').length})`, rows(locked('blocked'), true), locked('blocked').length)}
     ${details('noHours', `${NO_HOURS_TEXT} (${locked('noHours').length})`, rows(locked('noHours')), locked('noHours').length)}
     ${details('notOffered', `לא נלמד בסמסטר (${locked('notOffered').length})`, rows(locked('notOffered')), locked('notOffered').length)}

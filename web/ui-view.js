@@ -10,6 +10,7 @@ import {
   keepFocus,
   summerOn,
   summerScope,
+  summerAlone,
   waitingOnEarlier,
   planningCls,
   summerPinned,
@@ -82,11 +83,15 @@ import {
   ui,
   altsShown,
   firstRunOn,
+  CAND,
+  listIds,
+  status,
   altsOverlay
 } from './ui-common.js';
 import { MAX_MS, setBusy } from './ui-search.js';
 import { renderSide } from './ui-side.js';
 import { renderDrawer, renderOut } from './ui-drawer.js';
+import { semName } from './advisor.js';
 import { getEdit, peekEdit, setEdit, saveEdit } from './edit-state.js';
 import { prepareChanges, changesSince, changesNoticeHtml, comparisonData } from './changes.js';
 
@@ -96,7 +101,7 @@ export function renderTop() {
     // named only when there is a choice and it was made
     prog = progs.length > 1 && !needsProgram() ? progs.find((p) => p.id === app.data.program)?.name : null;
   $('title').innerHTML =
-    `המערכת שלי <small>${app.data.semester === 'שנה' ? 'שנה מלאה' : `סמסטר ${esc(app.data.semester)}׳`} ${hebYear(app.data.year)}${
+    `המערכת שלי <small>${app.data.semester === 'שנה' ? 'שנה מלאה' : esc(semName(app.data.semester))} ${hebYear(app.data.year)}${
       prog ? ` · ${esc(heb(prog))}` : ''
     }</small>`;
   // the strip says only that the data is old, when it is (icon, words and colour); the whole sentence and the rules are in "פרטים" and in מידע
@@ -175,6 +180,15 @@ function regLineHtml() {
 // Design A, before any course is planned: where to begin, one tap each (it is gone with the first result, the message it replaces is the same one)
 const whatFirstHtml = (pickSpec) => {
   const row = (tool, ic, text) => `<li><button type="button" class="btn" data-act="tool" data-tool="${tool}">${icon(ic)} ${text}</button></li>`;
+  if (summerAlone()) {
+    // the year's mandatory courses are mostly taken in the year itself, so an empty summer is the usual start: it says how many are open, and where
+    const open = listIds().filter((id) => CAND.includes(status(id))).length;
+    return `<div class="msg a-first">${icon('calendar')}<div><b>${open ? 'מה לומדים בקיץ?' : 'אין קורסים שפתוחים לכם בקיץ'}</b>
+      <p>${open
+        ? `${open === 1 ? 'קורס אחד פתוח' : `${open} קורסים פתוחים`} לכם בקיץ, ואף אחד מהם עוד לא בתכנון.`
+        : 'כל מה שנלמד בקיץ כבר עברתם, לומדים השנה או חסום בגלל דרישת קדם.'}</p>
+      <ul class="a-first-list">${row('courses', 'list', open ? 'בחרו קורסים: ״חובה״ או ״אולי״' : 'לרשימת הקורסים')}</ul></div></div>`;
+  }
   return `<div class="msg a-first">${icon('calendar')}<div><b>מאיפה מתחילים?</b>
     <p>המערכת תופיע כאן ברגע שיהיו קורסים בתכנון, ותתעדכן לבד.</p>
     <ul class="a-first-list">${row('me', 'user', pickSpec ? 'בחרו התמחות וסמנו מה כבר עברתם' : 'סמנו מה כבר עברתם')}
@@ -300,12 +314,12 @@ export function syncPlanIds() {
   const none = results.length > 0 && results.every((r) => !resCourses(r).length);
   const ids = raw && !none ? resCourses(raw) : [];
   if (summerScope()) app.summerIds = ids;
-  else if (!ui.running && (yearSearch() || !app.sem['ב'])) {
+  else if (!ui.running && !summerAlone() && (yearSearch() || !app.sem['ב'])) {
     // This is a course set for summer prerequisites; solver traversal and semester placement do not define its order.
     state.yearIds = [...ids].sort();
     save();
   } // summer is planned on top of the last shown year; a single-semester plan is a year only without a ב׳ file
-  app.planIds = new Set([...state.yearIds, ...(summerOn() ? app.summerIds : [])]);
+  app.planIds = new Set(summerAlone() ? ids : [...state.yearIds, ...(summerOn() ? app.summerIds : [])]);
   return ids;
 }
 export function renderView() {
@@ -340,9 +354,10 @@ export function renderView() {
       ? `<div class="ctl">${seg('sem', 'סמסטר מוצג', semTabs(), summerScope() ? 'קיץ' : ui.sem, 'data-chg="sem"')}</div>`
       : '';
   const missing = pair ? raw.missing.map((id) => app.data.courses[id]?.name ?? id) : [];
-  const warnings = pair ? raw.warnings : afterANotes(app.cls, ids);
+  const planSem = summerAlone() ? 'קיץ' : 'ב'; // the semester that counts on earlier ones of this year
+  const warnings = pair ? raw.warnings : afterANotes(app.cls, ids, planSem);
   const afterA = pair ? raw.afterA ?? [] : afterAGroups(app.cls, ids), // the groups ב׳ counts on from א׳
-    afterAFull = afterA.length ? afterAText(afterA) : null,
+    afterAFull = afterA.length ? afterAText(afterA, planSem) : null,
     shownSem = pair ? ui.sem : app.data.semester; // the semester on the board: the tab of a year plan, else the data file's
   $('semtabs').innerHTML = ctl ? `<div class="board-ctl">${ctl}</div>` : ''; // sticky on phones (index.html)
   const summerNote = summerScope()
@@ -361,8 +376,8 @@ export function renderView() {
       : '') +
     // A: what ב׳ counts on from א׳ is one short line on ב׳ only (it speaks about ב׳): the count of prerequisites, "אילו?" opening the full sentence in
     // "פרטים", which holds it on both semesters; the other warnings are "פרטים" lines too (phase 1: only what matters now stays on the board)
-    (afterA.length && shownSem === 'ב'
-      ? `<p class="notice a-after">${icon('info')}<span>${esc(afterAShort(afterA.length))} <button type="button" class="a-which" data-act="detailsGo"
+    (afterA.length && shownSem === planSem
+      ? `<p class="notice a-after">${icon('info')}<span>${esc(afterAShort(afterA.length, planSem))} <button type="button" class="a-which" data-act="detailsGo"
           data-to="aAfterA" data-k="aWhich">אילו?</button></span></p>`
       : '') +
     takingNotice() +

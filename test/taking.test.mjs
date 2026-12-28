@@ -1,13 +1,13 @@
 // "מה לומדים עכשיו בסמסטר א׳?" (web/taking.js, rules.js withAfterA with state.taking): a plan of ב׳ alone made while א׳ runs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classify, withAfterA, afterANotes, setStatus, modeFor, statusesNow } from '../web/rules.js';
+import { classify, withAfterA, afterANotes, afterAShort, setStatus, modeFor, statusesNow } from '../web/rules.js';
 import { editQuery } from '../web/edit-search.js';
 import { searchCourses } from '../web/course-search.js';
 import { addableCourses, blockedLines, parallelPrompts } from '../web/ui-edit.js';
 import { readFileSync } from 'node:fs';
-import { takingChoices, registeredInA, takingAsk } from '../web/taking.js';
-import { normalize } from '../web/app.js';
+import { takingChoices, registeredIn, setTaking, setYearTaking, takingAsk } from '../web/taking.js';
+import { normalize, yearView, SUMMER_ONLY } from '../web/app.js';
 import { advisorBlocks } from '../web/advisor.js';
 
 // INTRO opens OOP; both are taught in both semesters. TOOL (ב׳) needs OOP. LAB goes with INTRO (a corequisite). CALC is taught in א׳ only.
@@ -88,11 +88,11 @@ test('what the card lists: this year first, open in א׳ only; the rest of א׳ 
 test('a registered א׳ schedule of this program ticks its courses', () => {
   const edit = { registered: true, dataset: { year: 2027, sem: 'א', program: 1, startYear: 2026 }, original: [{ course: 'INTRO' }, { course: 'INTRO' }, { course: null }] };
   const state = { year: 2027, program: 1 };
-  assert.deepEqual(registeredInA(edit, state), ['INTRO']);
-  assert.deepEqual(registeredInA({ ...edit, registered: false }, state), []);
-  assert.deepEqual(registeredInA({ ...edit, dataset: { ...edit.dataset, sem: 'ב' } }, state), []);
-  assert.deepEqual(registeredInA(edit, { year: 2027, program: 2 }), []);
-  assert.deepEqual(registeredInA(undefined, state), []);
+  assert.deepEqual(registeredIn(edit, state, ['א']), ['INTRO']);
+  assert.deepEqual(registeredIn({ ...edit, registered: false }, state, ['א']), []);
+  assert.deepEqual(registeredIn({ ...edit, dataset: { ...edit.dataset, sem: 'ב' } }, state, ['א']), []);
+  assert.deepEqual(registeredIn(edit, { year: 2027, program: 2 }, ['א']), []);
+  assert.deepEqual(registeredIn(undefined, state, ['א']), []);
 });
 
 test('what is still to ask', () => {
@@ -117,6 +117,74 @@ test('the advisor summary names them', () => {
   const lines = (taking) => advisorBlocks({ state: rec({ taking }), data: B, res: null, cls: null, catalog: null }).map((b) => b.t ?? '');
   assert.ok(lines(['INTRO', 'CALC']).includes('קורסים שאני לומד/ת עכשיו, בסמסטר א׳: מבוא, חשבון'));
   assert.ok(!lines([]).some((t) => t.includes('עכשיו')));
+});
+
+// ---------- "רק קיץ": the same about the whole year ----------
+const S = { ...file('B'), semester: 'קיץ' }; // summer offers what ב׳ does here
+const inS = (state) => withAfterA(S, state, classify(S, state), S).statuses;
+const YEAR = yearView(A, B);
+
+test('summer alone: a course taken this year is not offered again and opens what follows it; א׳ and the rest count together', () => {
+  const all = inS(rec({ taking: ['INTRO'], takingYear: ['OOP'] })), s = st(all);
+  assert.deepEqual([s.INTRO, s.OOP, s.TOOL, s.LAB], ['taking', 'taking', 'afterA', 'afterA']);
+  assert.deepEqual([all.OOP.reasons, all.TOOL.reasons], [['לומדים אותו השנה'], ['אפשר בקיץ אחרי עצמים']]);
+  assert.deepEqual(afterANotes({ statuses: all }, ['TOOL'], 'קיץ'), ['התכנון של הקיץ מניח שעוברים השנה את עצמים']);
+  assert.equal(afterAShort(1, 'קיץ'), 'התכנון של הקיץ מניח שתעברו השנה דרישת קדם אחת.');
+});
+
+test('summer alone, never asked: the record as it is, nothing is assumed', () => {
+  assert.deepEqual(inS(rec()), classify(S, rec()).statuses);
+  assert.equal(st(inS(rec())).OOP, 'blocked');
+});
+
+test('the year card lists both semesters; a ב׳ course that follows an א׳ one is with the mandatory ones', () => {
+  const { groups, more } = takingChoices(YEAR, rec(), 2);
+  assert.deepEqual(groups.map((g) => [g.year, g.ids]), [[2, ['INTRO', 'OOP', 'LAB', 'CALC']], [1, ['OLD']]]);
+  assert.deepEqual([...more].sort(), ['EXTRA', 'TOOL']);
+});
+
+test('a course is in one of the two lists, whichever card was answered last', () => {
+  const state = rec({ taking: ['INTRO', 'CALC'] });
+  setYearTaking(state, ['INTRO', 'OOP']); // CALC unticked
+  assert.deepEqual([state.taking, state.takingYear], [['INTRO'], ['OOP']]);
+  setTaking(state, ['OOP']);
+  assert.deepEqual([state.taking, state.takingYear], [['OOP'], []]);
+  const fresh = rec();
+  setYearTaking(fresh, ['INTRO']);
+  assert.deepEqual([fresh.taking, fresh.takingYear], [null, ['INTRO']]); // "רק ב׳" still has to ask about א׳
+  setStatus(fresh, 'INTRO', 'passed');
+  assert.deepEqual(fresh.takingYear, []);
+});
+
+test('what "רק קיץ" still has to ask: at any date, and the results only when ב׳ is over', () => {
+  const now = { over: false }, over = { over: true };
+  assert.equal(takingAsk(rec({ taking: ['INTRO'], takingYear: null }), null, true), 'taking');
+  assert.equal(takingAsk(rec({ takingYear: ['INTRO'] }), null, true), null);
+  assert.equal(takingAsk(rec({ takingYear: ['INTRO'] }), now, true), null);
+  assert.equal(takingAsk(rec({ taking: ['INTRO'], takingYear: [] }), over, true), 'results');
+  assert.equal(takingAsk(rec({ takingYear: [] }), over, true), null);
+});
+
+test('summer alone is saved: the scope, and the answer apart from א׳\'s', () => {
+  const s = normalize({ v: 1, scope: SUMMER_ONLY, passed: ['P'], taking: ['X'], takingYear: ['X', 'Y', 'Y', 'P'] });
+  assert.deepEqual([s.scope, s.taking, s.takingYear], [SUMMER_ONLY, ['X'], ['Y']]);
+  assert.equal(normalize({ v: 1 }).takingYear, null);
+  assert.equal(normalize({ v: 1, year: s.year - 1, takingYear: ['X'] }).takingYear, null);
+});
+
+test('the advisor summary names the year\'s courses, and what the summer plan counts on', () => {
+  const state = rec({ taking: ['INTRO'], takingYear: ['OOP'] });
+  const res = { courses: ['TOOL'], groups: [] };
+  const lines = advisorBlocks({ state, data: S, res, cls: { statuses: inS(state) }, catalog: null }).map((b) => b.t ?? '');
+  assert.ok(lines.includes('קורסים נוספים שאני לומד/ת השנה: עצמים'));
+  assert.ok(lines.includes('סמסטר קיץ'));
+  assert.ok(lines.includes('התכנון של הקיץ מניח שעוברים השנה את עצמים'));
+});
+
+test('improve: a summer schedule counts what is taken this year', () => {
+  const s = st(statusesNow(S, rec({ taking: ['INTRO'], takingYear: ['OOP'] })));
+  assert.deepEqual([s.INTRO, s.TOOL], ['taking', 'afterA']);
+  assert.deepEqual(statusesNow(S, rec()), classify(S, rec()).statuses);
 });
 
 // ---------- the improve page: a schedule of ב׳ ----------

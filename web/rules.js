@@ -298,13 +298,17 @@ export function retakeNotice(data, cls, state, name) {
 // candidates in א׳ becomes afterA (second classify pass with those א׳ candidates counted as passed). Pure; searchYear
 // reclassifies ב׳ with the real א׳ result. "רק ב׳" once the student said what they are taking in א׳ (state.taking, an array): only those count as
 // passed for ב׳, and they are not offered again (status taking); null = never asked, so every א׳ candidate counts.
+// "רק קיץ" is the same with what is taken this year (yearTaking), and nothing is assumed before the student answered: the summer file is given as
+// dataA too, as only what is done is read from it.
 export function withAfterA(data, state, cls, dataA = null) {
-  const single = data.semester === 'ב' && !!dataA;
+  const summer = data.semester === 'קיץ',
+    told = summer ? yearTaking(state) : state.taking;
+  const single = (data.semester === 'ב' || (summer && !!told)) && !!dataA;
   if (data.semester !== 'שנה' && !single) return cls;
   const all = single ? { ...cls.statuses, ...classify(dataA, state).statuses } : cls.statuses; // א׳ decides its candidates
   const inA = (id) => (single ? !!dataA.courses[id]?.offered : data.courses[id].semesters?.includes('א'));
   const inB = (c) => (single ? c.offered : c.semesters?.includes('ב'));
-  const taking = single && state.taking ? state.taking.filter((id) => cls.statuses[id] && !['done', 'exempt'].includes(cls.statuses[id].status)) : null;
+  const taking = single && told ? told.filter((id) => cls.statuses[id] && !['done', 'exempt'].includes(cls.statuses[id].status)) : null;
   const candA = new Set(taking ?? Object.keys(all)
     .filter((id) => ['retake', 'available', 'conditional'].includes(all[id].status) && inA(id)));
   const second = classify(data, { ...state, passed: [...(state.passed ?? []), ...candA] }).statuses;
@@ -314,7 +318,7 @@ export function withAfterA(data, state, cls, dataA = null) {
   for (const [id, s] of Object.entries(cls.statuses)) {
     const c = data.courses[id];
     if (taking && candA.has(id)) {
-      statuses[id] = { status: 'taking', reasons: ['לומדים אותו עכשיו, בסמסטר א׳'] };
+      statuses[id] = { status: 'taking', reasons: [summer ? 'לומדים אותו השנה' : 'לומדים אותו עכשיו, בסמסטר א׳'] };
       continue;
     }
     // a corequisite taken in א׳ is not in the ב׳ plan to go with: what is still owed is what the second pass says
@@ -337,7 +341,7 @@ export function withAfterA(data, state, cls, dataA = null) {
     const par = second[id].missingParallel;
     statuses[id] = {
       status: 'afterA',
-      reasons: [`אפשר בסמסטר ב׳ אחרי ${names.join(', ')}`, ...(par ? second[id].reasons.slice(0, 1) : [])],
+      reasons: [`אפשר ${summer ? 'בקיץ' : 'בסמסטר ב׳'} אחרי ${names.join(', ')}`, ...(par ? second[id].reasons.slice(0, 1) : [])],
       // what it counts on from א׳, a group of alternatives per open prerequisite (afterANotes). A corequisite an א׳
       // candidate meets is counted passed too, but a plan that holds it in ב׳ itself needs nothing from א׳ for it
       // (one only ב׳ offers stays owed: missingParallel).
@@ -349,22 +353,34 @@ export function withAfterA(data, state, cls, dataA = null) {
   return { ...cls, statuses };
 }
 
-// The improve page on a schedule of ב׳: the same courses taken now count there too, once the student said what they are (null = never asked: the
-// record as it is). The page may hold no א׳ file, and with an answer withAfterA reads nothing from one but what is done, so the ב׳ file stands for it.
+// What the student said they are taking this year, in א׳ or ב׳ ("רק קיץ" asks): the א׳ answer of "רק ב׳" is part of it. null: never asked either.
+export const yearTaking = (state) =>
+  (state.taking || state.takingYear ? [...new Set([...(state.taking ?? []), ...(state.takingYear ?? [])])] : null);
+
+// The improve page on a schedule of ב׳ (or of summer, with the year's courses): the same courses taken now count there too, once the student
+// said what they are (null = never asked: the record as it is). The page may hold no א׳ file, and with an answer withAfterA reads nothing from one
+// but what is done, so the semester's own file stands for it.
 export function statusesNow(data, state) {
   const cls = classify(data, state);
   return (takenNow(data, state) ? withAfterA(data, state, cls, data) : cls).statuses;
 }
-export const takenNow = (data, state) => (data.semester === 'ב' && state.taking?.length ? state.taking : null);
+export const takenNow = (data, state) => {
+  const ids = data.semester === 'ב' ? state.taking : data.semester === 'קיץ' ? yearTaking(state) : null;
+  return ids?.length ? ids : null;
+};
 
 // The warning of a ב׳ plan that counts on א׳: the year pair (solver-core searchYear) and "רק ב׳" say it in these words.
 // groups: one array of alternative names per prerequisite ("X או Y": passing either is enough).
-export const afterAText = (groups) => `התכנון של ב׳ מניח שעוברים את ${groups.map((g) => g.join(' או ')).join(', ')} בא׳`;
+// sem: 'קיץ' for a plan of summer alone, which counts on this year's courses.
+export const afterAText = (groups, sem = 'ב') => {
+  const names = groups.map((g) => g.join(' או ')).join(', ');
+  return sem === 'קיץ' ? `התכנון של הקיץ מניח שעוברים השנה את ${names}` : `התכנון של ב׳ מניח שעוברים את ${names} בא׳`;
+};
 // "רק ב׳" has no pair to carry warnings: its notes come from the statuses of the planned courses (withAfterA). [] when
 // none of them waits for an א׳ course.
-export function afterANotes(cls, ids) {
+export function afterANotes(cls, ids, sem) {
   const groups = afterAGroups(cls, ids);
-  return groups.length ? [afterAText(groups)] : [];
+  return groups.length ? [afterAText(groups, sem)] : [];
 }
 // The groups behind that line, one array of alternative names per prerequisite (design A counts them: "6 דרישות קדם").
 export function afterAGroups(cls, ids) {
@@ -382,14 +398,16 @@ export function afterAGroups(cls, ids) {
   return [...seen.values()];
 }
 // Design A's short form of that warning: how many prerequisites the plan counts on from א׳ ("X או Y" is one: passing either is enough).
-export const afterAShort = (n) => `התכנון של ב׳ מניח שתעברו בא׳ ${n === 1 ? 'דרישת קדם אחת' : `${n} דרישות קדם`}.`;
+export const afterAShort = (n, sem = 'ב') =>
+  `${sem === 'קיץ' ? 'התכנון של הקיץ מניח שתעברו השנה' : 'התכנון של ב׳ מניח שתעברו בא׳'} ${n === 1 ? 'דרישת קדם אחת' : `${n} דרישות קדם`}.`;
 
 // Direct status choice. Failures stay on file once passed: regulations 11.4.1 and 11.5.x count every failure. An
 // exemption lasts while passed.
 export function setStatus(state, id, st) {
   const was = state.passed.includes(id) ? 'passed' : state.failed[id] ? 'failed' : 'none';
   if (state.assumed) state.assumed = state.assumed.filter((x) => x !== id); // the student has now said so
-  if (state.taking && st !== 'none') state.taking = state.taking.filter((x) => x !== id); // it has a result: no longer being taken
+  for (const k of ['taking', 'takingYear'])
+    if (state[k] && st !== 'none') state[k] = state[k].filter((x) => x !== id); // it has a result: no longer being taken
   // a grade belongs to its outcome: a pass grade is not a failing grade, nor the other way round ("not taken" has none)
   if (st !== was && state.grades) delete state.grades[id];
   state.passed = state.passed.filter((x) => x !== id);

@@ -24,6 +24,7 @@ import { EDIT_KEY, editMoved, restoreEdit } from './edit-state.js';
 export { esc };
 
 const KEY = 'afeka-sched-v1';
+export const SUMMER_ONLY = 'summerOnly'; // the planning scope "רק קיץ"
 const SEM_CODE = { 'א': 1, 'ב': 2, 'קיץ': 3 };
 export const DEFAULT = {
   v: 1,
@@ -35,6 +36,7 @@ export const DEFAULT = {
   passed: null,
   assumed: null, // the part of `passed` the site marked by itself and the student never confirmed; null: not worked out yet (ensurePassed)
   taking: null, // what the student said they are taking in this year's א׳, asked when only ב׳ is planned (ui-taking.js); null: not asked
+  takingYear: null, // the rest of what they are taking this year, asked when only summer is planned; null: not asked. A course is in one of the two
   failed: {},
   grades: {},
   exempt: [],
@@ -160,6 +162,8 @@ export function normalize(raw, catalog = FALLBACK_CATALOG) {
   if (assumed && out.passed) out.assumed = [...new Set(assumed)].filter((id) => out.passed.includes(id));
   const taking = strs(raw.taking, 60, 20);
   if (taking) out.taking = [...new Set(taking)].filter((id) => !out.passed?.includes(id));
+  const takingYear = strs(raw.takingYear, 60, 20);
+  if (takingYear) out.takingYear = [...new Set(takingYear)].filter((id) => !out.passed?.includes(id) && !out.taking?.includes(id));
   if (isObj(raw.failed))
     out.failed = Object.fromEntries(
       Object.entries(raw.failed)
@@ -199,7 +203,7 @@ export function normalize(raw, catalog = FALLBACK_CATALOG) {
   out.yearIds = strs(raw.yearIds, 60, 20) ?? [];
   out.retakeSeen = strs(raw.retakeSeen, 200, 20) ?? [];
   out.outsideDone = strs(raw.outsideDone, 100, 120) ?? [];
-  if (['year', 'א', 'ב', 'קיץ'].includes(raw.scope)) out.scope = raw.scope;
+  if (['year', 'א', 'ב', 'קיץ', SUMMER_ONLY].includes(raw.scope)) out.scope = raw.scope;
   if (['א', 'even', 'ב'].includes(raw.load)) out.load = raw.load;
   // older saves: a year or another track was a choice
   out.programSet = raw.programSet === true || out.profile.year !== null || (!!prog && prog.id !== DEFAULT.program);
@@ -252,7 +256,7 @@ export function migrateYear(state, fromYear, toYear) {
     const what = [friends && (friends === 1 ? 'חבר אחד' : `${friends} חברים`), pins && (pins === 1 ? 'קורס נעוץ אחד' : `${pins} קורסים נעוצים`)];
     app.hashError ??= `עברנו לשנת הלימודים החדשה: ${what.filter(Boolean).join(' ו-')} מהשנה שעברה הוסרו, כי הקבוצות שלהם לא קיימות יותר.`;
   }
-  Object.assign(state, { pins: [], friends: [], semesterOf: {}, yearIds: [], retakeSeen: [], taking: null });
+  Object.assign(state, { pins: [], friends: [], semesterOf: {}, yearIds: [], retakeSeen: [], taking: null, takingYear: null });
   if (state.profile.year) state.profile.year = cleanProfile({ year: Math.min(5, state.profile.year + toYear - fromYear) }).year;
   return state;
 }
@@ -404,7 +408,7 @@ export const semOfGroup = (gid) => {
 export function pickData() {
   const { א: A, ב: B } = app.sem,
     scope = app.state.scope;
-  app.data = summerScope()
+  app.data = summerScope() || summerAlone()
     ? app.sem['קיץ']
     : scope === 'year' && B
       ? { ...yearView(A, B), fetchedAt: A.fetchedAt, examsPublished: !!(A.examsPublished || B.examsPublished) } // either semester (audit #35)
@@ -428,6 +432,9 @@ export const seatsAt = (cid, data) => app.status?.groupsAt?.[cid] ?? freshOf(dat
 // Summer is planned after the school year: on only when the profile asks for it and the summer file loaded.
 export const summerOn = () => !!(app.state?.profile.summer && app.sem?.['קיץ']);
 export const summerScope = () => app.state?.scope === 'קיץ' && summerOn();
+// "רק קיץ": summer alone, as "רק ב׳" is ב׳ alone. It stands on the record and on what the student said they are taking this year (rules.js yearTaking), not on
+// a year plan, and needs no mark in the profile. The scope 'קיץ' above is the third tab of a year plan.
+export const summerAlone = () => app.state?.scope === SUMMER_ONLY && !!app.sem?.['קיץ'];
 // The site says every change is saved, so a save that fails is told (ui-view.js renderNotice) until one succeeds.
 export function save() {
   if (app.noSave) return;
@@ -534,7 +541,7 @@ export const candidateMode = (id) =>
   modeFor(planningCls().statuses[id]?.status, app.state.choices[id], yearCourses().includes(id), requiredCourses().includes(id));
 // Courses with a pinned summer group are taken in summer: the year and single-semester searches leave them out (audit #32).
 export const summerPinned = () => {
-  const S = summerOn() && !summerScope() ? app.sem['קיץ'] : null;
+  const S = summerOn() && !summerScope() && !summerAlone() ? app.sem['קיץ'] : null;
   return new Set(S ? Object.keys(S.courses).filter((id) => S.courses[id].groups.some((g) => app.state.pins.includes(g.id))) : []);
 };
 
@@ -595,10 +602,12 @@ export function refresh() {
   // app.cls is the record (#me, checklist, map, warnings). Summer plans as if the shown year plan was passed (as ב assumes א):
   // that assumption lives only in app.clsSummer (planningCls). Elsewhere a course taught only in summer says so.
   // "רק ב׳" makes the year view's assumption too (audit #42): an א׳ candidate counts as passed for a ב׳ course after it
-  app.cls = withAfterA(app.data, app.state, classify(app.data, app.state), app.state.scope === 'ב' ? app.sem['א'] : null);
+  // "רק קיץ" counts what the student said they are taking this year
+  const taken = app.state.scope === 'ב' ? app.sem['א'] : summerAlone() ? app.data : null;
+  app.cls = withAfterA(app.data, app.state, classify(app.data, app.state), taken);
   const st = { ...app.state, passed: [...new Set([...(app.state.passed ?? []), ...app.state.yearIds])] };
   app.clsSummer = summerScope() ? classify(app.data, st) : null;
-  if (!summerScope()) summerOnly(app.cls.statuses, app.sem?.['קיץ'], summerOn());
+  if (!summerScope() && !summerAlone()) summerOnly(app.cls.statuses, app.sem?.['קיץ'], summerOn());
   save();
   whenReleased('page', () => keepFocus(() => renderers.forEach((r) => r()))); // never in the middle of a press (press.js)
 }
@@ -642,7 +651,7 @@ function setSemesters(sem) {
 // The personal part of the state (who you are, how you plan) survives a program change; what you passed does not.
 const PERSONAL = ['name', 'friends', 'weights', 'prefsNote', 'constraints', 'load', 'sortBy', 'programSet'];
 // What the student did in the program: kept over a cohort switch of the same program (switchTo), passed apart
-const RECORD = ['taking', 'failed', 'grades', 'exempt', 'outsideDone', 'choices', 'retakeSeen', 'specDraft'];
+const RECORD = ['taking', 'takingYear', 'failed', 'grades', 'exempt', 'outsideDone', 'choices', 'retakeSeen', 'specDraft'];
 const withPersonal = (to, from) => {
   for (const k of PERSONAL) to[k] = structuredClone(from[k]);
   to.scope = 'year';

@@ -6,6 +6,7 @@ export const PERSISTED = {
   passed: 'arr',
   assumed: 'arr',
   taking: 'arr',
+  takingYear: 'arr',
   failed: 'obj',
   grades: 'obj',
   exempt: 'arr',
