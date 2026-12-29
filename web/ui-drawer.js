@@ -157,7 +157,7 @@ function prefsPanel() {
     ${
       app.sem['ב']
         ? `<section class="dr-sec prefs-plan">
-      ${seg('scope', 'תקופה', withSummer(PANEL_SCOPE, 'קיץ'), scopeOf(state.scope), 'data-chg="scope"', true)}
+      ${seg('scope', 'תכנון תקופה', withSummer(PANEL_SCOPE, 'קיץ'), scopeOf(state.scope), 'data-chg="scope"', true)}
       ${scopeNote()}
       ${scopeOf(state.scope) === 'year' ? seg('load', 'עומס', LOAD, state.load, 'data-chg="load"', true) : ''}</section>`
         : ''
@@ -171,19 +171,20 @@ function prefsPanel() {
     ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
 }
 
-// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76), and once ב׳ is over too, summer
-// alone. The default stays the year.
+// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76) or summer alone, and once ב׳ is
+// over too, only summer. The default stays the year.
 export function scopeNote(name = 'scope') {
   const { state, data, sem } = app;
   if (state.scope === SUMMER_ONLY) return takingNote();
-  if (sem['קיץ'] && semesterBegan(data.year, 'ב')?.over && !semesterBegan(data.year, 'קיץ')?.over)
-    return `<p class="scope-note"><span>סמסטר ב׳ כבר הסתיים. אפשר לתכנן רק את סמסטר הקיץ.</span>
-    <button type="button" class="btn" data-act="planSummer" data-name="${esc(name)}" data-k="planSummer">לתכנן רק את הקיץ</button></p>`;
+  const only = (act, text) => `<button type="button" class="btn" data-act="${act}" data-name="${esc(name)}" data-k="${act}">לתכנן רק את ${text}</button>`,
+    summer = sem['קיץ'] && !semesterBegan(data.year, 'קיץ')?.over ? only('planSummer', 'הקיץ') : '';
+  if (summer && semesterBegan(data.year, 'ב')?.over)
+    return `<p class="scope-note"><span>סמסטר ב׳ כבר הסתיים. אפשר לתכנן רק את סמסטר הקיץ.</span>${summer}</p>`;
   const began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
   if (!began) return takingNote();
   const [, m, d] = began.start.split('-').map(Number);
-  return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳.</span>
-    <button type="button" class="btn" data-act="planB" data-name="${esc(name)}" data-k="planB">לתכנן רק את ב׳</button></p>`;
+  return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳${summer && ' או רק את הקיץ'}.</span>
+    <span class="scope-only">${only('planB', 'ב׳')}${summer}</span></p>`;
 }
 
 function friendsPanel() {
@@ -440,7 +441,7 @@ const FAQ = [
   ['צריך להירשם או להתחבר?', 'לא. אין חשבון. הכול נשמר בדפדפן שבו השתמשתם.'],
   ['כבר יש לי מערכת. אפשר לשנות בה רק קורס אחד?',
     'כן. בראש הדף עוברים ל"שיפור מערכת קיימת", טוענים את המערכת, מסמנים איזה קורס יכול לזוז ומבקשים הצעות. "העתק שינויים" נותן מה להוסיף ומה להסיר באפקה-נט.'],
-  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "תקופה", בוחרים "סמסטר א׳" או "סמסטר ב׳". "כל השנה" בונה זוג מערכות, אחת לכל סמסטר.'],
+  ['איך מתכננים רק סמסטר אחד?', 'ב"מה חשוב לי", בשורה "תכנון תקופה", בוחרים "סמסטר א׳", "סמסטר ב׳" או "קיץ". "כל השנה" בונה זוג מערכות, אחת לכל סמסטר.'],
   ['למה קורס לא נכנס למערכת?',
     'מעל המערכת כתוב אילו קורסים לא נכנסו לחלופה הזו. ב"קורסים" קורס חובה שלא נכנס מסומן "לא נכנס למערכת" עם הסיבה, וקורס שחסרה לו דרישת קדם מופיע ב"חסומים".'],
   ['איך נרשמים בפועל?',

@@ -601,13 +601,13 @@ test('the line under the name does not start with a separator', async (t) => {
   assert.doesNotMatch(small, /^·/);
 });
 
-test('"מה חשוב לי": one label "תקופה" beside the scope, the weights as one table under "עדיפויות"', async (t) => {
+test('"מה חשוב לי": one label "תכנון תקופה" beside the scope, the weights as one table under "עדיפויות"', async (t) => {
   const page = await visit(t, 'desktop', DONE, '#prefs');
   await page.locator('#prefs input[name="scope"]').first().waitFor({ state: 'attached', timeout: 30000 });
   const heads = (await page.locator('#prefs h2, #prefs h3').allTextContents()).map(flat);
   assert.deepEqual(heads.slice(0, 2), ['מה חשוב לי', 'עדיפויות'], `the tool's heading, then the first section: ${heads}`);
   assert.ok(!heads.includes('העדפות') && !heads.includes('תכנון'), `headings: ${heads}`);
-  assert.equal(flat(await page.locator('#prefs legend', { hasText: 'תקופה' }).first().innerText()), 'תקופה');
+  assert.equal(flat(await page.locator('#prefs legend', { hasText: 'תקופה' }).first().innerText()), 'תכנון תקופה');
   assert.equal(await page.locator('#prefs .prio-scale').innerText().then(flat), 'לא קצת חשוב מאוד', 'the scale is named once');
   const row = page.getByRole('group', { name: 'חברים', exact: true });
   assert.equal(await row.getByRole('radio').count(), 4);
