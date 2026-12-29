@@ -35,7 +35,7 @@ for (const size of ['phone', 'desktop'])
     await openStep(page, 'prefs');
     await pick(page, 'summerOnly');
     const dlg = card(page);
-    await dlg.getByRole('heading', { name: 'מה לומדים השנה, בסמסטר א׳ ובסמסטר ב׳?' }).waitFor();
+    await dlg.getByRole('heading', { name: 'אילו קורסים עברתם, או תעברו עד הקיץ?' }).waitFor();
     assert.equal(await dlg.locator('input:checked').count(), 0); // nothing is filled in silently
     assert.equal(await wide(page), false);
     for (const b of await dlg.locator('.btn').all()) assert.ok((await b.boundingBox()).height >= 44);
@@ -47,7 +47,7 @@ for (const size of ['phone', 'desktop'])
     assert.deepEqual([s.scope, s.taking, s.takingYear, s.profile.summer], ['summerOnly', null, ids, false]);
     assert.equal(await statusOf(page, ids[0]), 'taking');
     assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), 'scope-summerOnly');
-    assert.match(await page.locator('#prefs .scope-taking').innerText(), new RegExp(`לומדים השנה: ${ids.length} קורסים`));
+    assert.match(await page.locator('#prefs .scope-taking').innerText(), new RegExp(`עברתם או תעברו עד הקיץ: ${ids.length} קורסים`));
     assert.equal(await page.locator('[data-k^="load-"]').count(), 0); // no load to split
     assert.equal(await wide(page), false);
     await idle(page);
@@ -90,6 +90,28 @@ test('"ביטול" changes nothing; an answer about א׳ is already ticked', asy
   assert.equal(await page.locator('[data-k="scope-year"]').isChecked(), true);
   assert.deepEqual([(await saved(page)).scope, (await saved(page)).takingYear], ['year', null]);
 });
+
+for (const [name, size] of [['phone', 'phone'], ['320 px', { width: 320, height: 640 }], ['desktop', 'desktop']])
+  test(`${name}: once א׳ has begun, summer has its own button next to the one of ב׳, and it asks what was passed`, async (t) => {
+    const page = await on(t, NOW, size, { scope: 'year' });
+    await openStep(page, 'prefs');
+    const note = page.locator('#prefs .scope-note');
+    await note.waitFor();
+    assert.match(await note.innerText(), /אפשר לתכנן רק את סמסטר ב׳ או רק את הקיץ/);
+    const [b, s] = await Promise.all(['ב׳', 'הקיץ'].map((x) => note.getByRole('button', { name: `לתכנן רק את ${x}`, exact: true }).boundingBox()));
+    assert.ok(b.height >= 44 && s.height >= 44);
+    assert.equal(await wide(page), false);
+    await note.getByRole('button', { name: 'לתכנן רק את הקיץ' }).click();
+    await card(page).getByRole('heading', { name: 'אילו קורסים עברתם, או תעברו עד הקיץ?' }).waitFor();
+    assert.equal(await wide(page), false);
+    await card(page).locator('[data-tk="all"]').click();
+    await card(page).locator('[data-tk="ok"]').click();
+    await card(page).waitFor({ state: 'detached' });
+    const now = await saved(page);
+    assert.equal(now.scope, 'summerOnly');
+    assert.ok(now.takingYear.length);
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset.k), 'scope-summerOnly');
+  });
 
 test('after ב׳: the scope offers summer alone, and the results are asked', async (t) => {
   const page = await on(t, AFTER, 'phone', { scope: 'year' });

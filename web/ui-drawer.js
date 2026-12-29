@@ -171,19 +171,20 @@ function prefsPanel() {
     ${details('prefs-more', 'עוד הגדרות', more, 1)}`;
 }
 
-// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76), and once ב׳ is over too, summer
-// alone. The default stays the year.
+// Under the scope, here and in the first run: א׳ already began, so a plan with א׳ in it says so and offers ב׳ alone (issue 76) or summer alone, and once ב׳ is
+// over too, only summer. The default stays the year.
 export function scopeNote(name = 'scope') {
   const { state, data, sem } = app;
   if (state.scope === SUMMER_ONLY) return takingNote();
-  if (sem['קיץ'] && semesterBegan(data.year, 'ב')?.over && !semesterBegan(data.year, 'קיץ')?.over)
-    return `<p class="scope-note"><span>סמסטר ב׳ כבר הסתיים. אפשר לתכנן רק את סמסטר הקיץ.</span>
-    <button type="button" class="btn" data-act="planSummer" data-name="${esc(name)}" data-k="planSummer">לתכנן רק את הקיץ</button></p>`;
+  const only = (act, text) => `<button type="button" class="btn" data-act="${act}" data-name="${esc(name)}" data-k="${act}">לתכנן רק את ${text}</button>`,
+    summer = sem['קיץ'] && !semesterBegan(data.year, 'קיץ')?.over ? only('planSummer', 'הקיץ') : '';
+  if (summer && semesterBegan(data.year, 'ב')?.over)
+    return `<p class="scope-note"><span>סמסטר ב׳ כבר הסתיים. אפשר לתכנן רק את סמסטר הקיץ.</span>${summer}</p>`;
   const began = sem['ב'] && state.scope !== 'ב' ? semesterBegan(data.year, 'א') : null;
   if (!began) return takingNote();
   const [, m, d] = began.start.split('-').map(Number);
-  return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳.</span>
-    <button type="button" class="btn" data-act="planB" data-name="${esc(name)}" data-k="planB">לתכנן רק את ב׳</button></p>`;
+  return `<p class="scope-note"><span>${began.over ? 'סמסטר א׳ כבר הסתיים.' : `סמסטר א׳ כבר התחיל, ב-<bdi>${d}.${m}</bdi>.`} אפשר לתכנן רק את סמסטר ב׳${summer && ' או רק את הקיץ'}.</span>
+    <span class="scope-only">${only('planB', 'ב׳')}${summer}</span></p>`;
 }
 
 function friendsPanel() {

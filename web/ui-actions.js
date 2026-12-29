@@ -619,7 +619,7 @@ export const ACT = {
   },
   // "סמסטר א׳ כבר התחיל": the choice "רק ב׳", from the note under it, which goes with this
   planB: (el) => planOnly(el.dataset.name, 'ב'),
-  planSummer: (el) => planOnly(el.dataset.name, SUMMER_ONLY), // the same after ב׳
+  planSummer: (el) => planOnly(el.dataset.name, SUMMER_ONLY), // the same for summer
   async takingEdit(el) {
     if (await editTaking()) refresh();
     backTo(el);
