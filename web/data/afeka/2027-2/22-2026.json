@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-29T03:15:36.267Z",
+ "fetchedAt": "2026-12-30T13:05:32.934Z",
  "year": 2027,
  "startYear": 2026,
  "program": 22,
@@ -11440,7 +11440,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "ד\"ר מוחוב אלונה",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [
       "279092507/1"
@@ -11614,7 +11614,7 @@
      "type": "תרגול",
      "primary": false,
      "lecturer": "גב' נמירובסקי אירינה",
-     "full": true,
+     "full": false,
      "semester": "ב",
      "linked": [],
      "meetings": [

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-28T13:05:19.222Z",
+ "fetchedAt": "2026-12-30T13:05:32.934Z",
  "year": 2027,
  "startYear": 2027,
  "program": 46,
@@ -8426,7 +8426,7 @@
      "type": "סופי-הרצאה+תרגול",
      "primary": true,
      "lecturer": "ד\"ר גבל מיקה",
-     "full": true,
+     "full": false,
      "semester": "א",
      "linked": [
       "279090124/1"
