@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-31T03:14:43.657Z",
+ "fetchedAt": "2026-12-31T13:05:08.533Z",
  "year": 2027,
  "startYear": 2027,
  "program": 410,
@@ -6472,7 +6472,7 @@
      "id": "274011205/1",
      "type": "תרגול",
      "primary": false,
-     "lecturer": "גב' שרון אילת לאה",
+     "lecturer": "",
      "full": false,
      "semester": "ב",
      "linked": [],
